@@ -1,11 +1,11 @@
 # Handoff
-- Fecha / sesión: 2026-12-03, sesión 1
-- Rama y commit: `atlasnotes/phase-1` @ `b93bd25a` (AN1-01 + AN1-02). Etiqueta `atlasnotes-origin` en `f2110141`. AN1-03 **sin commit** en el árbol de trabajo. `CLAUDE.md` fuera de git (TD-03).
-- Tarea y estado: AN1-01 DONE; AN1-02 DONE salvo S Pen y aprobación del icono; AN1-03 DONE salvo revisión del texto por el propietario y pruebas de texto grande, vertical y pantalla dividida.
-- Cambios realizados (AN1-03): `res/values-es/strings.xml` (1 135 entradas); `pref_language` en EN/ES/zh; `LanguageChips` en `ui/PreferencesPane.kt` (Preferencias → General, API 33+); `tools/i18n/check_translation.py`.
-- Pruebas ejecutadas / resultado: ver `docs/phase-1/TEST_REPORT.md` §AN1-03 (validador 0 problemas, 2 768 tests, lint igual que la baseline, ES/EN en la tablet).
-- Pruebas físicas pendientes: S Pen (todas las de `BASELINE.md`); cambio de idioma con una nota con trazos abierta; texto grande, vertical y pantalla dividida en español.
-- Bloqueos y deuda: TD-03, TD-05, TD-07 (sin selector en 8–12), TD-08 (formatos con `Locale.ROOT`).
-- Próxima acción concreta: commit de AN1-03 si el propietario lo autoriza; después AN1-04 (bocetos de iconos de bolígrafo para aprobar).
-- Archivos a consultar: `plan.md` §6, `docs/phase-1/SOURCE_MAP.md` §4 (iconos), `res/drawable/ic_stroke_*.xml`, `ui/Toolbar.kt:93`, `ui/InfiniteToolbar.kt:62`.
-- En la tablet: `com.xnotes.debug` (referencia) y `local.atlasnotes.app.debug` (0.0.1 + español), idioma de la app en «Sistema», preset de color «Chicle».
+- Fecha / sesión: 2026-12-03, sesión 2
+- Rama y commit: `main` @ `efc7952` (en GitHub). AN1-04 (iconos) y la CI van en el commit de esta sesión. `plan.md` y `CLAUDE.md` fuera de git por `.gitignore`.
+- Tarea y estado: AN1-04 EN CURSO. Iconos de bolígrafo hechos e integrados; falta el panel de ajustes (§6.2) y la prueba física.
+- Cambios realizados: 6 `res/drawable/ic_stroke_*.xml` nuevos (estilo de línea 24×24, trazo 2, punta distinta por herramienta + muestra en la línea de base para Bolígrafo, Discontinuo, Velocidad y Afilado), generados por `tools/icons/gen_pen_icons.py`; `toolIcons()` único en `ui/Toolbar.kt`, usado también por `ui/InfiniteToolbar.kt`. Bocetos: `docs/phase-1/an1-04-bocetos.png`.
+- Pruebas ejecutadas / resultado: `:app:assembleDebug` OK; `:app:testDebugUnitTest` 2 768 tests, 0 fallos. Lint no ejecutado.
+- Pruebas físicas pendientes: iconos en la tablet (ambas barras, claro/oscuro, favoritos/menús donde aparezcan); S Pen (todas las de `BASELINE.md`).
+- CI: `scripts/ci/preflight.sh` reproduce en local lo mismo que `.github/workflows/ci.yml` (ver `docs/phase-1/CI_BASELINE.md` y `CI_LOG.md`). Revisar el primer run en GitHub Actions. Pendiente: `actionlint`, `candidate.yml`, protección de rama.
+- Bloqueos y deuda: TD-07, TD-08. TD-01 y TD-05 cerradas.
+- Próxima acción concreta: revisar el primer run de CI; probar los iconos en la tablet (pedir permiso); después §6.2 panel del bolígrafo.
+- Idea aplazada: teñir la punta del icono con el color activo (como la referencia del propietario); requiere tocar `ToolbarIcon`.

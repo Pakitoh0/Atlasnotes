@@ -1,0 +1,41 @@
+{
+  "_doc": "Política del scope guard (scripts/ci/check-scope.py). Rutas verificadas contra docs/phase-1/SOURCE_MAP.md. Cambiar este fichero requiere revisión del propietario.",
+  "block": [
+    "app/src/main/cpp/",
+    "app/src/main/java/com/xnotes/core/",
+    "app/src/main/java/com/xnotes/canvas/",
+    "app/src/main/java/com/xnotes/gl/",
+    "app/src/main/java/com/xnotes/format/",
+    "app/src/main/jniLibs/"
+  ],
+  "review": [
+    "app/src/main/java/com/xnotes/platform/",
+    "app/src/main/java/com/xnotes/settings/",
+    "app/src/main/java/com/xnotes/EditorActivity.kt",
+    "app/src/main/AndroidManifest.xml",
+    "app/build.gradle.kts",
+    "app/lint-baseline.xml",
+    "app/proguard-rules.pro",
+    "build.gradle.kts",
+    "settings.gradle.kts",
+    "gradle.properties",
+    "gradle/",
+    "gradlew",
+    "gradlew.bat",
+    ".github/",
+    "scripts/ci/",
+    "ci/",
+    "LICENSE"
+  ],
+  "no_delete": [
+    "LICENSE",
+    "app/src/main/cpp/THIRD_PARTY"
+  ],
+  "forbidden_permissions": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "com.google.android.gms.permission.AD_ID"
+  ],
+  "exceptions": [],
+  "min_unit_tests": 2768
+}

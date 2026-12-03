@@ -1,0 +1,125 @@
+name: AtlasNotes CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlasnotes-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pruebas de los controles
+        run: python3 -m unittest discover -s scripts/ci/tests
+      - name: Scope guard
+        env:
+          # SHA del evento, nunca texto del PR interpolado en el script.
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -eu
+          base="${PR_BASE:-${PUSH_BEFORE:-}}"
+          # Push inicial o manual: sin base del evento, compara con el commit anterior.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then base="HEAD~1"; fi
+          python3 scripts/ci/check-scope.py --base "$base" | tee scope.txt
+          { echo '### Scope guard'; echo '```'; cat scope.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  resources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Paridad ES/EN, placeholders y plurales
+        run: python3 tools/i18n/check_translation.py app/src/main/res/values/strings.xml app/src/main/res/values-es/strings.xml
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: cat ci/toolchain.env >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      # Valida gradle-wrapper.jar y gestiona la caché de Gradle (escritura solo desde main).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: SDK, NDK y CMake
+        run: |
+          set -eu
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --install "platforms;$ANDROID_PLATFORM" "ndk;$ANDROID_NDK" "cmake;$ANDROID_CMAKE" > /dev/null
+          test -d "$ANDROID_HOME/ndk/$ANDROID_NDK"
+          test -d "$ANDROID_HOME/cmake/$ANDROID_CMAKE"
+      - name: Lint, tests JVM y APK debug
+        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Verificar informes y APK
+        if: ${{ always() }}
+        run: |
+          set -eu
+          min="$(python3 -c 'import json; print(json.load(open("ci/policy.json"))["min_unit_tests"])')"
+          # Checkout limpio y sin caché de build: el APK solo puede salir de esta ejecución.
+          python3 scripts/ci/check-reports.py --junit app/build/test-results/testDebugUnitTest --min-tests "$min" \
+            --apk app/build/outputs/apk/debug/app-debug.apk --out ci-report
+          cat ci-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Informes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlasnotes-${{ github.sha }}-debug-reports
+          path: |
+            ci-report/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+          retention-days: 7
+          if-no-files-found: warn
+      - name: APK debug
+        if: ${{ success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlasnotes-${{ github.sha }}-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            ci-report/SHA256SUMS.txt
+            ci-report/build-info.json
+          retention-days: 7
+          if-no-files-found: error
+
+  quality-gate:
+    needs: [scope, resources, android]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Todos los jobs obligatorios pasaron
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          RESOURCES: ${{ needs.resources.result }}
+          ANDROID: ${{ needs.android.result }}
+        run: |
+          set -eu
+          echo "scope=$SCOPE resources=$RESOURCES android=$ANDROID"
+          test "$SCOPE" = success
+          test "$RESOURCES" = success
+          test "$ANDROID" = success

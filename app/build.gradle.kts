@@ -102,6 +102,11 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+
+    // Errores heredados de XNotes congelados (TD-05): lint sigue fallando con cualquier error nuevo.
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 kotlin {
