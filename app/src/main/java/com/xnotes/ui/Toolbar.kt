@@ -232,7 +232,8 @@ private fun ToolButton(
     Box {
         ToolbarIcon(
             pen?.first ?: icon,
-            stringResource(tool.labelRes),
+            // One button stands for every pen type, so it is always "Pen"; the type lives in the second bar.
+            stringResource(if (tool in PEN_TOOLS) R.string.tool_pen else tool.labelRes),
             active = armed,
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
