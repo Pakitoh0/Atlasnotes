@@ -54,6 +54,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -338,7 +340,8 @@ private const val GLIDE_MAX_MS = 300
 internal fun ToolbarIcon(
     icon: ImageVector,
     contentDescription: String,
-    active: Boolean = false,
+    // null: a plain action (undo, home…); true/false: a toggle or tool, announced as on/off.
+    active: Boolean? = null,
     enabled: Boolean = true,
     hint: String? = null,
     shortcut: String? = null,
@@ -348,7 +351,7 @@ internal fun ToolbarIcon(
     val bar = LocalBar.current
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
-        active -> palette.selectionForeground.toComposeColor()
+        active == true -> palette.selectionForeground.toComposeColor()
         else -> palette.textDim.toComposeColor()
     }
     val circle = palette.selectionBackground.toComposeColor()
@@ -360,14 +363,18 @@ internal fun ToolbarIcon(
     val press by animateFloatAsState(if (pressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "toolPress")
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
-            Modifier.size(bar.button).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            Modifier
+                .size(bar.button)
+                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                // The circle alone marks the armed tool; this lets TalkBack say it too.
+                .then(if (active != null) Modifier.semantics { selected = active } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
                     .size(bar.circle)
                     .drawBehind {
-                        if (!active) return@drawBehind
+                        if (active != true) return@drawBehind
                         if (bead) drawGlassBead(Offset.Zero, size, circle, palette.isDark) else drawCircle(circle)
                     },
                 contentAlignment = Alignment.Center,

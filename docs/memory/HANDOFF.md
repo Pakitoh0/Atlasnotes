@@ -1,11 +1,12 @@
 # Handoff
 - Fecha / sesión: 2026-12-03, sesión 2
 - Rama y commit: `main` @ `efc7952` (en GitHub). AN1-04 (iconos) y la CI van en el commit de esta sesión. `plan.md` y `CLAUDE.md` fuera de git por `.gitignore`.
-- Tarea y estado: AN1-04 EN CURSO. Iconos de bolígrafo hechos e integrados; falta el panel de ajustes (§6.2) y la prueba física.
+- Tarea y estado: AN1-04 DONE salvo pruebas con S Pen real (propietario). CI en verde en GitHub (run 47104316822). Cambio de accesibilidad en `ui/Toolbar.kt` (estado de herramienta para TalkBack) probado en la tablet, **sin commit**.
 - Cambios realizados: 6 `res/drawable/ic_stroke_*.xml` nuevos (estilo de línea 24×24, trazo 2, punta distinta por herramienta + muestra en la línea de base para Bolígrafo, Discontinuo, Velocidad y Afilado), generados por `tools/icons/gen_pen_icons.py`; `toolIcons()` único en `ui/Toolbar.kt`, usado también por `ui/InfiniteToolbar.kt`. Bocetos: `docs/phase-1/an1-04-bocetos.png`.
 - Pruebas ejecutadas / resultado: `:app:assembleDebug` OK; `:app:testDebugUnitTest` 2 768 tests, 0 fallos. Lint no ejecutado.
 - Pruebas físicas pendientes: iconos en la tablet (ambas barras, claro/oscuro, favoritos/menús donde aparezcan); S Pen (todas las de `BASELINE.md`).
 - CI: `scripts/ci/preflight.sh` reproduce en local lo mismo que `.github/workflows/ci.yml` (ver `docs/phase-1/CI_BASELINE.md` y `CI_LOG.md`). Revisar el primer run en GitHub Actions. Pendiente: `actionlint`, `candidate.yml`, protección de rama.
 - Bloqueos y deuda: TD-07, TD-08. TD-01 y TD-05 cerradas.
-- Próxima acción concreta: revisar el primer run de CI; probar los iconos en la tablet (pedir permiso); después §6.2 panel del bolígrafo.
+- Próxima acción concreta: commit del cambio de accesibilidad si se autoriza; después AN1-05 (bocetos de barra/editor para aprobación).
+- En la tablet: AtlasNotes 0.0.1-debug con este APK; `com.xnotes.debug` ya no está instalada en el usuario 0; lienzo de prueba `untitled_1` con 2 trazos cruzados. Pruebas con `adb shell input stylus` (el dedo solo desplaza).
 - Idea aplazada: teñir la punta del icono con el color activo (como la referencia del propietario); requiere tocar `ToolbarIcon`.
