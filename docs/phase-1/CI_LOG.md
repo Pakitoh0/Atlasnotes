@@ -15,3 +15,8 @@ Incidencias, ejecuciones, excepciones y resultados de la CI. Lo más reciente ar
 - **Incidencia corregida:** la primera versión rechazaba el APK si era anterior al inicio de la ejecución. Gradle lo reutiliza (`UP-TO-DATE`) cuando el cambio no afecta al APK (p. ej. el bloque `lint {}`), así que daba un falso FAIL. Ahora `--since` es opcional: en CI el checkout es limpio y sin caché de build, y en local manda la comprobación de entradas de Gradle.
 - **GitHub Actions:** `ci.yml` se activa con el push de este commit; primer run PENDIENTE de revisar.
 - **Pendiente:** `actionlint` (no instalado), `candidate.yml`, protección de rama con `quality-gate`.
+
+## 2026-12-03 · Primer run en GitHub (47103517668): FAIL
+
+- `scope` y `resources`: PASS. `android`: FAIL en el paso «Toolchain»: `$GITHUB_ENV` no admite comentarios y `ci/toolchain.env` empieza con `#`. `quality-gate`: FAIL (correcto, `android` no pasó).
+- Corrección: cargar solo las líneas `CLAVE=valor` (`grep -E '^[A-Z_]+='`). Sin commitear todavía.

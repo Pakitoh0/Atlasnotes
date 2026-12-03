@@ -56,7 +56,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Toolchain
-        run: cat ci/toolchain.env >> "$GITHUB_ENV"
+        # GITHUB_ENV solo admite CLAVE=valor: se descartan comentarios y líneas vacías.
+        run: grep -E '^[A-Z_]+=' ci/toolchain.env >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
