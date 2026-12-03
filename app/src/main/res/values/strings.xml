@@ -5,6 +5,12 @@
     <!-- Tools and toolbar items -->
     <string name="tool_pen">Pen</string>
     <string name="tool_dashed">Dashed</string>
+    <string name="stroke_type">Stroke type</string>
+    <string name="stroke_solid">Solid</string>
+    <string name="tool_dotted">Dotted</string>
+    <string name="width_thin">Thin</string>
+    <string name="width_medium">Medium</string>
+    <string name="width_thick">Thick</string>
     <string name="tool_calligraphy">Calligraphy</string>
     <string name="tool_speed">Speed</string>
     <string name="tool_taper">Taper</string>

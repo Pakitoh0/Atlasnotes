@@ -36,6 +36,12 @@
     "android.permission.ACCESS_NETWORK_STATE",
     "com.google.android.gms.permission.AD_ID"
   ],
-  "exceptions": [],
-  "min_unit_tests": 2768
+  "exceptions": [
+    {
+      "path": "app/src/main/java/com/xnotes/core/tools/ToolbarLayout.kt",
+      "reason": "AN1-05: solo la visibilidad por defecto de los bolis en la barra (HIDDEN_BY_DEFAULT)",
+      "approved": "propietario, 2026-12-03"
+    }
+  ],
+  "min_unit_tests": 2769
 }

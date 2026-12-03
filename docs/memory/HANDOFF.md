@@ -10,3 +10,5 @@
 - Próxima acción concreta: commit del cambio de accesibilidad si se autoriza; después AN1-05 (bocetos de barra/editor para aprobación).
 - En la tablet: AtlasNotes 0.0.1-debug con este APK; `com.xnotes.debug` ya no está instalada en el usuario 0; lienzo de prueba `untitled_1` con 2 trazos cruzados. Pruebas con `adb shell input stylus` (el dedo solo desplaza).
 - Idea aplazada: teñir la punta del icono con el color activo (como la referencia del propietario); requiere tocar `ToolbarIcon`.
+
+- AN1-05 (2026-12-03): barra con un solo bolígrafo y tipos de trazo integrada y probada en la tablet, **sin commit**, pendiente de críticas del propietario. Ver `docs/phase-1/DESIGN.md` §AN1-05 y `TEST_REPORT.md` §AN1-05. En la tablet se restablecieron las barras xnote/xcanvas y existe el lienzo de prueba `prueba_an105`.

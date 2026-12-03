@@ -75,84 +75,95 @@ fun InfiniteToolbar(
         },
     ) {
         val sections = editor.toolbarLayout.visibleSections
-        sections.forEachIndexed { index, section ->
-            if (index > 0) Separator()
-            for (entry in section.visibleEntries) {
-                when (val item = entry.item) {
-                    ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home)) { onOpenBackstage() }
+        sections.forEach { section ->
+            Island {
+                for (entry in section.visibleEntries) {
+                    when (val item = entry.item) {
+                        ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home)) { onOpenBackstage() }
 
-                    in CANVAS_TOOL_OF -> {
-                        val tool = CANVAS_TOOL_OF.getValue(item)
-                        val icon = toolIcons[tool]
-                        if (icon != null) {
-                            Box {
-                                // Tapping the armed tool again opens its settings, as the paged bar does.
-                                val armed = editor.tool == tool
-                                val configurable = tool.isStroke || tool == Tool.ERASER || tool == Tool.SHAPE || tool == Tool.SELECT || tool == Tool.TAPE
-                                ToolbarIcon(
-                                    icon,
-                                    stringResource(tool.labelRes),
-                                    active = armed,
-                                    hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
-                                ) {
-                                    when {
-                                        tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
-                                        tool == Tool.SHAPE && editor.tool == tool -> shapeOpen = true
-                                        tool == Tool.SELECT && editor.tool == tool -> selectOpen = true
-                                        tool == Tool.TAPE && editor.tool == tool -> tapeOpen = true
-                                        tool.isStroke && editor.tool == tool -> penOpen = tool
-                                        else -> editor.armTool(tool)
+                        in CANVAS_TOOL_OF -> {
+                            // AtlasNotes: the pen item stands for every stroke type and shows the one in hand.
+                            val tool = if (item == ToolbarItem.PEN) rememberPenTool(editor.tool) else CANVAS_TOOL_OF.getValue(item)
+                            val pen = penIcons(editor, tool)
+                            val icon = pen?.first ?: toolIcons[tool]
+                            if (icon != null) {
+                                Box {
+                                    // Tapping the armed tool again opens its settings, as the paged bar does.
+                                    val armed = editor.tool == tool
+                                    val configurable = tool.isStroke || tool == Tool.ERASER || tool == Tool.SHAPE || tool == Tool.SELECT || tool == Tool.TAPE
+                                    ToolbarIcon(
+                                        icon,
+                                        stringResource(tool.labelRes),
+                                        active = armed,
+                                        hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
+                                        tip = pen?.let { it.second to it.third },
+                                    ) {
+                                        when {
+                                            tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
+                                            tool == Tool.SHAPE && editor.tool == tool -> shapeOpen = true
+                                            tool == Tool.SELECT && editor.tool == tool -> selectOpen = true
+                                            tool == Tool.TAPE && editor.tool == tool -> tapeOpen = true
+                                            tool.isStroke && editor.tool == tool -> penOpen = tool
+                                            else -> editor.armTool(tool)
+                                        }
+                                    }
+                                    // The very popups the paged toolbar opens, not lookalikes: same
+                                    // controls, same wording, same ranges, and they cannot drift apart.
+                                    if (tool == Tool.ERASER && eraserOpen) EraserConfigPopup(editor) { eraserOpen = false }
+                                    if (tool == Tool.SHAPE && shapeOpen) ShapeConfigPopup(editor) { shapeOpen = false }
+                                    if (tool == Tool.SELECT && selectOpen) SelectConfigPopup(editor) { selectOpen = false }
+                                    if (tool == Tool.TAPE && tapeOpen) TapeConfigPopup(editor) { tapeOpen = false }
+                                    if (penOpen == tool) {
+                                        ToolConfigPopup(
+                                            editor, tool,
+                                            onPenType = if (tool in PEN_TOOLS) { t -> editor.armTool(t); penOpen = t } else null,
+                                        ) { penOpen = null }
                                     }
                                 }
-                                // The very popups the paged toolbar opens, not lookalikes: same
-                                // controls, same wording, same ranges, and they cannot drift apart.
-                                if (tool == Tool.ERASER && eraserOpen) EraserConfigPopup(editor) { eraserOpen = false }
-                                if (tool == Tool.SHAPE && shapeOpen) ShapeConfigPopup(editor) { shapeOpen = false }
-                                if (tool == Tool.SELECT && selectOpen) SelectConfigPopup(editor) { selectOpen = false }
-                                if (tool == Tool.TAPE && tapeOpen) TapeConfigPopup(editor) { tapeOpen = false }
-                                if (penOpen == tool) ToolConfigPopup(editor, tool) { penOpen = null }
                             }
                         }
-                    }
 
-                    ToolbarItem.WAND -> ToolbarIcon(
-                        XnotesIcons.magicWand,
-                        stringResource(R.string.tool_wand),
-                        active = editor.wandEnabled,
-                    ) { editor.toggleWand() }
+                        ToolbarItem.WAND -> ToolbarIcon(
+                            XnotesIcons.magicWand,
+                            stringResource(R.string.tool_wand),
+                            active = editor.wandEnabled,
+                        ) { editor.toggleWand() }
 
-                    ToolbarItem.IMAGE -> InsertButton(
-                        owner = editor,
-                        imageRows = listOf(
-                            InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
-                            InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
-                        ),
-                        onAudioFromFile = onInsertAudio,
-                        onRecord = onRecordAudio,
-                    )
+                        ToolbarItem.IMAGE -> InsertButton(
+                            owner = editor,
+                            imageRows = listOf(
+                                InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
+                                InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
+                            ),
+                            onAudioFromFile = onInsertAudio,
+                            onRecord = onRecordAudio,
+                        )
 
-                    ToolbarItem.COLORS ->
-                        editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
-                            Box {
-                                Swatch(color.toComposeColor(), active = editor.activeColorIndex == i, drag = editor, ink = color) {
-                                    if (editor.activeColorIndex == i) switcherIndex = i else editor.pickColor(i)
+                        ToolbarItem.COLORS -> {
+                            editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
+                                Box {
+                                    Swatch(color.toComposeColor(), active = editor.activeColorIndex == i, drag = editor, ink = color) {
+                                        if (editor.activeColorIndex == i) switcherIndex = i else editor.pickColor(i)
+                                    }
+                                    if (switcherIndex == i) ColorSwitcherPopup(editor, i) { switcherIndex = null }
                                 }
-                                if (switcherIndex == i) ColorSwitcherPopup(editor, i) { switcherIndex = null }
                             }
+                            Separator()
+                            WidthPresets(editor, editor.tool)
                         }
 
-                    ToolbarItem.UNDO ->
-                        ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
-                    ToolbarItem.REDO ->
-                        ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
+                        ToolbarItem.UNDO ->
+                            ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
+                        ToolbarItem.REDO ->
+                            ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
 
-                    // Everything else belongs to the paged bar; a canvas layout never holds one.
-                    else -> Unit
+                        // Everything else belongs to the paged bar; a canvas layout never holds one.
+                        else -> Unit
+                    }
                 }
             }
         }
-        if (sections.isNotEmpty()) Separator()
-        CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs)
+        Island { CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs) }
 
         if (!LocalBar.current.vertical) editor.renderFailure?.let {
             Separator()

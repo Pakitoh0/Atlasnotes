@@ -8,7 +8,7 @@ Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
 | AN1-02 | Fork, identidad, instalación independiente | DONE salvo escritura con S Pen (PENDIENTE) y aprobación final del icono |
 | AN1-03 | ES/EN y selector de idioma | DONE salvo revisión del texto por el propietario y textos grandes/vertical/pantalla dividida (PENDIENTE) |
 | AN1-04 | Iconos de bolígrafos y panel | DONE salvo presión/palma/botón con S Pen real (PENDIENTE del propietario). Iconos integrados, panel auditado, herramienta activa anunciada por accesibilidad; probado en la tablet |
-| AN1-05 | Toolbar y editor | TODO |
+| AN1-05 | Toolbar y editor | EN REVISIÓN del propietario: un solo bolígrafo con tipos de trazo, color del boli, grosores, islas y anillo; integrado y probado en la tablet, sin commit |
 | AN1-06 | Biblioteca, ajustes, tema, accesibilidad | TODO |
 | AN1-07 | CI, validación física, APK | EN CURSO: CI montada (scope guard, ES/EN, lint con baseline, tests, APK; preflight local en verde). Primer run en GitHub, `candidate.yml` y validación física PENDIENTE |
 
@@ -24,4 +24,4 @@ Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
 
 ## Siguiente paso
 
-AN1-05: bocetos de la barra y el editor (agrupar escritura, selección, acciones y navegación; herramienta activa con contraste y contorno) para aprobación del propietario antes de integrarlos.
+AN1-05: críticas del propietario sobre la barra y el panel; después AN1-06 (biblioteca, ajustes, tema, accesibilidad).

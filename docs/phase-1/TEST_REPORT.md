@@ -55,3 +55,20 @@ APK debug: 65 559 180 bytes, SHA-256 `429b24e75e2e629d5cb9f10550b0c5f15adeb5cbaf
 | Botones de 48 dp | PARCIAL: 36/42/50 dp según el tamaño de barra elegido; solo «Cómoda» llega a 48 (TD-09) |
 
 Nota: el dedo desplaza el lienzo y el lápiz escribe (comportamiento heredado de XNotes); por eso las pruebas usan `input stylus`.
+
+## AN1-05 barra y panel (2026-12-03, sin commit)
+
+| Prueba | Resultado |
+|---|---|
+| Preflight | PASS: controles 14/14, scope (excepción registrada para `ToolbarLayout.kt`), ES/EN 1 141/1 141, lint 0 nuevos, 2 769 tests (nuevo: los bolis ocultos no reaparecen al recargar el layout), APK |
+| Primera versión | FAIL corregido: `HIDDEN_BY_DEFAULT` declarado tras `DEFAULT` → `ExceptionInInitializerError` en todos los tests del layout |
+| Barra guardada en la tablet | No recoge el nuevo valor por defecto (esperado); aplicado con «Restablecer» en Preferencias → Barra (xnote y xcanvas), que coincidían con el valor por defecto anterior |
+| Islas | FAIL corregido: con `surface` no se veían en claro; ahora `surfaceHi`. PASS visual en claro y oscuro |
+| Color del boli | Primero solo la punta (casi invisible a 24 dp); ahora silueta completa. Cambia al elegir otro color (comprobado rosa ↔ naranja) |
+| Panel: tipos de trazo | PASS: 6 tipos, el armado `checked=true`; con 3 columnas se cortaban los nombres → 2 columnas y 12 sp |
+| Punteado | PASS: vista previa y trazo en el lienzo en puntos; sin deslizador de longitud |
+| Discontinuo, Continuo | PASS en el lienzo (`input stylus`) |
+| Caligrafía, Velocidad, Afilado | Se arman (accesibilidad); con trazos rectos y uniformes simulados la diferencia de grosor es sutil. Comprobar con S Pen: PENDIENTE |
+| Grosores fino/medio/grueso | PASS visual (medio marcado con anillo); efecto en el trazo PENDIENTE de revisar con S Pen |
+| Tipo del boli tras reiniciar la app | Vuelve a Continuo (no se guarda el último tipo: requeriría un ajuste nuevo) |
+| Lienzo de prueba | `prueba_an105.xcanvas` creado con trazos de prueba; las notas del propietario no se tocaron |

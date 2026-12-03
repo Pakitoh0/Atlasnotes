@@ -30,3 +30,9 @@
   - Glosario de herramientas (nombres según comportamiento real): Pen → Bolígrafo, Dashed → Discontinuo, Calligraphy → Caligrafía, Speed → Velocidad, Taper → Afilado, Highlighter → Subrayador, Eraser → Borrador, Pan → Desplazar, Lasso → Lazo, Disappearing ink → Tinta efímera, Tape → Cinta, canvas → lienzo, Preferences → Preferencias, Trash → Papelera.
   - Plurales en español con `one`, `many` y `other` (CLDR); `many` = `other`.
   - Toda traducción nueva debe pasar `tools/i18n/check_translation.py` y quedar completa (lint cuenta `MissingTranslation` como error).
+- 2026-12-03 (AN1-05, decisión del propietario, sustituye a «conservar la disposición de XNotes» de `plan.md` §7.2 para la barra):
+  - Un único botón **Bolígrafo** en la barra; Continuo, Discontinuo, Punteado, Caligrafía, Velocidad y Afilado pasan a ser «tipos de trazo» dentro de su panel. Subrayador y Borrador siguen como botones propios. Por dentro siguen siendo herramientas distintas (`Tool.id` y `ToolConfig` sin cambios); el panel elige cuál se arma. Punteado = Discontinuo con guion corto.
+  - Iconos de boli con la punta del color activo; tres grosores (fino/medio/grueso) junto a los colores en lugar de solo el deslizador.
+  - La barra sigue arriba en horizontal por defecto.
+  - Permiso para cambiar solo las listas `DEFAULT` y `CANVAS_DEFAULT` de `core/tools/ToolbarLayout.kt` (ruta protegida).
+  - Referencia visual aportada: barra vertical estilo Samsung Notes (inspiración, no copia).

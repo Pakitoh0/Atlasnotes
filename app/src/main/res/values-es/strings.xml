@@ -4,6 +4,12 @@
     <!-- Tools and toolbar items -->
     <string name="tool_pen">Bolígrafo</string>
     <string name="tool_dashed">Discontinuo</string>
+    <string name="stroke_type">Tipo de trazo</string>
+    <string name="stroke_solid">Continuo</string>
+    <string name="tool_dotted">Punteado</string>
+    <string name="width_thin">Fino</string>
+    <string name="width_medium">Medio</string>
+    <string name="width_thick">Grueso</string>
     <string name="tool_calligraphy">Caligrafía</string>
     <string name="tool_speed">Velocidad</string>
     <string name="tool_taper">Afilado</string>

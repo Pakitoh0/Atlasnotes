@@ -35,6 +35,10 @@ ICONS = {
     "dashed": ("rotulador fino con muestra discontinua",
                [BODY, "M9 9 L6.5 11 V13 L9 15", "M6.5 12 H3"],
                [f"M10.5 {Y} H12", f"M15 {Y} H16.5", f"M19.5 {Y} H21"]),
+    # Punteado: el mismo rotulador; los puntos son trazos de longitud ~0 con remate redondo.
+    "dotted": ("rotulador fino con muestra punteada",
+               [BODY, "M9 9 L6.5 11 V13 L9 15", "M6.5 12 H3"],
+               [f"M{x} {Y} h0.01" for x in (10.5, 14.0, 17.5, 21.0)]),
     "calligraphy": ("plumín de caligrafía con hendidura",
                     [BODY, "M9 9 L6.5 9 L2.5 12 L6.5 15 L9 15", "M2.5 12 H6"], []),
     "speed": ("bolígrafo con muestra que adelgaza al ir rápido", BALL,
@@ -120,6 +124,23 @@ def preview(out, old, icons_kt):
             f"<table><tr><th></th>{head}</tr>{''.join(rows)}</table>")
 
 
+TIP_INDEX = {"highlighter": 2}  # qué path girado es la punta (por defecto el segundo, tras el cuerpo)
+
+
+def tip_vector(name, rotated):
+    """Silueta rellena del boli: la barra la tiñe con el color activo bajo el icono de línea."""
+    # Silueta entera (cuerpo + punta), como un boli de ese color; el contorno de línea va encima.
+    d = rotated[0] + " " + rotated[TIP_INDEX.get(name, 1)]
+    return "\n".join(['<?xml version="1.0" encoding="utf-8"?>',
+                      f"<!-- AtlasNotes — punta de ic_stroke_{name}, teñida con el color activo. Generado por tools/icons/gen_pen_icons.py. -->",
+                      '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
+                      '    android:width="24dp"', '    android:height="24dp"',
+                      '    android:viewportWidth="24"', '    android:viewportHeight="24">',
+                      '    <group android:rotation="-45" android:pivotX="12" android:pivotY="12">',
+                      path("F" + d, "        "),
+                      "    </group>", "</vector>"]) + "\n"
+
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -127,6 +148,7 @@ if __name__ == "__main__":
         xml = vector(c, r, s)
         assert xml.count("<path") == 1 + len(s), k
         (out / f"ic_stroke_{k}.xml").write_text(xml)
+        (out / f"ic_stroke_{k}_tip.xml").write_text(tip_vector(k, r))
     if "--preview" in sys.argv:
         i = sys.argv.index("--preview")
         (out / "preview.html").write_text(preview(out, pathlib.Path(sys.argv[i + 1]), pathlib.Path(sys.argv[i + 2])))

@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -49,6 +51,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -102,30 +106,30 @@ fun Toolbar(
             }
         },
     ) {
-        // The bar is driven by the user-customisable layout; separators sit between non-empty
-        // sections, and each item dispatches to its renderer (see ToolbarItemView).
-        editor.toolbarLayout.visibleSections.forEachIndexed { si, section ->
-            if (si > 0) Separator()
-            section.visibleEntries.forEach { entry ->
-                ToolbarItemView(
-                    editor = editor,
-                    item = entry.item,
-                    toolIcons = toolIcons,
-                    configForTool = configForTool,
-                    setConfigForTool = { configForTool = it },
-                    switcherIndex = switcherIndex,
-                    setSwitcherIndex = { switcherIndex = it },
-                    onOpenBackstage = onOpenBackstage,
-                    onInsertImage = onInsertImage,
-                    onAddStickers = onAddStickers,
-                    onInsertAudio = onInsertAudio,
-                    onRecordAudio = onRecordAudio,
-                    onTakePhoto = onTakePhoto,
-                )
+        // The bar is driven by the user-customisable layout; each non-empty section is an island
+        // (AN1-05), and each item dispatches to its renderer (see ToolbarItemView).
+        editor.toolbarLayout.visibleSections.forEach { section ->
+            Island {
+                section.visibleEntries.forEach { entry ->
+                    ToolbarItemView(
+                        editor = editor,
+                        item = entry.item,
+                        toolIcons = toolIcons,
+                        configForTool = configForTool,
+                        setConfigForTool = { configForTool = it },
+                        switcherIndex = switcherIndex,
+                        setSwitcherIndex = { switcherIndex = it },
+                        onOpenBackstage = onOpenBackstage,
+                        onInsertImage = onInsertImage,
+                        onAddStickers = onAddStickers,
+                        onInsertAudio = onInsertAudio,
+                        onRecordAudio = onRecordAudio,
+                        onTakePhoto = onTakePhoto,
+                    )
+                }
             }
         }
-        if (editor.toolbarLayout.visibleSections.isNotEmpty()) Separator()
-        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate)
+        Island { NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate) }
     }
 }
 
@@ -151,7 +155,13 @@ private fun ToolbarItemView(
         ToolbarItem.SIDEBAR ->
             ToolbarIcon(XnotesIcons.sidebar, stringResource(R.string.side_panel), active = editor.sidebarVisible, shortcut = Keys.SIDEBAR) { editor.toggleSidebar() }
 
-        ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
+        // AtlasNotes: one pen button for every stroke type; it shows (and re-opens) the one in hand.
+        ToolbarItem.PEN -> {
+            val pen = rememberPenTool(editor.tool)
+            ToolButton(editor, pen, toolIcons[pen], configForTool, setConfigForTool)
+        }
+
+        ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
         ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.PAN,
         ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.SCREENSHOT, ToolbarItem.SHAPE,
         ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.TAPE, ToolbarItem.INSERT_SPACE -> {
@@ -175,17 +185,21 @@ private fun ToolbarItemView(
         ToolbarItem.SEARCH ->
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH) { editor.toggleSearch() }
 
-        ToolbarItem.COLORS -> editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
-            Box {
-                Swatch(
-                    color = color.toComposeColor(),
-                    active = i == editor.activeColorIndex,
-                    drag = editor,
-                    ink = color,
-                    onClick = { if (i == editor.activeColorIndex) setSwitcherIndex(i) else editor.pickColor(i) },
-                )
-                if (switcherIndex == i) ColorSwitcherPopup(editor, i) { setSwitcherIndex(null) }
+        ToolbarItem.COLORS -> {
+            editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
+                Box {
+                    Swatch(
+                        color = color.toComposeColor(),
+                        active = i == editor.activeColorIndex,
+                        drag = editor,
+                        ink = color,
+                        onClick = { if (i == editor.activeColorIndex) setSwitcherIndex(i) else editor.pickColor(i) },
+                    )
+                    if (switcherIndex == i) ColorSwitcherPopup(editor, i) { setSwitcherIndex(null) }
+                }
             }
+            Separator()
+            WidthPresets(editor, editor.tool)
         }
     }
 }
@@ -200,15 +214,17 @@ private fun ToolButton(
     setConfigForTool: (Tool?) -> Unit,
 ) {
     if (icon == null) return
+    val pen = penIcons(editor, tool)
     val armed = editor.tool == tool
     val configurable = tool.isStroke || tool == Tool.SHAPE || tool == Tool.ERASER || tool == Tool.SELECT || tool == Tool.TEXT || tool == Tool.TEXT_BOX || tool == Tool.MARKUP || tool == Tool.TAPE || tool == Tool.INSERT_SPACE
     Box {
         ToolbarIcon(
-            icon,
+            pen?.first ?: icon,
             stringResource(tool.labelRes),
             active = armed,
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
+            tip = pen?.let { it.second to it.third },
         ) {
             if (armed && configurable) {
                 setConfigForTool(tool)
@@ -227,7 +243,10 @@ private fun ToolButton(
                 tool == Tool.MARKUP -> MarkupToolPopup(editor) { setConfigForTool(null) }
                 tool == Tool.TAPE -> TapeConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.INSERT_SPACE -> InsertSpaceConfigPopup(editor) { setConfigForTool(null) }
-                else -> ToolConfigPopup(editor, tool) { setConfigForTool(null) }
+                else -> ToolConfigPopup(
+                    editor, tool,
+                    onPenType = if (tool in PEN_TOOLS) { t -> editor.selectTool(t); setConfigForTool(t) } else null,
+                ) { setConfigForTool(null) }
             }
         }
     }
@@ -345,6 +364,8 @@ internal fun ToolbarIcon(
     enabled: Boolean = true,
     hint: String? = null,
     shortcut: String? = null,
+    // A pen's tip, drawn under the line icon in the ink it lays down (AN1-05).
+    tip: Pair<ImageVector, Color>? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -373,13 +394,17 @@ internal fun ToolbarIcon(
             Box(
                 Modifier
                     .size(bar.circle)
+                    // Fill and an outer ring: the armed tool reads by shape, not by colour alone.
+                    .then(if (active == true) Modifier.activeRing(palette.accent.toComposeColor()) else Modifier)
                     .drawBehind {
                         if (active != true) return@drawBehind
                         if (bead) drawGlassBead(Offset.Zero, size, circle, palette.isDark) else drawCircle(circle)
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(bar.icon).graphicsLayer { scaleX = press; scaleY = press })
+                val iconSize = Modifier.size(bar.icon).graphicsLayer { scaleX = press; scaleY = press }
+                if (tip != null && enabled) Icon(tip.first, contentDescription = null, tint = tip.second, modifier = iconSize)
+                Icon(icon, contentDescription = contentDescription, tint = tint, modifier = iconSize)
             }
         }
     }
@@ -440,6 +465,21 @@ internal fun Label(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun Separator() {
     Box(Modifier.padding(if (LocalBar.current.vertical) PaddingValues(vertical = 4.dp) else PaddingValues(horizontal = 4.dp))) { Rule() }
+}
+
+/** One group of the bar (writing, selection, colours…) on a softly rounded panel (8 dp; the owner found full pills ugly), so groups read at a glance. */
+@Composable
+internal fun Island(content: @Composable () -> Unit) {
+    val bar = LocalBar.current
+    val pill = Modifier
+        .padding(if (bar.vertical) PaddingValues(vertical = 3.dp) else PaddingValues(horizontal = 3.dp))
+        .background(LocalPalette.current.surfaceHi.toComposeColor(), RoundedCornerShape(8.dp))
+        .padding(if (bar.vertical) PaddingValues(vertical = 2.dp) else PaddingValues(horizontal = 2.dp))
+    if (bar.vertical) {
+        Column(pill, horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    } else {
+        Row(pill, verticalAlignment = Alignment.CenterVertically) { content() }
+    }
 }
 
 /** A hairline across the bar. */
@@ -577,3 +617,9 @@ internal fun toolIcons(): Map<Tool, ImageVector> = mapOf(
     Tool.TAPE to XnotesIcons.tape,
     Tool.INSERT_SPACE to XnotesIcons.insertSpace,
 )
+
+/** A ring just outside a circular mark, leaving a hairline of the bar between them. */
+internal fun Modifier.activeRing(color: Color): Modifier = drawBehind {
+    val stroke = 2.dp.toPx()
+    drawCircle(color, radius = size.minDimension / 2 + 2.dp.toPx() + stroke / 2, style = Stroke(stroke))
+}

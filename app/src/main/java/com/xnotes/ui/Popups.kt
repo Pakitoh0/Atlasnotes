@@ -40,6 +40,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,9 +102,18 @@ import kotlin.math.roundToInt
  * calligraphy, THINNING / SMOOTHING / TOP SPEED for the speed pen, TIP WIDTH PERCENTAGE for the
  * taper pen) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
  */
+@Composable
+fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPenType: ((Tool) -> Unit)? = null, onDismiss: () -> Unit) {
+    // A new stroke type (even dashed ↔ dotted on the same tool) starts the controls afresh from its stored config.
+    var picks by remember { mutableIntStateOf(0) }
+    key(tool, picks) {
+        ToolConfigPopupContent(editor, tool, onPenType?.let { cb -> { t: Tool -> cb(t); picks++ } }, onDismiss)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
+private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, onPenType: ((Tool) -> Unit)?, onDismiss: () -> Unit) {
     val base = remember { editor.toolConfig(tool) }
     var pressure by remember { mutableStateOf(base.pressureEnabled) }
     var sensitivity by remember { mutableStateOf(ToolConversions.minFactorToSensitivity(base.pressureMinFactor).toFloat()) }
@@ -172,7 +183,10 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     val hasGlow = tool.isStroke && tool != Tool.HIGHLIGHTER && tool != Tool.DASHED
     val range = ToolConversions.widthRange(tool)
 
-    ToolMenu(stringResource(tool.labelRes), onDismiss) {
+    val dotted = penTypeOf(tool, base) == PenType.DOTTED
+    ToolMenu(stringResource(if (onPenType != null) R.string.tool_pen else tool.labelRes), onDismiss) {
+        // AtlasNotes: the pen's stroke types, first, since switching type is what this panel is opened for most.
+        if (onPenType != null) MenuCard(listOf<MenuGroup> { PenTypePicker(editor, tool, onPenType) })
         // The stroke itself: how it comes out, its colour and its width.
         MenuCard(buildList<MenuGroup> {
             add {
@@ -197,7 +211,8 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
             }
             if (tool == Tool.HIGHLIGHTER) add { MenuSlider(stringResource(R.string.caption_intensity), intensity, 10f..100f) { intensity = it; emit() } }
             if (tool == Tool.DASHED) {
-                add { MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f) { dashLen = it; emit() } }
+                // A dot has no length to set; only its spacing.
+                if (!dotted) add { MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f) { dashLen = it; emit() } }
                 add { MenuSlider(stringResource(R.string.caption_gap), gapLen, 2f..40f) { gapLen = it; emit() } }
             }
         })

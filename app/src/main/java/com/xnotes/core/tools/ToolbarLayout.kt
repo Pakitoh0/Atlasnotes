@@ -168,6 +168,11 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
         val NOTE_ITEMS: Set<ToolbarItem> = ToolbarItem.entries.toSet()
 
+        /** AtlasNotes: these pens are «stroke types» inside the pen's panel, so the shipped bar keeps
+         *  them hidden (still in the layout, so loading never re-adds them and the customiser can show them).
+         *  Declared before the defaults below, which read it while initialising. */
+        val HIDDEN_BY_DEFAULT: Set<ToolbarItem> = setOf(ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED, ToolbarItem.TAPER)
+
         /** The note bar as it ships; the gear after it is always on the bar, not part of the layout. */
         val DEFAULT: ToolbarLayout = of(
             listOf(ToolbarItem.HOME),
@@ -199,7 +204,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         )
 
         private fun of(vararg groups: List<ToolbarItem>): ToolbarLayout =
-            ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it) }) })
+            ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it, visible = it !in HIDDEN_BY_DEFAULT) }) })
 
         /**
          * Build from raw (id, visible) pairs per section as read from storage: ids outside [among]

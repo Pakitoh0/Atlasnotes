@@ -4,6 +4,12 @@
     <!-- Tools and toolbar items -->
     <string name="tool_pen">钢笔</string>
     <string name="tool_dashed">虚线笔</string>
+    <string name="stroke_type">笔画类型</string>
+    <string name="stroke_solid">实线</string>
+    <string name="tool_dotted">点线笔</string>
+    <string name="width_thin">细</string>
+    <string name="width_medium">中</string>
+    <string name="width_thick">粗</string>
     <string name="tool_calligraphy">书法笔</string>
     <string name="tool_speed">速度笔</string>
     <string name="tool_taper">收尖笔</string>

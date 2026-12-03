@@ -35,6 +35,18 @@ class ToolbarLayoutTest {
         assertEquals(listOf(ToolbarItem.SEARCH), d.sections[8].entries.map { it.item })
     }
 
+    @Test fun penVariantsShipHiddenAndStayHiddenAcrossStorage() {
+        for (layout in listOf(ToolbarLayout.DEFAULT, ToolbarLayout.CANVAS_DEFAULT)) {
+            val visible = layout.sections.flatMap { it.visibleEntries }.map { it.item }
+            assertTrue(ToolbarItem.PEN in visible)
+            assertTrue(ToolbarItem.HIGHLIGHTER in visible)
+            for (hidden in ToolbarLayout.HIDDEN_BY_DEFAULT) assertFalse(hidden in visible)
+        }
+        // Loading the stored layout must not re-append the hidden pens as visible.
+        val reloaded = ToolbarLayout.fromRaw(ToolbarLayout.DEFAULT.toRaw())
+        assertEquals(ToolbarLayout.DEFAULT, reloaded)
+    }
+
     @Test fun defaultContainsEveryItemOnce() {
         val items = ToolbarLayout.DEFAULT.items()
         assertEquals(ToolbarLayout.NOTE_ITEMS, items.toSet())
