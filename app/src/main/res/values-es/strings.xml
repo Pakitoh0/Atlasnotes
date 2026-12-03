@@ -26,6 +26,9 @@
     <string name="tool_ruler">Regla</string>
     <string name="tool_text">Texto</string>
     <string name="tool_text_box">Cuadro de texto</string>
+    <string name="tool_sticky_note">Nota adhesiva</string>
+    <string name="tool_laser">Puntero láser</string>
+    <string name="add_colour">Añadir un color</string>
     <string name="box_defaults_hint">Los cuadros de texto nuevos empiezan así.</string>
     <string name="box_fill">Relleno</string>
     <string name="box_border">Borde</string>
@@ -436,19 +439,23 @@
     <string name="show_sidebar">Mostrar panel lateral</string>
     <string name="preferences">Preferencias</string>
     <string name="reset_to_defaults">Restablecer valores predeterminados</string>
+    <string name="reset_to_defaults_confirm">¿Restablecer todas las preferencias?</string>
+    <string name="reset_to_defaults_body">El tema, el idioma, el lápiz, la barra y el inicio vuelven a como venían. Tus notas no se tocan.</string>
     <string name="use_default">Usar el predeterminado</string>
-    <string name="pref_general">General</string>
+    <string name="pref_appearance">Apariencia</string>
+    <string name="pref_language_display">Idioma y pantalla</string>
+    <string name="pref_notes_pages">Notas y páginas</string>
     <string name="pref_ui_theme">Tema de la interfaz</string>
     <string name="pref_language">Idioma</string>
     <string name="theme_system">Sistema</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_light">Claro</string>
-    <string name="theme_oled">OLED</string>
+    <string name="theme_oled">Negro puro</string>
     <string name="pref_accent_colour">Color de acento</string>
     <string name="pref_start_fullscreen">Iniciar en pantalla completa</string>
     <string name="pref_keep_screen_on">Mantener la pantalla encendida en notas y lienzos</string>
     <string name="pref_open_in_tabs">Abrir archivos en pestañas</string>
-    <string name="pref_input">Entrada</string>
+    <string name="pref_input">Lápiz y gestos</string>
     <string name="pref_finger_draws">Dibujar con el dedo (desactivado = el dedo desplaza)</string>
     <string name="pref_scroll_momentum">Seguir desplazando tras un deslizamiento rápido</string>
     <string name="pref_zoom_lock_pan">Desplazamiento con el zoom bloqueado</string>
@@ -477,24 +484,6 @@
     <string name="pref_hide_page_borders">Ocultar bordes de página</string>
     <string name="pref_page_colour">Color de página</string>
     <string name="pref_page_colour_follows_theme">El color de página sigue al tema</string>
-    <string name="pref_pdf_export">Exportación a PDF</string>
-    <string name="pref_pdf_heading_bookmarks">Marcadores a partir de los encabezados</string>
-    <string name="pref_performance">Rendimiento</string>
-    <string name="pref_cache_help">Un valor mayor tiene preparada más parte de la nota al desplazarte. Automático lo ajusta a este dispositivo.</string>
-    <string name="pref_disable_front_buffering">Desactivar el búfer frontal</string>
-    <string name="pref_front_buffering_help">El búfer frontal pinta la tinta del lápiz directamente en la imagen que muestra la pantalla, y por eso se siente instantánea. Algunas pantallas no lo gestionan bien, y en ellas la tinta puede parpadear o quedarse detrás de la punta. Desactívalo en esas pantallas y cada trazo pasará por el lienzo normal.</string>
-    <string name="pref_code_highlighting">Resaltado de código</string>
-    <string name="pref_default_code_language">Lenguaje de código predeterminado</string>
-    <string name="pref_code_language_help">\"Pegar como código\" resalta el bloque pegado en este lenguaje.</string>
-    <string name="code_plain">texto plano (sin resaltado)</string>
-    <string name="pref_code_theme">Tema de código</string>
-    <string name="pref_code_theme_help">Importa un tema del editor Helix (.toml) para cambiar los colores del código.</string>
-    <string name="custom_theme">Tema personalizado</string>
-    <string name="import_theme">Importar tema…</string>
-    <string name="pref_fonts">Fuentes</string>
-    <string name="pref_fonts_help">Importa un .ttf o .otf para ofrecerlo en los selectores de fuente del texto.</string>
-    <string name="import_font">Importar fuente…</string>
-    <string name="mono_suffix">"  mono"</string>
     <string name="remove">Quitar</string>
     <string name="pref_toolbar">Barra de herramientas</string>
     <string name="pref_toolbar_help">Toca una herramienta para mostrarla u ocultarla. Mantenla pulsada para arrastrarla dentro de una sección o entre secciones. Mantén pulsada la parte superior de una sección para moverla entera.</string>
@@ -537,11 +526,6 @@
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss se sustituyen por la fecha y hora de creación. # se convierte en el número que deja el nombre libre en su carpeta.</string>
     <string name="pref_next_note_named">La siguiente nota se llamaría %1$s</string>
     <string name="pref_side_margin_px">"Margen de página  %1$d px"</string>
-    <string name="pref_cache_memory_auto">"Memoria de caché  Automática (%1$d MB)"</string>
-    <string name="pref_cache_memory_mb">"Memoria de caché  %1$d MB"</string>
-    <string name="pref_tab_memory_auto">"Memoria de pestañas  Automática (%1$d MB)"</string>
-    <string name="pref_tab_memory_mb">"Memoria de pestañas  %1$d MB"</string>
-    <string name="pref_tab_memory_help">Las pestañas que no estás viendo conservan su historial de deshacer mientras quepan. Por encima de este límite, las usadas hace más tiempo se descargan y se vuelven a abrir desde su archivo.</string>
     <string name="pref_toolbar_colours_n">"Colores en la barra  %1$d"</string>
 
     <!-- Home screen and explorer -->
@@ -955,17 +939,11 @@
 
     <!-- Text formatting -->
     <string name="checkbox_item">Casilla de verificación</string>
-    <string name="bold">Negrita</string>
-    <string name="italic">Cursiva</string>
     <string name="underline">Subrayado</string>
     <string name="strikethrough">Tachado</string>
     <string name="ordered_list">Lista numerada</string>
     <string name="bullet_list">Lista con viñetas</string>
-    <string name="alignment">Alineación</string>
-    <string name="indent">Aumentar sangría</string>
-    <string name="outdent">Reducir sangría</string>
     <string name="code_block">Bloque de código</string>
-    <string name="heading">Encabezado</string>
     <string name="body_text">Texto normal</string>
     <string name="heading_n">Encabezado %1$d</string>
     <string name="smaller">Más pequeño</string>
@@ -990,12 +968,9 @@
     <string name="callout_warning">Advertencia</string>
     <string name="callout_caution">Precaución</string>
     <string name="done">Hecho</string>
-    <string name="text_colour">Color del texto</string>
-    <string name="remove_highlight">Quitar resaltado</string>
 
     <!-- Tooltips -->
     <string name="tip_tap_for_settings">Toca para ver los ajustes</string>
-    <string name="tip_hold_for_language">Mantén pulsado para elegir el lenguaje</string>
 
     <!-- Tables -->
     <string name="insert_table">Insertar tabla</string>

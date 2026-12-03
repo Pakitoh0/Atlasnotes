@@ -72,3 +72,44 @@ Nota: el dedo desplaza el lienzo y el lápiz escribe (comportamiento heredado de
 | Grosores fino/medio/grueso | PASS visual (medio marcado con anillo); efecto en el trazo PENDIENTE de revisar con S Pen |
 | Tipo del boli tras reiniciar la app | Vuelve a Continuo (no se guarda el último tipo: requeriría un ajuste nuevo) |
 | Lienzo de prueba | `prueba_an105.xcanvas` creado con trazos de prueba; las notas del propietario no se tocaron |
+
+## AN1-06 — pruebas a fondo en la tablet (2026-12-03)
+
+SM-X400, Android 16, 90 Hz, USB. Debug salvo donde dice release (release firmada con la clave de depuración, instalada aparte y desinstalada al terminar).
+
+### Rendimiento
+
+| Medida | Debug | Release | Referencia AN1-01 (debug) |
+|---|---|---|---|
+| Arranque en frío (`am start -W`, 5 veces) | 1 806–2 073 ms, mediana ~1 935 | 696–814 ms, mediana ~719 | mediana 1 890 |
+| Arranque en caliente | 82–118 ms | — | — |
+| PSS en reposo (inicio) | ~175 MB | ~78 MB | ~174 MB |
+| PSS con nota y lienzo abiertos | ~315 MB | — | 246 MB (lienzo vacío) |
+| Abrir Preferencias, peor fotograma | 450–500 ms → 230–250 ms tras el arreglo | 143 ms la 1.ª vez, ~50 ms después | — |
+| Volver a Inicio, peor fotograma | 150–175 ms | 14–38 ms | — |
+| Abrir nota / lienzo, peor fotograma | 158 / 138 ms | — | — |
+| Escribir 6 trazos con el lápiz (capa de UI) | 120 fotogramas, máx. 16 ms | — | — |
+
+Causa de la lentitud de Preferencias: se componían las 7 tarjetas en el mismo fotograma; la de Apariencia (12 paletas, compuestas al medir) y la de Barra son las más caras. Arreglo: las tarjetas entran una por fotograma tras mostrarse la pantalla.
+
+### Fallos encontrados y arreglados
+
+1. **Láser: el punto se apagaba con el lápiz quieto** (al segundo). Ahora la cabeza queda encendida mientras el lápiz apoya.
+2. **Láser: la palma pintaba rastros y el dedo no desplazaba la página.** El láser pasa a leerse en la actividad (como el cuentagotas): solo el lápiz apunta, el dedo desplaza y hace zoom, un toque de dedo hasta 600 ms después del lápiz (apoyado o flotando) se descarta como palma. Test JVM `LaserTest`.
+3. **Láser: con la barra flotante el lápiz no podía tocar la barra.** La barra queda fuera de la zona del láser. Probado: apagar el láser con el lápiz desde la barra.
+4. **Láser: la capa se anunciaba como «Puntero láser»** (dos elementos con el mismo nombre para TalkBack). Quitado.
+5. **Nota adhesiva en modo oscuro: texto blanco sobre amarillo, ilegible.** Las notas adhesivas nuevas llevan tinta oscura fija. Las creadas antes del arreglo siguen con el color automático.
+6. **Segunda barra cortada en vertical con el panel lateral abierto.** Ahora se desplaza en horizontal.
+7. **Preferencias lenta al abrir** (ver arriba).
+
+### Recorrido sin fallos
+
+Barra minimalista en nota y lienzo; segunda barra con boli (tipos, grosores, colores), subrayador y borrador; trazo discontinuo; nota adhesiva; texto libre sin franja de formato; cerrar y reabrir nota (contenido conservado); panel lateral; búsqueda (Atrás cierra la búsqueda y luego vuelve a la biblioteca); lienzo (abrir, desplazar, panel del boli); Preferencias en horizontal y vertical; biblioteca en vertical; modo oscuro.
+
+Estrés: `monkey` limitado a la app, 3 rondas (1 500 + 3 000 + 3 000 eventos, semillas 42, 7, 1234): **0 cierres, 0 ANR**. En el log solo ruido gráfico del sistema (buffers rechazados al redimensionar). Monkey cambió el color de acento y el zoom de la nota de prueba.
+
+### Pendiente
+
+- Desplazar la segunda barra en vertical (no comprobado), S Pen real (presión, palma real, botón, latencia), TalkBack completo, pantalla dividida.
+- La tablet se bloqueó al final de la sesión: sin restablecer Preferencias tras monkey. Datos de prueba en la tablet: nota `untitled_2` y carpeta vacía «nueva» (creada por un toque de prueba).
+- El botón del boli se anuncia con el tipo armado («Discontinuo») en vez de «Bolígrafo».

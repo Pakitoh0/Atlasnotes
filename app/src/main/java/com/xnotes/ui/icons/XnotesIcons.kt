@@ -116,6 +116,12 @@ object XnotesIcons {
     val squiggly = icon("M6 4v6a6 6 0 0 0 12 0V4", "M4 20q2-2.5 4 0t4 0t4 0t4 0")
 
     // A markup's note (Lucide "message-square") and the link under it (Lucide "link").
+    /** AtlasNotes: a sticky note with a turned corner. */
+    val stickyNote = icon("M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8z", "M15 3v4a2 2 0 0 0 2 2h4")
+
+    /** AtlasNotes: the laser pointer, a lit dot with rays. */
+    val laser = icon("M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M12 2v3", "M12 19v3", "M2 12h3", "M19 12h3", "M5 5l2 2", "M17 17l2 2", "M5 19l2-2", "M17 7l2-2")
+
     val note = icon("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z")
     val link = icon(
         "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",

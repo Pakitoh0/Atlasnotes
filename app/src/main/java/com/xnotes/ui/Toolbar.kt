@@ -108,7 +108,8 @@ fun Toolbar(
     ) {
         // The bar is driven by the user-customisable layout; each non-empty section is an island
         // (AN1-05), and each item dispatches to its renderer (see ToolbarItemView).
-        editor.toolbarLayout.visibleSections.forEach { section ->
+        editor.toolbarLayout.visibleSections.forEachIndexed { i, section ->
+            if (i > 0) Separator()
             Island {
                 section.visibleEntries.forEach { entry ->
                     ToolbarItemView(
@@ -129,6 +130,7 @@ fun Toolbar(
                 }
             }
         }
+        Separator()
         Island { NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate) }
     }
 }
@@ -180,6 +182,15 @@ private fun ToolbarItemView(
 
         ToolbarItem.IMAGE -> NoteInsertMenu(editor, onInsertImage, onTakePhoto, onAddStickers, onInsertAudio, onRecordAudio)
 
+        // AtlasNotes: a text box armed with a sticky-note fill, and a pointer that leaves nothing on the page.
+        ToolbarItem.STICKY_NOTE ->
+            ToolbarIcon(
+                XnotesIcons.stickyNote, stringResource(R.string.tool_sticky_note),
+                active = editor.tool == Tool.TEXT_BOX && editor.stickyArmed && !editor.laserArmed,
+            ) { editor.armSticky() }
+        ToolbarItem.LASER ->
+            ToolbarIcon(XnotesIcons.laser, stringResource(R.string.tool_laser), active = editor.laserArmed) { editor.toggleLaser() }
+
         ToolbarItem.UNDO -> ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
         ToolbarItem.REDO -> ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
         ToolbarItem.SEARCH ->
@@ -215,7 +226,8 @@ private fun ToolButton(
 ) {
     if (icon == null) return
     val pen = penIcons(editor, tool)
-    val armed = editor.tool == tool
+    // The laser and a sticky note ride on top of the tool in hand, so its own button stands down meanwhile.
+    val armed = editor.tool == tool && !editor.laserArmed && !(tool == Tool.TEXT_BOX && editor.stickyArmed)
     val configurable = tool.isStroke || tool == Tool.SHAPE || tool == Tool.ERASER || tool == Tool.SELECT || tool == Tool.TEXT || tool == Tool.TEXT_BOX || tool == Tool.MARKUP || tool == Tool.TAPE || tool == Tool.INSERT_SPACE
     Box {
         ToolbarIcon(
@@ -372,10 +384,11 @@ internal fun ToolbarIcon(
     val bar = LocalBar.current
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
-        active == true -> palette.selectionForeground.toComposeColor()
+        active == true -> palette.text.toComposeColor()
         else -> palette.textDim.toComposeColor()
     }
-    val circle = palette.selectionBackground.toComposeColor()
+    // Minimal (owner, AN1-06): the armed tool sits on a soft grey disc; the disc, not a colour, marks it.
+    val circle = palette.surfaceHi.toComposeColor()
     // As glass a button's own mark is the same bead the gliding one is.
     val bead = glassHere()
     // No ripple: the circle is the feedback, and a white flash over it reads as a glitch.
@@ -394,8 +407,6 @@ internal fun ToolbarIcon(
             Box(
                 Modifier
                     .size(bar.circle)
-                    // Fill and an outer ring: the armed tool reads by shape, not by colour alone.
-                    .then(if (active == true) Modifier.activeRing(palette.accent.toComposeColor()) else Modifier)
                     .drawBehind {
                         if (active != true) return@drawBehind
                         if (bead) drawGlassBead(Offset.Zero, size, circle, palette.isDark) else drawCircle(circle)
@@ -467,14 +478,11 @@ internal fun Separator() {
     Box(Modifier.padding(if (LocalBar.current.vertical) PaddingValues(vertical = 4.dp) else PaddingValues(horizontal = 4.dp))) { Rule() }
 }
 
-/** One group of the bar (writing, selection, colours…) on a softly rounded panel (8 dp; the owner found full pills ugly), so groups read at a glance. */
+/** One group of the bar (writing, selection, undo…). Minimal (owner, AN1-06): no panel behind it; a hairline [Separator] parts the groups. */
 @Composable
 internal fun Island(content: @Composable () -> Unit) {
     val bar = LocalBar.current
-    val pill = Modifier
-        .padding(if (bar.vertical) PaddingValues(vertical = 3.dp) else PaddingValues(horizontal = 3.dp))
-        .background(LocalPalette.current.surfaceHi.toComposeColor(), RoundedCornerShape(8.dp))
-        .padding(if (bar.vertical) PaddingValues(vertical = 2.dp) else PaddingValues(horizontal = 2.dp))
+    val pill = Modifier.padding(if (bar.vertical) PaddingValues(vertical = 2.dp) else PaddingValues(horizontal = 2.dp))
     if (bar.vertical) {
         Column(pill, horizontalAlignment = Alignment.CenterHorizontally) { content() }
     } else {
@@ -618,8 +626,3 @@ internal fun toolIcons(): Map<Tool, ImageVector> = mapOf(
     Tool.INSERT_SPACE to XnotesIcons.insertSpace,
 )
 
-/** A ring just outside a circular mark, leaving a hairline of the bar between them. */
-internal fun Modifier.activeRing(color: Color): Modifier = drawBehind {
-    val stroke = 2.dp.toPx()
-    drawCircle(color, radius = size.minDimension / 2 + 2.dp.toPx() + stroke / 2, style = Stroke(stroke))
-}

@@ -18,21 +18,45 @@ class ToolbarLayoutTest {
         assertEquals(listOf(ToolbarItem.HOME), d.sections[0].entries.map { it.item })
         assertEquals(
             listOf(
-                ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
+                ToolbarItem.LASSO, ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
             d.sections[2].entries.map { it.item },
         )
         assertEquals(
-            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
+            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             d.sections[3].entries.map { it.item },
         )
         assertEquals(
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
+            listOf(
+                ToolbarItem.TEXT, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER,
+                ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.RULER, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP,
+            ),
             d.sections[4].entries.map { it.item },
         )
         assertEquals(listOf(ToolbarItem.UNDO, ToolbarItem.REDO), d.sections[7].entries.map { it.item })
         assertEquals(listOf(ToolbarItem.SEARCH), d.sections[8].entries.map { it.item })
+    }
+
+    @Test fun noteBarShipsOnlyEverydayToolsVisible() {
+        val visible = ToolbarLayout.DEFAULT.sections.flatMap { it.visibleEntries }.map { it.item }
+        assertEquals(
+            listOf(
+                ToolbarItem.HOME, ToolbarItem.SIDEBAR,
+                ToolbarItem.LASSO, ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
+                ToolbarItem.TEXT, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.MARKUP,
+                ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.SEARCH,
+            ),
+            visible,
+        )
+        // The canvas bar keeps its colours: it has no second bar.
+        assertTrue(ToolbarItem.COLORS in ToolbarLayout.CANVAS_DEFAULT.sections.flatMap { it.visibleEntries }.map { it.item })
+    }
+
+    @Test fun storedBarGetsStickyAndLaserAfterShape() {
+        val raw = listOf(listOf("pen" to true, "shape" to true, "undo" to true))
+        val items = ToolbarLayout.fromRaw(raw).sections[0].entries.map { it.item }
+        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.UNDO), items.take(5))
     }
 
     @Test fun penVariantsShipHiddenAndStayHiddenAcrossStorage() {

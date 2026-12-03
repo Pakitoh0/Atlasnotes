@@ -12,3 +12,7 @@
 - Idea aplazada: teñir la punta del icono con el color activo (como la referencia del propietario); requiere tocar `ToolbarIcon`.
 
 - AN1-05 (2026-12-03): barra con un solo bolígrafo y tipos de trazo integrada y probada en la tablet, **sin commit**, pendiente de críticas del propietario. Ver `docs/phase-1/DESIGN.md` §AN1-05 y `TEST_REPORT.md` §AN1-05. En la tablet se restablecieron las barras xnote/xcanvas y existe el lienzo de prueba `prueba_an105`.
+
+- AN1-06 (2026-12-03): Preferencias reorganizadas (opción A) y tarjetas de biblioteca, probado en la tablet, preflight en verde, **sin commit**. Ver `DESIGN.md` §AN1-06. El propietario ha enviado referencias de barra (dos niveles, sin regla, imagen, vídeo ni tabla) para ideas de la siguiente iteración.
+- AN1-06 terminado y con preflight en verde, **sin commit** (falta autorización): Preferencias, biblioteca, barra v2 (segunda barra, nota adhesiva, láser), franja de formato eliminada. Nota de prueba `untitled_2` creada en la tablet. Siguiente: AN1-07.
+- Pruebas a fondo de AN1-06 en la tablet (2026-12-03): 7 fallos encontrados y arreglados (ver `TEST_REPORT.md` §AN1-06 pruebas a fondo), monkey 7 500 eventos sin cierres. Sin commit. Tablet bloqueada al final: falta restablecer Preferencias (monkey cambió el acento).

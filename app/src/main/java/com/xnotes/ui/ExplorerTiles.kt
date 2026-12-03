@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -362,7 +364,7 @@ internal fun OpenMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 7.dp) {
     )
 }
 
-/** A file in the grid: the outlined thumbnail with its badges, and under it, outside the outline, the name, date and ⋮. */
+/** A file in the grid (AN1-06): one outlined card, the thumbnail with its badges on top and the name, date and ⋮ under it. */
 @Composable
 internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val palette = LocalPalette.current
@@ -374,13 +376,16 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     Column(
         Modifier
             .alpha(if (b.host.isCut(e)) 0.4f else 1f)
+            // The whole card is the target and carries the colour code and selection outline.
+            .clip(shape)
+            .background(palette.surface.toComposeColor())
+            .border(if (selected) 2.dp else 1.dp, if (selected) accent else (code ?: palette.border.toComposeColor()), shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        // Only the thumbnail is outlined, so the colour code and selection show on it alone.
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
-                .clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) accent else (code ?: palette.border.toComposeColor()), shape),
+                .drawBehind { drawLine(palette.border.toComposeColor(), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
         ) {
             EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
             if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
@@ -397,7 +402,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OpenMark(b, e)
-                    Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val meta = b.metaText(e)
                 if (meta.isNotEmpty()) {

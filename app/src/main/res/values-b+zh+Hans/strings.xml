@@ -26,6 +26,9 @@
     <string name="tool_ruler">直尺</string>
     <string name="tool_text">文本</string>
     <string name="tool_text_box">文本框</string>
+    <string name="tool_sticky_note">便利贴</string>
+    <string name="tool_laser">激光笔</string>
+    <string name="add_colour">添加颜色</string>
     <string name="tool_markup">PDF 文本标注</string>
     <string name="markup_highlight">高亮</string>
     <string name="markup_squiggly">波浪线</string>
@@ -316,16 +319,20 @@
     <string name="show_sidebar">显示侧边栏</string>
     <string name="preferences">偏好设置</string>
     <string name="reset_to_defaults">恢复默认设置</string>
-    <string name="pref_general">常规</string>
+    <string name="reset_to_defaults_confirm">重置所有偏好设置？</string>
+    <string name="reset_to_defaults_body">主题、语言、笔、工具栏和主页设置将恢复默认。你的笔记不受影响。</string>
+    <string name="pref_appearance">外观</string>
+    <string name="pref_language_display">语言和显示</string>
+    <string name="pref_notes_pages">笔记和页面</string>
     <string name="pref_ui_theme">界面主题</string>
     <string name="pref_language">语言</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_dark">深色</string>
     <string name="theme_light">浅色</string>
-    <string name="theme_oled">OLED</string>
+    <string name="theme_oled">纯黑</string>
     <string name="pref_accent_colour">强调色</string>
     <string name="pref_start_fullscreen">启动时全屏</string>
-    <string name="pref_input">输入</string>
+    <string name="pref_input">笔和手势</string>
     <string name="pref_finger_draws">用手指绘制（关闭时手指用于平移）</string>
     <string name="pref_zoom_lock_pan">锁定缩放时的平移方式</string>
     <string name="pan_single">单指平移</string>
@@ -353,24 +360,6 @@
     <string name="pref_hide_page_borders">隐藏页面边框</string>
     <string name="pref_page_colour">页面颜色</string>
     <string name="pref_page_colour_follows_theme">页面颜色跟随主题</string>
-    <string name="pref_pdf_export">PDF 导出</string>
-    <string name="pref_pdf_heading_bookmarks">根据标题生成书签</string>
-    <string name="pref_performance">性能</string>
-    <string name="pref_cache_help">设置越高，滚动时已准备好的内容越多。“自动”会按此设备调整。</string>
-    <string name="pref_disable_front_buffering">禁用前缓冲绘制</string>
-    <string name="pref_front_buffering_help">前缓冲绘制可降低笔迹延迟。部分屏幕可能出现笔迹闪烁或跟笔延迟，遇到这些问题时可关闭此功能，使用常规画布绘制。</string>
-    <string name="pref_code_highlighting">代码高亮</string>
-    <string name="pref_default_code_language">默认代码语言</string>
-    <string name="pref_code_language_help">“粘贴为代码”会使用此语言高亮粘贴的代码块。</string>
-    <string name="code_plain">纯文本（无高亮）</string>
-    <string name="pref_code_theme">代码主题</string>
-    <string name="pref_code_theme_help">导入 Helix 编辑器主题（.toml）以更改代码颜色。</string>
-    <string name="custom_theme">自定义主题</string>
-    <string name="import_theme">导入主题…</string>
-    <string name="pref_fonts">字体</string>
-    <string name="pref_fonts_help">导入 .ttf 或 .otf 文件，以便在文本字体列表中使用。</string>
-    <string name="import_font">导入字体…</string>
-    <string name="mono_suffix">"  等宽"</string>
     <string name="remove">移除</string>
     <string name="pref_toolbar">工具栏</string>
     <string name="pref_toolbar_help">点按工具以显示或隐藏。长按可在分组内或分组间拖动。长按分组顶部可移动整个分组。</string>
@@ -382,8 +371,6 @@
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss 会展开为创建日期和时间。# 会变为序号以确保文件夹中的名称不重复。</string>
     <string name="pref_next_note_named">下一个笔记将命名为 %1$s</string>
     <string name="pref_side_margin_px">"页边距  %1$d px"</string>
-    <string name="pref_cache_memory_auto">"缓存内存  自动（%1$d MB）"</string>
-    <string name="pref_cache_memory_mb">"缓存内存  %1$d MB"</string>
     <string name="pref_toolbar_colours_n">"工具栏颜色  %1$d"</string>
 
     <!-- Home screen and explorer -->
@@ -689,15 +676,10 @@
 
     <!-- Text formatting -->
     <string name="checkbox_item">复选框项目</string>
-    <string name="bold">粗体</string>
-    <string name="italic">斜体</string>
     <string name="underline">下划线</string>
     <string name="strikethrough">删除线</string>
     <string name="ordered_list">有序列表</string>
     <string name="bullet_list">项目符号列表</string>
-    <string name="alignment">对齐</string>
-    <string name="indent">增加缩进</string>
-    <string name="outdent">减少缩进</string>
     <string name="code_block">代码块</string>
     <string name="smaller">缩小</string>
     <string name="larger">放大</string>
@@ -708,12 +690,9 @@
     <string name="auto">自动</string>
     <string name="margins_mm">页边距（毫米）</string>
     <string name="done">完成</string>
-    <string name="text_colour">文字颜色</string>
-    <string name="remove_highlight">移除高亮</string>
 
     <!-- Tooltips -->
     <string name="tip_tap_for_settings">点按打开设置</string>
-    <string name="tip_hold_for_language">长按选择语言</string>
 
     <!-- Tables -->
     <string name="insert_table">插入表格</string>

@@ -93,6 +93,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -259,6 +261,14 @@ class EditorActivity : ComponentActivity() {
     private val eyedropperTouch by lazy { com.xnotes.ui.EyedropperTouch(window) }
     private val superTouch: (MotionEvent) -> Boolean = { super.dispatchTouchEvent(it) }
 
+    // AtlasNotes: while the laser is up the pen points instead of writing; fingers go on as usual.
+    private val laserTouch: (MotionEvent) -> Boolean = { com.xnotes.ui.Laser.dispatch(it, superTouch) }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        com.xnotes.ui.Laser.hover(ev)
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     // Older Samsung builds (seen on a Tab S6 Lite, Android 13; gone by Android 15) tag a stylus
     // stroke made with the S-Pen button held with proprietary action codes instead of DOWN/MOVE/UP,
     // so the view tree never opens a touch target and the whole stroke is dropped. Rewrite them
@@ -267,12 +277,12 @@ class EditorActivity : ComponentActivity() {
         StylusButtonLatch.clicks.onTouch(ev) // a side-button press with the pen tip down is a hold, never a click
         val standard = standardPenAction(ev.actionMasked)
         if (standard < 0 || ev.getToolType(0) != MotionEvent.TOOL_TYPE_STYLUS) {
-            return eyedropperTouch.dispatch(ev, superTouch)
+            return eyedropperTouch.dispatch(ev, laserTouch)
         }
         val rewritten = MotionEvent.obtain(ev)
         rewritten.action = standard
         try {
-            return eyedropperTouch.dispatch(rewritten, superTouch)
+            return eyedropperTouch.dispatch(rewritten, laserTouch)
         } finally {
             rewritten.recycle()
         }
@@ -1698,7 +1708,8 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
             )
         }
     } else {
-        Box(Modifier.endsPageSelection(editor)) {
+        // The laser leaves the pen to the bar wherever the bar is, floating over the page too.
+        Box(Modifier.endsPageSelection(editor).onGloballyPositioned { com.xnotes.ui.Laser.bar = it.boundsInWindow() }) {
             Toolbar(
                 editor,
                 fullscreen = actions.fullscreen,
@@ -1808,8 +1819,7 @@ private fun EditorPane(
                 }
                 }
             } else {
-                // The format bar runs along the bottom of the resized column, so right over the soft keyboard.
-                val strip: @Composable () -> Unit = { com.xnotes.ui.TextFormatBar(editor) }
+                // AtlasNotes (owner, AN1-06): the bottom text-format strip is never shown.
                 val islands: @Composable BoxScope.() -> Unit = {
                     ReadingIslands(
                         editor,
@@ -1833,7 +1843,7 @@ private fun EditorPane(
                     com.xnotes.ui.glass.LocalGlassBackdrop provides backdrop.takeIf { glassShown },
                     com.xnotes.ui.glass.LocalGlassMenus provides glassMenus,
                 ) {
-                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, strip = strip, reading = editor.readOnly, islands = islands, seat = seat, hidden = barAway) { floatingBar ->
+                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, reading = editor.readOnly, islands = islands, seat = seat, hidden = barAway) { floatingBar ->
                     val panel: @Composable (Modifier) -> Unit = { m ->
                         com.xnotes.ui.SidePanel(
                             editor,
@@ -1855,10 +1865,13 @@ private fun EditorPane(
                                     update = { editor.view.requestRender() }, // repaint on (re)attach so a push never flashes blank
                                 )
                             }
+                            // AtlasNotes: the laser takes the page's touches while it is up; the bars below stay above it.
+                            com.xnotes.ui.LaserOverlay(editor)
                             editor.editingField?.let { field ->
                                 com.xnotes.ui.TextEditorOverlay(editor, field)
                             }
                             floatingBar()
+                            com.xnotes.ui.PenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
                             com.xnotes.ui.SelectionMenu(
                                 editor,
                                 onSaveAudio = { actions.onSaveAudio(editor, it) },

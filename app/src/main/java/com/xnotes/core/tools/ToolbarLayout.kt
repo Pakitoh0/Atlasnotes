@@ -41,7 +41,13 @@ enum class ToolbarItem(val id: String) {
     INSERT_SPACE("insert_space"),
 
     /** Notes only: opens the side panel to search the note. */
-    SEARCH("search");
+    SEARCH("search"),
+
+    /** AtlasNotes, notes only: arms the text box with a sticky-note fill (the saved box defaults stay). */
+    STICKY_NOTE("sticky_note"),
+
+    /** AtlasNotes, notes only: a pointer whose trail fades in a second and is never saved. */
+    LASER("laser");
 
     companion object {
         fun fromId(id: String?): ToolbarItem? = entries.firstOrNull { it.id == id }
@@ -146,6 +152,8 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.TAPE to ToolbarItem.WAND,
             ToolbarItem.INSERT_SPACE to ToolbarItem.LASSO,
             ToolbarItem.MARKUP to ToolbarItem.TEXT_BOX,
+            ToolbarItem.STICKY_NOTE to ToolbarItem.SHAPE,
+            ToolbarItem.LASER to ToolbarItem.STICKY_NOTE,
         )
 
         /** Later-added items that join a stored bar as a section of their own at its end. */
@@ -173,16 +181,27 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
          *  Declared before the defaults below, which read it while initialising. */
         val HIDDEN_BY_DEFAULT: Set<ToolbarItem> = setOf(ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED, ToolbarItem.TAPER)
 
+        /** AtlasNotes (owner, AN1-06): the note bar ships with only the everyday tools; the rest stay in
+         *  the layout, hidden, for the customiser. Colours and widths live in the pen's second bar. */
+        val NOTE_HIDDEN_BY_DEFAULT: Set<ToolbarItem> = HIDDEN_BY_DEFAULT + setOf(
+            ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT, ToolbarItem.WAND,
+            ToolbarItem.TAPE, ToolbarItem.RULER, ToolbarItem.TEXT_BOX, ToolbarItem.IMAGE, ToolbarItem.COLORS,
+        )
+
         /** The note bar as it ships; the gear after it is always on the bar, not part of the layout. */
         val DEFAULT: ToolbarLayout = of(
+            NOTE_HIDDEN_BY_DEFAULT,
             listOf(ToolbarItem.HOME),
             listOf(ToolbarItem.SIDEBAR),
             listOf(
-                ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
+                ToolbarItem.LASSO, ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
-            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
+            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
+            listOf(
+                ToolbarItem.TEXT, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER,
+                ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.RULER, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP,
+            ),
             listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
@@ -191,6 +210,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
 
         /** Mirrors the hardcoded canvas bar (see InfiniteToolbar.kt). */
         val CANVAS_DEFAULT: ToolbarLayout = of(
+            HIDDEN_BY_DEFAULT,
             listOf(ToolbarItem.HOME),
             listOf(
                 ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
@@ -203,8 +223,8 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
         )
 
-        private fun of(vararg groups: List<ToolbarItem>): ToolbarLayout =
-            ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it, visible = it !in HIDDEN_BY_DEFAULT) }) })
+        private fun of(hidden: Set<ToolbarItem>, vararg groups: List<ToolbarItem>): ToolbarLayout =
+            ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it, visible = it !in hidden) }) })
 
         /**
          * Build from raw (id, visible) pairs per section as read from storage: ids outside [among]

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -175,7 +176,7 @@ internal fun WidthPresets(host: ToolPopupHost, tool: Tool) {
                 .semantics { contentDescription = name; selected = on },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(bar.circle).then(if (on) Modifier.activeRing(palette.accent.toComposeColor()) else Modifier), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(bar.circle).then(if (on) Modifier.background(palette.surfaceHi.toComposeColor(), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                 Box(Modifier.width(bar.icon).height(line.dp).clip(RoundedCornerShape(50)).background(ink))
             }
         }

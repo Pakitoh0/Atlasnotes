@@ -75,7 +75,8 @@ fun InfiniteToolbar(
         },
     ) {
         val sections = editor.toolbarLayout.visibleSections
-        sections.forEach { section ->
+        sections.forEachIndexed { i, section ->
+            if (i > 0) Separator()
             Island {
                 for (entry in section.visibleEntries) {
                     when (val item = entry.item) {
@@ -163,6 +164,7 @@ fun InfiniteToolbar(
                 }
             }
         }
+        Separator()
         Island { CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs) }
 
         if (!LocalBar.current.vertical) editor.renderFailure?.let {

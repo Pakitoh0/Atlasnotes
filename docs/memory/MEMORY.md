@@ -36,3 +36,5 @@
   - La barra sigue arriba en horizontal por defecto.
   - Permiso para cambiar solo las listas `DEFAULT` y `CANVAS_DEFAULT` de `core/tools/ToolbarLayout.kt` (ruta protegida).
   - Referencia visual aportada: barra vertical estilo Samsung Notes (inspiración, no copia).
+
+- Decisiones del propietario (2026-12-03, AN1-06): AtlasNotes es para usuarios normales (fuera «Texto y código» y «Rendimiento» de Preferencias); barra minimalista sin colores por herramienta ni paneles de grupo, activo con disco gris; sin regla, imagen, vídeo ni tabla a la vista; la franja inferior de formato de texto no debe aparecer nunca.

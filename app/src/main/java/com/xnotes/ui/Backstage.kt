@@ -175,6 +175,9 @@ private fun nextUntitled(editor: Editor, entries: List<BrowseEntry>?): String =
  * granted, beside a navigation sidebar. On wide screens the sidebar collapses into an icon rail; on
  * phones it is a slide-over drawer. Creating things lives in the explorer's create button.
  */
+/** AN1-06: an explorer chip fills only when its setting differs from this, so a filled chip means «changed». */
+private val DEFAULT_VIEW = ExplorerView()
+
 @Composable
 fun Backstage(
     editor: Editor,
@@ -1415,7 +1418,7 @@ private fun ExplorerSection(
                         if (layout == ExplorerLayout.TIMELINE) {
                             var byOpen by remember { mutableStateOf(false) }
                             Box {
-                                ExplorerChip(if (view.timelineByCreated) stringResource(R.string.sort_created) else stringResource(R.string.sort_modified), true, icon = XnotesIcons.sort, trailing = XnotesIcons.chevronDown, labelled = labelled) { byOpen = true }
+                                ExplorerChip(if (view.timelineByCreated) stringResource(R.string.sort_created) else stringResource(R.string.sort_modified), view.timelineByCreated != DEFAULT_VIEW.timelineByCreated, icon = XnotesIcons.sort, trailing = XnotesIcons.chevronDown, labelled = labelled) { byOpen = true }
                                 DropdownMenu(expanded = byOpen, onDismissRequest = { byOpen = false }) {
                                     listOf(true to stringResource(R.string.sort_created), false to stringResource(R.string.sort_modified)).forEach { (created, label) ->
                                         ChoiceMenuItem(created == view.timelineByCreated, onClick = { byOpen = false; setView(view.copy(timelineByCreated = created)) }) { fg ->
@@ -1428,7 +1431,7 @@ private fun ExplorerSection(
                         } else if (layout != ExplorerLayout.LIST && layout != ExplorerLayout.COLUMNS && !showRecent) {
                             var sortOpen by remember { mutableStateOf(false) }
                             Box {
-                                ExplorerChip(sortLabel(view.sortKey), true, icon = XnotesIcons.sort, trailing = if (view.descending) XnotesIcons.arrowDown else XnotesIcons.arrowUp, labelled = labelled) { sortOpen = true }
+                                ExplorerChip(sortLabel(view.sortKey), view.sortKey != DEFAULT_VIEW.sortKey || view.descending != DEFAULT_VIEW.descending, icon = XnotesIcons.sort, trailing = if (view.descending) XnotesIcons.arrowDown else XnotesIcons.arrowUp, labelled = labelled) { sortOpen = true }
                                 DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                                     val pick: (ExplorerSortKey, Boolean) -> Unit = { k, d -> sortOpen = false; setView(view.copy(sortKey = k, descending = d)) }
                                     ExplorerSortKey.entries.forEach { k -> SortOption(sortLabel(k), k, view.sortKey, view.descending, pick) }
@@ -1438,7 +1441,7 @@ private fun ExplorerSection(
                         if (layout != ExplorerLayout.TIMELINE && layout != ExplorerLayout.COLUMNS && !showRecent) {
                             var groupOpen by remember { mutableStateOf(false) }
                             Box {
-                                val grouped = view.groupBy != GroupBy.NONE
+                                val grouped = view.groupBy != DEFAULT_VIEW.groupBy
                                 ExplorerChip(stringResource(view.groupBy.chipRes), grouped, icon = XnotesIcons.layers, trailing = XnotesIcons.chevronDown, labelled = labelled) { groupOpen = true }
                                 DropdownMenu(expanded = groupOpen, onDismissRequest = { groupOpen = false }) {
                                     GroupBy.entries.forEach { g ->

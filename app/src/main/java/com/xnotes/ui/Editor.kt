@@ -241,6 +241,10 @@ private const val PDF_TEXT_MENU_SETTLE_MS = 250L
 private const val PROCESS_TEXT_MAX = 100_000
 
 /** Ctrl shortcuts a focused text field keeps for itself (select, clipboard, undo, word moves). */
+/** AtlasNotes: a sticky note's yellow, the same the text box popup offers first. */
+private val STICKY_FILL = com.xnotes.core.model.Rgba(255, 241, 150, 255)
+private val STICKY_INK = com.xnotes.core.model.Rgba(33, 33, 36, 255)
+
 private val FIELD_CTRL_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_A, android.view.KeyEvent.KEYCODE_C, android.view.KeyEvent.KEYCODE_V,
     android.view.KeyEvent.KEYCODE_X, android.view.KeyEvent.KEYCODE_Z, android.view.KeyEvent.KEYCODE_Y,
@@ -583,6 +587,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val MIN_SPLICE_BYTES = 1024L * 1024L
 
     private val PDF_MIME = "application/pdf"
+
+    // Declared before init runs selectTool (applySettings), which reads them.
+    /** AtlasNotes: the text box armed as a sticky note; new boxes take a coloured fill, the saved box defaults stay. */
+    var stickyArmed by mutableStateOf(false)
+        private set
+
+    /** AtlasNotes: the laser pointer is up; the pen leaves a fading trail over the page and nothing on it. */
+    var laserArmed by mutableStateOf(false)
+        private set
 
     var tool by mutableStateOf(Tool.DEFAULT)
         private set
@@ -7773,7 +7786,24 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     // --- tools & colour ---
 
+    fun armSticky() {
+        selectTool(Tool.TEXT_BOX)
+        stickyArmed = true
+        // Dark ink on the yellow whatever the theme: the automatic colour turns white in dark mode and vanishes.
+        controller.boxDefaults = boxDefaults.copy(color = STICKY_INK, box = com.xnotes.core.model.BoxStyle(fill = STICKY_FILL))
+    }
+
+    /** Laser on (the tool in hand stays armed underneath and comes back when it goes off). */
+    fun toggleLaser() {
+        laserArmed = !laserArmed
+    }
+
     fun selectTool(t: Tool) {
+        laserArmed = false
+        if (stickyArmed) {
+            stickyArmed = false
+            controller.boxDefaults = boxDefaults
+        }
         // The markup tool marks a PDF's text: a note without one gets Pan, and the next with one gets it back.
         markupResting = t == Tool.MARKUP && !hasPdf
         val armed = if (markupResting) Tool.PAN else t
@@ -9387,11 +9417,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** What a docked side panel covers along the canvas's left edge, in px. */
     private var panelCover = 0.0
 
+    /** AtlasNotes: the bar's cover over the page's top and bottom edges, in px, so the pen's second bar sits clear of it. */
+    var barCoverTopBottom by mutableStateOf(0.0 to 0.0)
+        private set
+
     /**
      * What the toolbar covers of this pane's pages, in px per edge. The fits, page jumps and
      * scroll range keep clear of it, and whatever sat at the clear area's corner stays there.
      */
     fun setToolbarCover(left: Double, top: Double, right: Double, bottom: Double) {
+        barCoverTopBottom = top to bottom
         barCover[0] = left
         barCover[1] = top
         barCover[2] = right
