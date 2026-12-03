@@ -1,0 +1,11 @@
+# Handoff
+- Fecha / sesión: 2026-12-03, sesión 1
+- Rama y commit: `atlasnotes/phase-1` @ `b93bd25a` (AN1-01 + AN1-02). Etiqueta `atlasnotes-origin` en `f2110141`. AN1-03 **sin commit** en el árbol de trabajo. `CLAUDE.md` fuera de git (TD-03).
+- Tarea y estado: AN1-01 DONE; AN1-02 DONE salvo S Pen y aprobación del icono; AN1-03 DONE salvo revisión del texto por el propietario y pruebas de texto grande, vertical y pantalla dividida.
+- Cambios realizados (AN1-03): `res/values-es/strings.xml` (1 135 entradas); `pref_language` en EN/ES/zh; `LanguageChips` en `ui/PreferencesPane.kt` (Preferencias → General, API 33+); `tools/i18n/check_translation.py`.
+- Pruebas ejecutadas / resultado: ver `docs/phase-1/TEST_REPORT.md` §AN1-03 (validador 0 problemas, 2 768 tests, lint igual que la baseline, ES/EN en la tablet).
+- Pruebas físicas pendientes: S Pen (todas las de `BASELINE.md`); cambio de idioma con una nota con trazos abierta; texto grande, vertical y pantalla dividida en español.
+- Bloqueos y deuda: TD-03, TD-05, TD-07 (sin selector en 8–12), TD-08 (formatos con `Locale.ROOT`).
+- Próxima acción concreta: commit de AN1-03 si el propietario lo autoriza; después AN1-04 (bocetos de iconos de bolígrafo para aprobar).
+- Archivos a consultar: `plan.md` §6, `docs/phase-1/SOURCE_MAP.md` §4 (iconos), `res/drawable/ic_stroke_*.xml`, `ui/Toolbar.kt:93`, `ui/InfiniteToolbar.kt:62`.
+- En la tablet: `com.xnotes.debug` (referencia) y `local.atlasnotes.app.debug` (0.0.1 + español), idioma de la app en «Sistema», preset de color «Chicle».

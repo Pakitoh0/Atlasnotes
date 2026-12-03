@@ -1,0 +1,38 @@
+# --- Planning / spec / AI artifacts (never commit) ---
+CLAUDE.md
+.claude/
+
+# --- Gradle / Kotlin ---
+.gradle/
+.kotlin/
+build/
+**/build/
+# PDFium's build/ headers are vendored sources, not build output.
+!app/src/main/cpp/pdfium/build/
+
+# --- Android Studio / IntelliJ ---
+.idea/
+*.iml
+*.iws
+*.ipr
+captures/
+.cxx/
+.externalNativeBuild/
+output.json
+*.hprof
+
+# --- Binarios generados (APK/AAB sueltos fuera de build/) ---
+*.apk
+*.aab
+
+# --- Local machine config (SDK path, secrets) ---
+local.properties
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# --- Misc ---
+.DS_Store
+*.log
