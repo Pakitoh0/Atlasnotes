@@ -88,27 +88,7 @@ fun Toolbar(
     onRecordAudio: () -> Unit = {},
     onTakePhoto: () -> Unit = {},
 ) {
-    // The five stroke tools use the designed vector drawables (res/drawable/ic_stroke_*),
-    // tinted at the call site like every other icon; the rest use the built-in line set.
-    val toolIcons: Map<Tool, ImageVector> = mapOf(
-        Tool.PEN to ImageVector.vectorResource(R.drawable.ic_stroke_regular),
-        Tool.DASHED to ImageVector.vectorResource(R.drawable.ic_stroke_dashed),
-        Tool.CALLIGRAPHY to ImageVector.vectorResource(R.drawable.ic_stroke_calligraphy),
-        Tool.SPEED to ImageVector.vectorResource(R.drawable.ic_stroke_speed),
-        Tool.TAPER to ImageVector.vectorResource(R.drawable.ic_stroke_taper),
-        Tool.HIGHLIGHTER to ImageVector.vectorResource(R.drawable.ic_stroke_highlighter),
-        Tool.ERASER to XnotesIcons.eraser,
-        Tool.PAN to XnotesIcons.pan,
-        Tool.SELECT to XnotesIcons.select,
-        Tool.LASSO to XnotesIcons.lasso,
-        Tool.SCREENSHOT to XnotesIcons.scissors,
-        Tool.SHAPE to XnotesIcons.shape,
-        Tool.TEXT to XnotesIcons.text,
-        Tool.TEXT_BOX to XnotesIcons.textBox,
-        Tool.MARKUP to XnotesIcons.markup,
-        Tool.TAPE to XnotesIcons.tape,
-        Tool.INSERT_SPACE to XnotesIcons.insertSpace,
-    )
+    val toolIcons = toolIcons()
     var configForTool by remember { mutableStateOf<Tool?>(null) }
     var switcherIndex by remember { mutableStateOf<Int?>(null) }
     // Pinned outside the scrolling strip, so closing a split pane is always one tap away.
@@ -565,4 +545,28 @@ private fun StickerTile(file: java.io.File, onInsert: () -> Unit, onRemove: () -
     }
 }
 
-
+/**
+ * Icons for the tools on both bars (paged and infinite), kept in one place so the two never drift.
+ * The stroke tools use the designed drawables in res/drawable/ic_stroke_* (tools/icons/gen_pen_icons.py);
+ * the rest use the built-in line set.
+ */
+@Composable
+internal fun toolIcons(): Map<Tool, ImageVector> = mapOf(
+    Tool.PEN to ImageVector.vectorResource(R.drawable.ic_stroke_regular),
+    Tool.DASHED to ImageVector.vectorResource(R.drawable.ic_stroke_dashed),
+    Tool.CALLIGRAPHY to ImageVector.vectorResource(R.drawable.ic_stroke_calligraphy),
+    Tool.SPEED to ImageVector.vectorResource(R.drawable.ic_stroke_speed),
+    Tool.TAPER to ImageVector.vectorResource(R.drawable.ic_stroke_taper),
+    Tool.HIGHLIGHTER to ImageVector.vectorResource(R.drawable.ic_stroke_highlighter),
+    Tool.ERASER to XnotesIcons.eraser,
+    Tool.PAN to XnotesIcons.pan,
+    Tool.SELECT to XnotesIcons.select,
+    Tool.LASSO to XnotesIcons.lasso,
+    Tool.SCREENSHOT to XnotesIcons.scissors,
+    Tool.SHAPE to XnotesIcons.shape,
+    Tool.TEXT to XnotesIcons.text,
+    Tool.TEXT_BOX to XnotesIcons.textBox,
+    Tool.MARKUP to XnotesIcons.markup,
+    Tool.TAPE to XnotesIcons.tape,
+    Tool.INSERT_SPACE to XnotesIcons.insertSpace,
+)

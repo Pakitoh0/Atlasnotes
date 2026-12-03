@@ -9,9 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.tools.Tool
@@ -57,22 +55,7 @@ fun InfiniteToolbar(
     onTakePhoto: () -> Unit = {},
     tabs: OpenTabs? = null,
 ) {
-    // The stroke tools use the same designed drawables the paged toolbar does, so a pen looks like
-    // a pen on either canvas rather than like a generic glyph.
-    val toolIcons: Map<Tool, ImageVector> = mapOf(
-        Tool.PEN to ImageVector.vectorResource(R.drawable.ic_stroke_regular),
-        Tool.DASHED to ImageVector.vectorResource(R.drawable.ic_stroke_dashed),
-        Tool.CALLIGRAPHY to ImageVector.vectorResource(R.drawable.ic_stroke_calligraphy),
-        Tool.SPEED to ImageVector.vectorResource(R.drawable.ic_stroke_speed),
-        Tool.TAPER to ImageVector.vectorResource(R.drawable.ic_stroke_taper),
-        Tool.HIGHLIGHTER to ImageVector.vectorResource(R.drawable.ic_stroke_highlighter),
-        Tool.PAN to XnotesIcons.pan,
-        Tool.ERASER to XnotesIcons.eraser,
-        Tool.SHAPE to XnotesIcons.shape,
-        Tool.SELECT to XnotesIcons.select,
-        Tool.LASSO to XnotesIcons.lasso,
-        Tool.TAPE to XnotesIcons.tape,
-    )
+    val toolIcons = toolIcons()
     var eraserOpen by remember { mutableStateOf(false) }
     var shapeOpen by remember { mutableStateOf(false) }
     var penOpen by remember { mutableStateOf<Tool?>(null) }
