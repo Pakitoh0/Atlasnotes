@@ -9,8 +9,8 @@ Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
 | AN1-03 | ES/EN y selector de idioma | DONE salvo revisión del texto por el propietario y textos grandes/vertical/pantalla dividida (PENDIENTE) |
 | AN1-04 | Iconos de bolígrafos y panel | DONE salvo presión/palma/botón con S Pen real (PENDIENTE del propietario). Iconos integrados, panel auditado, herramienta activa anunciada por accesibilidad; probado en la tablet |
 | AN1-05 | Toolbar y editor | DONE (commit 330789b) salvo pruebas con S Pen real (PENDIENTE del propietario) |
-| AN1-06 | Biblioteca, ajustes, tema, accesibilidad | DONE salvo revisión física (vertical, pantalla dividida, TalkBack, oscuro de la segunda barra): Preferencias con índice, biblioteca, barra v2 minimalista con segunda barra, nota adhesiva y láser; sin commit |
-| AN1-07 | CI, validación física, APK | EN CURSO: CI montada (scope guard, ES/EN, lint con baseline, tests, APK; preflight local en verde). Primer run en GitHub, `candidate.yml` y validación física PENDIENTE |
+| AN1-06 | Biblioteca, ajustes, tema, accesibilidad | DONE salvo revisión física (vertical, pantalla dividida, TalkBack, S Pen real): Preferencias con índice, biblioteca, barra v2 minimalista con segunda barra, nota adhesiva y láser (commit e7c034a) |
+| AN1-07 | CI, validación física, APK | EN CURSO: CI montada (scope guard, ES/EN, lint con baseline, tests, APK; preflight local en verde). CI en verde en GitHub (AN1-04/05); `candidate.yml` escrito (manual, APK debug, sin commit). Pruebas con S Pen: hechas por el propietario (2026-12-03, resultados sin detallar). Vertical, pantalla dividida y TalkBack PENDIENTE |
 
 ## Gates
 
@@ -24,4 +24,4 @@ Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
 
 ## Siguiente paso
 
-Commit de AN1-06 (pendiente de autorización); después AN1-07: validación física (S Pen, vertical, pantalla dividida, TalkBack) y APK candidato 0.1.0.
+AN1-07: validación física (S Pen, vertical, pantalla dividida, TalkBack) y APK candidato 0.1.0.
