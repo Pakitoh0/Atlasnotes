@@ -9419,7 +9419,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** AtlasNotes: the bar's cover over the page's top and bottom edges, in px, so the pen's second bar sits clear of it. */
     var barCoverTopBottom by mutableStateOf(0.0 to 0.0)
-        private set
+        internal set // the canvas pane reports its own cover here too (AN2-04)
 
     /**
      * What the toolbar covers of this pane's pages, in px per edge. The fits, page jumps and

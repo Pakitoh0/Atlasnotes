@@ -30,6 +30,8 @@
     <string name="tool_sticky_note">Sticky note</string>
     <string name="tool_laser">Laser pointer</string>
     <string name="add_colour">Add a colour</string>
+    <string name="selection_freehand">Freehand lasso</string>
+    <string name="selection_rectangle">Rectangle</string>
     <string name="box_defaults_hint">New text boxes start like this.</string>
     <string name="box_fill">Fill</string>
     <string name="box_border">Border</string>

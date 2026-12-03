@@ -54,6 +54,9 @@ fun InfiniteToolbar(
     onRecordAudio: () -> Unit = {},
     onTakePhoto: () -> Unit = {},
     tabs: OpenTabs? = null,
+    // AtlasNotes (AN2-04): the laser lives on the note editor that hosts the canvas.
+    laserOn: Boolean = false,
+    onToggleLaser: () -> Unit = {},
 ) {
     val toolIcons = toolIcons()
     var eraserOpen by remember { mutableStateOf(false) }
@@ -84,13 +87,19 @@ fun InfiniteToolbar(
 
                         in CANVAS_TOOL_OF -> {
                             // AtlasNotes: the pen item stands for every stroke type and shows the one in hand.
-                            val tool = if (item == ToolbarItem.PEN) rememberPenTool(editor.tool) else CANVAS_TOOL_OF.getValue(item)
+                            val tool = when (item) {
+                                ToolbarItem.PEN -> rememberPenTool(editor.tool)
+                                // The lasso stands for both selections, freehand and rectangle (AN2-04).
+                                ToolbarItem.LASSO -> rememberSelectionTool(editor.tool)
+                                else -> CANVAS_TOOL_OF.getValue(item)
+                            }
                             val pen = penIcons(editor, tool)
-                            val icon = pen?.first ?: toolIcons[tool]
+                            val icon = pen?.first ?: if (item == ToolbarItem.LASSO) selectionIcon(tool) else toolIcons[tool]
                             if (icon != null) {
                                 Box {
                                     // Tapping the armed tool again opens its settings, as the paged bar does.
-                                    val armed = editor.tool == tool
+                                    // Under the laser no tool shows armed; a tap puts the laser away and arms it.
+                                    val armed = editor.tool == tool && !laserOn
                                     val configurable = tool.isStroke || tool == Tool.ERASER || tool == Tool.SHAPE || tool == Tool.SELECT || tool == Tool.TAPE
                                     ToolbarIcon(
                                         icon,
@@ -100,6 +109,7 @@ fun InfiniteToolbar(
                                         tip = pen?.let { it.second to it.third },
                                     ) {
                                         when {
+                                            laserOn -> { onToggleLaser(); editor.armTool(tool) }
                                             tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
                                             tool == Tool.SHAPE && editor.tool == tool -> shapeOpen = true
                                             tool == Tool.SELECT && editor.tool == tool -> selectOpen = true
@@ -152,6 +162,9 @@ fun InfiniteToolbar(
                             Separator()
                             WidthPresets(editor, editor.tool)
                         }
+
+                        ToolbarItem.LASER ->
+                            ToolbarIcon(XnotesIcons.laser, stringResource(R.string.tool_laser), active = laserOn) { onToggleLaser() }
 
                         ToolbarItem.UNDO ->
                             ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }

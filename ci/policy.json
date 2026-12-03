@@ -39,7 +39,7 @@
   "exceptions": [
     {
       "path": "app/src/main/java/com/xnotes/core/tools/ToolbarLayout.kt",
-      "reason": "AN1-05/AN1-06: visibilidad por defecto de la barra (HIDDEN_BY_DEFAULT, NOTE_HIDDEN_BY_DEFAULT) y dos entradas nuevas STICKY_NOTE y LASER; sin renombrar ni cambiar ids existentes",
+      "reason": "AN1-05/AN1-06: visibilidad por defecto de la barra (HIDDEN_BY_DEFAULT, NOTE_HIDDEN_BY_DEFAULT) y dos entradas nuevas STICKY_NOTE y LASER; AN2-04: lienzo con COLORS, PAN y SELECT ocultos por defecto y LASER, anclaje encadenado en INSERT_AFTER; sin renombrar ni cambiar ids existentes",
       "approved": "propietario, 2026-12-03"
     }
   ],

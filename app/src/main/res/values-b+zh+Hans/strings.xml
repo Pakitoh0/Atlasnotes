@@ -29,6 +29,8 @@
     <string name="tool_sticky_note">便利贴</string>
     <string name="tool_laser">激光笔</string>
     <string name="add_colour">添加颜色</string>
+    <string name="selection_freehand">自由套索</string>
+    <string name="selection_rectangle">矩形</string>
     <string name="tool_markup">PDF 文本标注</string>
     <string name="markup_highlight">高亮</string>
     <string name="markup_squiggly">波浪线</string>

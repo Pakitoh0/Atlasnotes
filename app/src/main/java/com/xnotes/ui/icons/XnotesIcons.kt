@@ -83,6 +83,11 @@ object XnotesIcons {
         "M3.6 11.4Q3.7 9 4.9 6.9", "M7.1 4.9Q9.3 3.9 11.7 4.3",
         "M14.6 4.8Q17 5.4 19.1 6.4",
     )
+    // AtlasNotes (AN2-04): selection by rectangle, a dashed square in the lasso's dashed hand.
+    val selectRect = icon(
+        "M4 7V4h3", "M17 4h3v3", "M20 17v3h-3", "M7 20H4v-3",
+        "M10.5 4h3", "M10.5 20h3", "M4 10.5v3", "M20 10.5v3",
+    )
     val shape = icon(
         "M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z",
         rect(3.0, 14.0, 7.0, 7.0),

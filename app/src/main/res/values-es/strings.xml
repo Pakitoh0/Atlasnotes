@@ -29,6 +29,8 @@
     <string name="tool_sticky_note">Nota adhesiva</string>
     <string name="tool_laser">Puntero láser</string>
     <string name="add_colour">Añadir un color</string>
+    <string name="selection_freehand">Lazo libre</string>
+    <string name="selection_rectangle">Rectángulo</string>
     <string name="box_defaults_hint">Los cuadros de texto nuevos empiezan así.</string>
     <string name="box_fill">Relleno</string>
     <string name="box_border">Borde</string>

@@ -1694,6 +1694,7 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
     if (editor.canvasOpen) {
         // The canvas is drawn by OpenGL, which glass cannot see through, so its chrome stays solid.
         CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassLook provides com.xnotes.ui.glass.GlassLook()) {
+          Box(Modifier.onGloballyPositioned { com.xnotes.ui.Laser.bar = it.boundsInWindow() }) {
             com.xnotes.ui.InfiniteToolbar(
                 editor.infinite,
                 fullscreen = actions.fullscreen,
@@ -1705,7 +1706,10 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
                 onRecordAudio = { actions.onRecordAudio(editor) },
                 onTakePhoto = { actions.onTakePhoto(editor) },
                 tabs = editor.tabs,
+                laserOn = editor.laserArmed,
+                onToggleLaser = editor::toggleLaser,
             )
+          }
         }
     } else {
         // The laser leaves the pen to the bar wherever the bar is, floating over the page too.
@@ -1793,17 +1797,21 @@ private fun EditorPane(
                 val canvas = editor.infinite
                 // The canvas is drawn by OpenGL, which glass cannot see through, so its chrome stays solid.
                 CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassLook provides com.xnotes.ui.glass.GlassLook()) {
-                ToolbarAround(bar, onCover = canvas::setToolbarCover, onPlace = app::placeToolbar, seat = seat, hidden = barAway) { floatingBar ->
+                // The second bar keeps clear of the bar as on a note, so the canvas's cover reaches the editor too.
+                val cover: (Double, Double, Double, Double) -> Unit = { l, t, r, b -> canvas.setToolbarCover(l, t, r, b); editor.barCoverTopBottom = t to b }
+                ToolbarAround(bar, onCover = cover, onPlace = app::placeToolbar, seat = seat, hidden = barAway) { floatingBar ->
                     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                         AndroidView(
                             factory = { detached(canvas.surfaces) },
                             modifier = Modifier.fillMaxSize(),
                             update = { canvas.view.publish() },
                         )
+                        com.xnotes.ui.LaserOverlay(editor)
                         canvas.editingField?.let { field ->
                             com.xnotes.ui.TextEditorOverlay(canvas, field)
                         }
                         floatingBar()
+                        com.xnotes.ui.CanvasPenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
                         com.xnotes.ui.SelectionMenu(
                             canvas,
                             onSaveAudio = { actions.onSaveAudio(editor, it) },

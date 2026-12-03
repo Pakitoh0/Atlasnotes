@@ -1,6 +1,14 @@
 # Estado de AtlasNotes
 
-Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
+Fase actual: **2 — Design (0.2.0)**. Plan: [`plan.md`](../plan.md). Tareas y estado en [`BACKLOG.md`](BACKLOG.md).
+
+| ID | Tarea | Estado |
+|---|---|---|
+| AN2-00 | Continuidad e inventario | DONE (`docs/phase-2/AN2-00_INVENTARIO.md`) |
+| AN2-01 | Sistema de diseño y mapa de pantallas | DONE (`docs/design/DESIGN_SYSTEM.md`) |
+| AN2-04 | Barra y presets | EN CURSO: lienzo con 2.ª barra y láser (probado en la tablet, sin commit) |
+
+## Fase 1 — Origin / UI Refresh (0.1.0)
 
 | ID | Tarea | Estado |
 |---|---|---|
