@@ -1153,6 +1153,7 @@
     <string name="recent">Recientes</string>
     <string name="see_all">Ver todo</string>
     <string name="pinned">Fijados</string>
+    <string name="folders">Carpetas</string>
     <string name="in_folder">En %1$s</string>
     <plurals name="pages_count">
         <item quantity="one">%d página</item>

@@ -313,20 +313,32 @@ private fun BackstageContent(
     val pins = if (prefs.sidebarPinned) editor.sidebarPins else emptyList()
     val activePin = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive) -1
     else pins.indexOfFirst { runCatching { editor.browseDocId(it.uri) }.getOrNull() == explorerFolder }
+    var folders by remember(editor.browseRoot) { mutableStateOf<List<BrowseEntry>>(emptyList()) }
+    LaunchedEffect(editor.browseRoot, editor.tabs.homeEpoch) {
+        val r = editor.browseRoot ?: return@LaunchedEffect
+        folders = withContext(Dispatchers.IO) {
+            editor.browseChildren(r, editor.browseRootDocId(r)).filter { it.isDir }.sortedBy { it.name.lowercase() }
+        }
+    }
+    val activeFolder = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive) -1
+    else folders.indexOfFirst { editor.browseDocId(it.documentUri) == explorerFolder }
     val shownColors = if (prefs.sidebarColours) colors else emptyList()
     // With Trash off it leaves the sidebar, once whatever was already in it is restored or emptied.
     val trashCount = if (prefs.sidebarTrash && editor.browseRoot != null && (prefs.trashDays != 0 || editor.trashCount > 0)) editor.trashCount else -1
     LaunchedEffect(editor.browseRoot) { editor.browseRoot?.let { r -> withContext(Dispatchers.IO) { editor.purgeExpiredTrash(r, prefs.trashDays) } } }
     // Kept while its inputs hold, so folding the sidebar never recomposes the rail or the sidebar.
     val showRecent = prefs.sidebarRecent && editor.browseRoot != null
-    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive) {
+    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive, folders, activeFolder) {
         SidebarNav(
             view = view,
-            homeSelected = view == BackstageView.HOME && activePin < 0 && activeColor == null && !recentActive,
+            homeSelected = view == BackstageView.HOME && activePin < 0 && activeFolder < 0 && activeColor == null && !recentActive,
             recent = if (!showRecent) null else recentActive,
             onRecent = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(null, recent = true) },
             colors = shownColors,
             activeColor = activeColor,
+            folders = folders,
+            activeFolder = activeFolder,
+            onOpenFolder = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(it.documentUri) },
             pins = pins,
             activePin = activePin,
             trashCount = trashCount,
@@ -444,6 +456,11 @@ private class SidebarNav(
     /** Named colours only, by name; unnamed ones never reach the sidebar. */
     val colors: List<Pair<Rgba, String>>,
     val activeColor: Rgba?,
+    /** The notes root's top-level folders, listed under Home like Samsung Notes does. */
+    val folders: List<BrowseEntry>,
+    /** Index into [folders] of the folder the explorer is showing, or -1. */
+    val activeFolder: Int,
+    val onOpenFolder: (BrowseEntry) -> Unit,
     val pins: List<PinnedFolder>,
     /** Index into [pins] of the folder the explorer is showing, or -1. */
     val activePin: Int,
@@ -479,6 +496,12 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Command(XnotesIcons.home, stringResource(R.string.home), selected = nav.homeSelected) { nav.onHome() }
             nav.recent?.let { on -> Command(XnotesIcons.clock, stringResource(R.string.recent), selected = on) { nav.onRecent() } }
+            if (nav.folders.isNotEmpty()) {
+                SidebarLabel(stringResource(R.string.folders))
+                nav.folders.forEachIndexed { i, f ->
+                    key(f.documentUri) { Command(XnotesIcons.folder, f.name, selected = i == nav.activeFolder) { nav.onOpenFolder(f) } }
+                }
+            }
             if (nav.colors.isNotEmpty()) {
                 SidebarLabel(stringResource(R.string.toolbar_colours))
                 nav.colors.forEach { (color, name) ->

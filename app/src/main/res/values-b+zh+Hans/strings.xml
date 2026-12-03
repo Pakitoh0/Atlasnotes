@@ -865,6 +865,7 @@
     <string name="recent">最近</string>
     <string name="see_all">查看全部</string>
     <string name="pinned">已固定</string>
+    <string name="folders">文件夹</string>
     <string name="in_folder">%1$s 中</string>
     <plurals name="pages_count">
         <item quantity="other">%d 页</item>

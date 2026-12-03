@@ -1134,6 +1134,7 @@
     <string name="recent">Recent</string>
     <string name="see_all">See all</string>
     <string name="pinned">Pinned</string>
+    <string name="folders">Folders</string>
     <string name="in_folder">In %1$s</string>
     <plurals name="pages_count">
         <item quantity="one">%d page</item>
