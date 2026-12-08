@@ -2988,12 +2988,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun buildPalette(p: Preferences): Palette {
         val appearance = resolvedAppearance(p)
         val dark = appearance != "light"
+        val systemColors = if (p.materialMode == MaterialColourMode.SYSTEM) dynamicMaterialColors(appContext, dark = dark) else null
         val m = when (p.materialMode) {
             MaterialColourMode.CUSTOM -> MaterialColors.seeded(p.materialAccent, dark, p.materialStyle, p.materialSurface, p.materialContrast)
-            MaterialColourMode.SYSTEM -> dynamicMaterialColors(appContext, dark = dark)
-                ?: MaterialColors.seeded(Preferences.DEFAULT_MATERIAL_ACCENT, dark, surfaceSeed = Preferences.DEFAULT_MATERIAL_SURFACE)
+            MaterialColourMode.SYSTEM -> systemColors ?: MaterialColors.seeded(Palette.FOCUS_ACCENT, dark)
         }
-        return Palette.material(appearance, m)
+        val focusPreset = p.materialMode == MaterialColourMode.CUSTOM &&
+            p.materialAccent == Palette.FOCUS_ACCENT && p.materialSurface == Palette.FOCUS_SURFACE &&
+            p.materialContrast == 0.0 && p.materialStyle == com.xnotes.settings.MaterialStyle.TONAL_SPOT
+        return when {
+            focusPreset -> Palette.focus(appearance, m, useFocusAccent = true)
+            p.materialMode == MaterialColourMode.SYSTEM ->
+                Palette.focus(appearance, m, useFocusAccent = systemColors == null)
+            else -> Palette.material(appearance, m)
+        }
     }
 
     /** The OS dark/light state flipped (uiMode arrives via onConfigurationChanged, no activity

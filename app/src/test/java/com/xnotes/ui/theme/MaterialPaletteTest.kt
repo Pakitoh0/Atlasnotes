@@ -13,6 +13,21 @@ class MaterialPaletteTest {
     private fun luminance(c: Rgba): Double =
         (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255.0
 
+    @Test fun focusChromeUsesReferenceColoursAndPreservesSystemAccent() {
+        val lightScheme = MaterialColors.seeded(seed, dark = false)
+        val darkScheme = MaterialColors.seeded(seed, dark = true)
+        val light = Palette.focus("light", lightScheme, useFocusAccent = true)
+        val dark = Palette.focus("dark", darkScheme, useFocusAccent = true)
+        assertEquals(Rgba(237, 240, 244), light.desk)
+        assertEquals(Rgba(255, 255, 255), light.surface)
+        assertEquals(Rgba(60, 105, 216), light.accent)
+        assertEquals(Rgba(24, 28, 36), dark.desk)
+        assertEquals(Rgba(35, 41, 51), dark.surface)
+        assertEquals(Rgba(155, 182, 255), dark.accent)
+        assertEquals(lightScheme.primary, Palette.focus("light", lightScheme, useFocusAccent = false).accent)
+        assertEquals(Rgba(0, 0, 0), Palette.focus("oled", darkScheme, useFocusAccent = true).desk)
+    }
+
     @Test fun materialAppearanceMapping() {
         val dark = MaterialColors.seeded(seed, dark = true)
         val light = MaterialColors.seeded(seed, dark = false)

@@ -167,7 +167,7 @@ private enum class CreateMode { NONE, FILE, CANVAS, FOLDER }
 private data class ClipItem(val entries: List<BrowseEntry>, val isCut: Boolean)
 
 /** The stem (no extension) offered for a fresh note in [entries], from the filename template. */
-private fun nextUntitled(editor: Editor, entries: List<BrowseEntry>?): String =
+internal fun nextUntitled(editor: Editor, entries: List<BrowseEntry>?): String =
     editor.newNoteStem(entries.orEmpty().filter { !it.isDir }.map { it.name.lowercase() }.toSet())
 
 /**
@@ -288,8 +288,11 @@ private fun BackstageContent(
     var explorerFolder by remember { mutableStateOf<String?>(null) }
     var explorerColor by remember { mutableStateOf<Rgba?>(null) }
     var explorerRecent by remember { mutableStateOf(false) }
+    var folderRefresh by remember { mutableIntStateOf(0) }
     val link = remember(explorerNav) {
-        ExplorerLink(explorerNav, { explorerNav = null }) { folder, color, recent -> explorerFolder = folder; explorerColor = color; explorerRecent = recent }
+        ExplorerLink(explorerNav, { explorerNav = null }, { folderRefresh++ }) { folder, color, recent ->
+            explorerFolder = folder; explorerColor = color; explorerRecent = recent
+        }
     }
     // A tab's Show in folder lands on the folder its file is in.
     LaunchedEffect(editor.tabs.revealFolder) {
@@ -313,31 +316,36 @@ private fun BackstageContent(
     val pins = if (prefs.sidebarPinned) editor.sidebarPins else emptyList()
     val activePin = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive) -1
     else pins.indexOfFirst { runCatching { editor.browseDocId(it.uri) }.getOrNull() == explorerFolder }
-    var folders by remember(editor.browseRoot) { mutableStateOf<List<BrowseEntry>>(emptyList()) }
-    LaunchedEffect(editor.browseRoot, editor.tabs.homeEpoch) {
-        val r = editor.browseRoot ?: return@LaunchedEffect
+    val root = editor.browseRoot
+    var expandedFolders by remember(root) { mutableStateOf(emptySet<String>()) }
+    var folders by remember(root) { mutableStateOf<List<BrowseEntry>>(emptyList()) }
+    LaunchedEffect(root, editor.tabs.homeEpoch, editor.treeVersion, folderRefresh) {
+        val tree = root ?: return@LaunchedEffect
         folders = withContext(Dispatchers.IO) {
-            editor.browseChildren(r, editor.browseRootDocId(r)).filter { it.isDir }.sortedBy { it.name.lowercase() }
+            editor.browseChildren(tree, editor.browseRootDocId(tree)).filter { it.isDir }.sortedBy { it.name.lowercase() }
         }
     }
-    val activeFolder = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive) -1
-    else folders.indexOfFirst { editor.browseDocId(it.documentUri) == explorerFolder }
+    val activeFolder = explorerFolder.takeIf { view == BackstageView.HOME && activeColor == null && !recentActive }
     val shownColors = if (prefs.sidebarColours) colors else emptyList()
     // With Trash off it leaves the sidebar, once whatever was already in it is restored or emptied.
     val trashCount = if (prefs.sidebarTrash && editor.browseRoot != null && (prefs.trashDays != 0 || editor.trashCount > 0)) editor.trashCount else -1
     LaunchedEffect(editor.browseRoot) { editor.browseRoot?.let { r -> withContext(Dispatchers.IO) { editor.purgeExpiredTrash(r, prefs.trashDays) } } }
     // Kept while its inputs hold, so folding the sidebar never recomposes the rail or the sidebar.
     val showRecent = prefs.sidebarRecent && editor.browseRoot != null
-    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive, folders, activeFolder) {
+    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive, folders, activeFolder, expandedFolders) {
         SidebarNav(
             view = view,
-            homeSelected = view == BackstageView.HOME && activePin < 0 && activeFolder < 0 && activeColor == null && !recentActive,
+            homeSelected = view == BackstageView.HOME && activePin < 0 && activeFolder == null && activeColor == null && !recentActive,
             recent = if (!showRecent) null else recentActive,
             onRecent = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(null, recent = true) },
             colors = shownColors,
             activeColor = activeColor,
             folders = folders,
             activeFolder = activeFolder,
+            expandedFolders = expandedFolders,
+            onToggleFolder = { uri ->
+                expandedFolders = if (uri in expandedFolders) expandedFolders - uri else expandedFolders + uri
+            },
             onOpenFolder = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(it.documentUri) },
             pins = pins,
             activePin = activePin,
@@ -369,7 +377,39 @@ private fun BackstageContent(
         }
     }
 
-    if (compact) {
+    // AtlasNotes Focus: Home is the library of the prototype, full screen with its own bar and sidebar.
+    val focusRoot = editor.browseRoot
+    var focusSettingsPage by remember { mutableStateOf(FocusSettingsPage.CARDS) }
+    if (view == BackstageView.HOME && focusRoot != null) {
+        FocusLibrary(
+            editor, focusRoot, calls, link,
+            onOpenSettings = { selectView(BackstageView.PREFERENCES) },
+            onOpenTrash = { selectView(BackstageView.TRASH) },
+            onExitApp = onExitApp,
+        )
+    } else if (focusRoot != null) {
+        // AtlasNotes Focus: Preferences, Trash and About share the prototype's Settings frame.
+        FocusSettings(
+            editor,
+            page = when (view) {
+                BackstageView.TRASH -> FocusSettingsPage.TRASH
+                BackstageView.ABOUT -> FocusSettingsPage.ABOUT
+                else -> focusSettingsPage
+            },
+            onPage = { p ->
+                when (p) {
+                    FocusSettingsPage.TRASH -> selectView(BackstageView.TRASH)
+                    FocusSettingsPage.ABOUT -> selectView(BackstageView.ABOUT)
+                    else -> { focusSettingsPage = p; selectView(BackstageView.PREFERENCES) }
+                }
+            },
+            onBack = { focusSettingsPage = FocusSettingsPage.CARDS; selectView(BackstageView.HOME) },
+            onRestored = link.onRefresh,
+            onImportCodeTheme = onImportCodeTheme,
+            onImportFont = onImportFont,
+            onBackup = onBackup,
+        )
+    } else if (compact) {
         Box(Modifier.fillMaxSize().background(palette.desk.toComposeColor())) {
             BackstageMain(
                 Modifier.fillMaxSize(), editor, view, compact, drawerOpen, { animateClose = true; drawerOpen = true }, { selectView(BackstageView.HOME) },
@@ -392,7 +432,7 @@ private fun BackstageContent(
                 val shape = MaterialTheme.shapes.large.copy(topStart = CornerSize(0.dp), bottomStart = CornerSize(0.dp))
                 BackstageSidebar(
                     Modifier.width(DRAWER_WIDTH).background(palette.menuBg.toComposeColor(), shape).clip(shape).padding(vertical = SHEET_MARGIN),
-                    nav, dismissDrawer,
+                    editor, nav, folderRefresh, dismissDrawer,
                 )
             }
         }
@@ -417,7 +457,7 @@ private fun BackstageContent(
             Layout(
                 content = {
                     BackstageRail(Modifier.width(RAIL_WIDTH - SHEET_MARGIN), nav) { setRailed(false) }
-                    BackstageSidebar(Modifier.width(SIDEBAR_WIDTH - SHEET_MARGIN), nav) { setRailed(true) }
+                    BackstageSidebar(Modifier.width(SIDEBAR_WIDTH - SHEET_MARGIN), editor, nav, folderRefresh) { setRailed(true) }
                 },
                 modifier = Modifier
                     .fillMaxHeight()
@@ -437,12 +477,13 @@ private fun BackstageContent(
 }
 
 /** A sidebar pick for the explorer: a pinned folder, a colour to filter the whole tree by, or neither for the root. */
-private class ExplorerNav(val folderUri: String?, val color: Rgba? = null, val recent: Boolean = false)
+internal class ExplorerNav(val folderUri: String?, val color: Rgba? = null, val recent: Boolean = false)
 
 /** The sidebar's line into the explorer: a pick to act on, and where the explorer reports what it shows. */
-private class ExplorerLink(
+internal class ExplorerLink(
     val nav: ExplorerNav?,
     val onNavHandled: () -> Unit,
+    val onRefresh: () -> Unit,
     val onPlace: (folderDocId: String?, color: Rgba?, recent: Boolean) -> Unit,
 )
 
@@ -458,8 +499,9 @@ private class SidebarNav(
     val activeColor: Rgba?,
     /** The notes root's top-level folders, listed under Home like Samsung Notes does. */
     val folders: List<BrowseEntry>,
-    /** Index into [folders] of the folder the explorer is showing, or -1. */
-    val activeFolder: Int,
+    val activeFolder: String?,
+    val expandedFolders: Set<String>,
+    val onToggleFolder: (String) -> Unit,
     val onOpenFolder: (BrowseEntry) -> Unit,
     val pins: List<PinnedFolder>,
     /** Index into [pins] of the folder the explorer is showing, or -1. */
@@ -477,7 +519,7 @@ private class SidebarNav(
 
 /** The full sidebar, drawn on the surface its caller gives it: a floating sheet on wide screens, a slide-over drawer on phones. */
 @Composable
-private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: () -> Unit) {
+private fun BackstageSidebar(modifier: Modifier, editor: Editor, nav: SidebarNav, refresh: Int, onCollapse: () -> Unit) {
     val palette = LocalPalette.current
     Column(modifier.fillMaxHeight().padding(vertical = 8.dp)) {
         Row(
@@ -498,8 +540,8 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
             nav.recent?.let { on -> Command(XnotesIcons.clock, stringResource(R.string.recent), selected = on) { nav.onRecent() } }
             if (nav.folders.isNotEmpty()) {
                 SidebarLabel(stringResource(R.string.folders))
-                nav.folders.forEachIndexed { i, f ->
-                    key(f.documentUri) { Command(XnotesIcons.folder, f.name, selected = i == nav.activeFolder) { nav.onOpenFolder(f) } }
+                nav.folders.forEach { folder ->
+                    key(folder.documentUri) { SidebarFolder(editor, nav, folder, refresh, depth = 0) }
                 }
             }
             if (nav.colors.isNotEmpty()) {
@@ -530,6 +572,49 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         }
         Command(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
         Command(XnotesIcons.info, stringResource(R.string.about), selected = nav.view == BackstageView.ABOUT) { nav.onSelectView(BackstageView.ABOUT) }
+    }
+}
+
+@Composable
+private fun SidebarFolder(editor: Editor, nav: SidebarNav, folder: BrowseEntry, refresh: Int, depth: Int) {
+    val tree = editor.browseRoot ?: return
+    val uri = folder.documentUri
+    val docId = remember(uri) { editor.browseDocId(uri) }
+    val expanded = uri in nav.expandedFolders
+    val indent = (depth.coerceAtMost(5) * 12).dp
+    val palette = LocalPalette.current
+    Row(Modifier.padding(start = indent), verticalAlignment = Alignment.CenterVertically) {
+        Command(XnotesIcons.folder, folder.name, selected = docId == nav.activeFolder, modifier = Modifier.weight(1f)) {
+            nav.onOpenFolder(folder)
+        }
+        IconButton(onClick = { nav.onToggleFolder(uri) }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                if (expanded) XnotesIcons.chevronDown else XnotesIcons.chevronRight,
+                stringResource(if (expanded) R.string.collapse_folder else R.string.expand_folder, folder.name),
+                tint = palette.textDim.toComposeColor(),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+    if (expanded) {
+        val children by produceState<List<BrowseEntry>?>(null, tree, docId, refresh, editor.treeVersion, editor.tabs.homeEpoch) {
+            value = withContext(Dispatchers.IO) {
+                editor.browseChildren(tree, docId).filter { it.isDir }.sortedBy { it.name.lowercase() }
+            }
+        }
+        children?.let { entries ->
+            if (entries.isEmpty()) {
+                Text(
+                    stringResource(R.string.no_subfolders),
+                    modifier = Modifier.padding(start = indent + 24.dp, end = 12.dp, bottom = 8.dp),
+                    color = palette.textDim.toComposeColor(),
+                    fontSize = 13.sp,
+                )
+            }
+            entries.forEach { child ->
+                key(child.documentUri) { SidebarFolder(editor, nav, child, refresh, depth + 1) }
+            }
+        }
     }
 }
 
@@ -614,9 +699,9 @@ private fun BackstageMain(
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp, bottom = 12.dp)) {
             when (view) {
-                BackstageView.HOME -> HomePane(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link)
+                BackstageView.HOME -> HomePane(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link, onOpenPreferences)
                 BackstageView.PREFERENCES -> PreferencesPane(editor, compact, sidebarOpen, onShowSidebar, onBackToHome, onImportCodeTheme, onImportFont, onBackup)
-                BackstageView.TRASH -> TrashPane(editor, sidebarOpen, onShowSidebar, onOpenPreferences)
+                BackstageView.TRASH -> TrashPane(editor, sidebarOpen, onShowSidebar, onOpenPreferences, onRestored = link.onRefresh)
                 BackstageView.ABOUT -> AboutPane()
             }
         }
@@ -640,10 +725,17 @@ private fun Modifier.sidebarRow(selected: Boolean): Modifier {
 private val SIDEBAR_ROW_PADDING = PaddingValues(start = 12.dp, end = 16.dp)
 
 @Composable
-private fun Command(icon: ImageVector, label: String, selected: Boolean = false, count: String? = null, onClick: () -> Unit) {
+private fun Command(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    count: String? = null,
+    onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     Row(
-        Modifier
+        modifier
             .sidebarRow(selected)
             .clickable(onClick = onClick)
             .padding(SIDEBAR_ROW_PADDING),
@@ -656,6 +748,8 @@ private fun Command(icon: ImageVector, label: String, selected: Boolean = false,
             color = if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor(),
             fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (count != null) Text(count, color = palette.textDim.toComposeColor(), fontSize = 13.sp)
@@ -849,7 +943,7 @@ private fun NewItemMenuItems(
 }
 
 /** What the explorer hands back to the activity: opening, sharing and exporting files it can't do itself. */
-private class ExplorerCalls(
+internal class ExplorerCalls(
     val openFile: (String) -> Unit,
     val pickRoot: () -> Unit,
     val importPdf: () -> Unit,
@@ -875,12 +969,13 @@ private fun HomePane(
     sidebarOpen: Boolean,
     onShowSidebar: () -> Unit,
     link: ExplorerLink,
+    onOpenPreferences: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     // A tap on empty space anywhere in the pane drops focus from the search field, dismissing it
     // (children like tiles and buttons consume their own taps, so this only fires "outside").
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
-        ExplorerSection(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link)
+        ExplorerSection(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link, onOpenPreferences)
     }
 }
 
@@ -929,6 +1024,7 @@ private fun ExplorerSection(
     sidebarOpen: Boolean,
     onShowSidebar: () -> Unit,
     link: ExplorerLink,
+    onOpenPreferences: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val root = editor.browseRoot
@@ -976,6 +1072,7 @@ private fun ExplorerSection(
     val stack = remember(root) { mutableStateListOf<Pair<String, String>>() }
     val currentDocId = if (stack.isEmpty()) rootDocId else stack.last().first
     var refreshKey by remember(root) { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) { if (refreshKey > 0) link.onRefresh() }
     var fieldError by remember(root) { mutableStateOf<String?>(null) }
     var renaming by remember(root) { mutableStateOf<BrowseEntry?>(null) }
     val selection = remember(root) { mutableStateListOf<BrowseEntry>() }
@@ -1743,6 +1840,15 @@ private fun ExplorerSection(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.in_every_folder), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1)
                                 ExplorerIcon(XnotesIcons.close, stringResource(R.string.clear_colour_filter), palette.textDim.toComposeColor()) { colorFilter = null; selection.clear() }
+                            } else if (stack.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.focus_library),
+                                    color = palette.text.toComposeColor(),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (wide) 28.sp else 20.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     XnotesIcons.home, stringResource(R.string.top_folder),
@@ -1762,10 +1868,16 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    ExplorerSearchField(query, { query = it }, expandedWidth = if (wide) 320.dp else (headerWidth - 144.dp).coerceAtLeast(160.dp), lift = liftNow)
+                    ExplorerSearchField(query, { query = it }, expandedWidth = if (wide) 272.dp else (headerWidth - 144.dp).coerceAtLeast(160.dp), lift = liftNow,
+                        restingWidth = if (wide) 156.dp else SEARCH_HEIGHT,
+                    )
                     if (wide && switcherLayouts.size > 1) {
                         Spacer(Modifier.width(8.dp))
                         LayoutSwitcher(switcherLayouts, layout, liftNow) { setView(view.copy(layout = it)); columnsPick = null }
+                    }
+                    if (wide) {
+                        Spacer(Modifier.width(4.dp))
+                        ExplorerIcon(XnotesIcons.sliders, stringResource(R.string.preferences), onClick = onOpenPreferences)
                     }
                     Spacer(Modifier.width(4.dp))
                     var optionsOpen by remember { mutableStateOf(false) }
@@ -2129,7 +2241,13 @@ private val SEARCH_HEIGHT = 40.dp
  * and so does Back once the keyboard is down; the keyboard's Search key only hides the keyboard.
  */
 @Composable
-internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit, expandedWidth: Dp, lift: () -> Float = { 0f }) {
+internal fun ExplorerSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expandedWidth: Dp,
+    lift: () -> Float = { 0f },
+    restingWidth: Dp = SEARCH_HEIGHT,
+) {
     val palette = LocalPalette.current
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -2147,22 +2265,24 @@ internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit,
     )
     val surface = palette.surface.toComposeColor()
     val border = palette.border.toComposeColor()
+    val labelled = restingWidth > SEARCH_HEIGHT
+    val shape = if (labelled) MaterialTheme.shapes.medium else CircleShape
     LaunchedEffect(active) { if (active) runCatching { focus.requestFocus() } }
     // Back exits the search
     BackHandler(enabled = expanded) { focusManager.clearFocus() }
     Row(
         Modifier
-            .width(lerp(SEARCH_HEIGHT, expandedWidth, open))
+            .width(lerp(restingWidth, expandedWidth, open))
             .height(SEARCH_HEIGHT)
             // The pill's backing shows once it opens, or while files scroll under it; the shadow only for the latter.
-            .floatingBacking({ maxOf(open, lift()) }, CircleShape, surface, border, shadow = lift)
-            .clip(CircleShape)
+            .floatingBacking({ if (labelled) 1f else maxOf(open, lift()) }, shape, surface, border, shadow = lift)
+            .clip(shape)
             .clickable(enabled = !expanded, role = Role.Button) { active = true }
             .padding(horizontal = lerp(10.dp, 12.dp, open)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            XnotesIcons.search, stringResource(R.string.search_notes),
+            XnotesIcons.search, if (labelled && !expanded) null else stringResource(R.string.search_notes),
             tint = lerp(palette.text.toComposeColor(), palette.textDim.toComposeColor(), open),
             modifier = Modifier.size(lerp(20.dp, 18.dp, open)),
         )
@@ -2196,6 +2316,11 @@ internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit,
                         .clickable { onQueryChange(""); focusManager.clearFocus() },
                 )
             }
+        } else if (labelled) {
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.search_notes), color = palette.textDim.toComposeColor(),
+                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
         }
     }
 }
@@ -2358,7 +2483,7 @@ private fun StackedNoteCard(editor: Editor, entry: BrowseEntry, modifier: Modifi
  * A non-null [onRemove] adds a Delete button before Cancel.
  */
 @Composable
-private fun NameDialog(
+internal fun NameDialog(
     title: String,
     initial: String,
     confirmLabel: String,

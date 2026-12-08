@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -372,7 +371,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val selected = b.host.isSelected(e)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val accent = palette.accent.toComposeColor()
-    val shape = MaterialTheme.shapes.medium
+    val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier
             .alpha(if (b.host.isCut(e)) 0.4f else 1f)
@@ -384,8 +383,8 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
             .registered(b, e),
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
-                .drawBehind { drawLine(palette.border.toComposeColor(), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) },
+            Modifier.fillMaxWidth().padding(8.dp).aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
+                .clip(RoundedCornerShape(12.dp)).background(palette.surfaceHi.toComposeColor()),
         ) {
             EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
             if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
@@ -402,7 +401,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OpenMark(b, e)
-                    Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val meta = b.metaText(e)
                 if (meta.isNotEmpty()) {
@@ -436,7 +435,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
             b.host.onPulseDone(e)
         }
     }
-    val shape = MaterialTheme.shapes.small
+    val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
             .fillMaxWidth()
@@ -444,7 +443,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
             .scale(pulse.value)
             .registered(b, e)
             .clip(shape)
-            .background((if (active) palette.selectionBackground else palette.chipFill).toComposeColor())
+            .background((if (active) palette.selectionBackground else palette.surface).toComposeColor())
             .then(if (!active && code != null) Modifier.colorHatch(code) else Modifier)
             .border(1.dp, if (active) accent else (code ?: palette.border.toComposeColor()), shape)
             .combinedClickable(
@@ -457,7 +456,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
             .padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(XnotesIcons.folder, null, tint = if (active) onAccent else (code ?: palette.textDim.toComposeColor()), modifier = Modifier.size(22.dp))
+        Icon(XnotesIcons.folder, null, tint = if (active) onAccent else (code ?: accent), modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(b.label(e), color = if (active) onAccent else palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

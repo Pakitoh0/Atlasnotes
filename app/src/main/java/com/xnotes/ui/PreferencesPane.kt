@@ -242,15 +242,15 @@ fun PreferencesPane(
     @Composable
     fun PrefCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
         if (PREF_GROUPS.indexOf(title) >= cardsShown) return
-        val shape = RoundedCornerShape(8.dp)
+        val shape = RoundedCornerShape(18.dp)
         Column(
             Modifier.fillMaxWidth()
                 .onGloballyPositioned { val y = it.positionInParent().y.toInt(); if (anchors[title] != y) anchors[title] = y }
                 .clip(shape)
                 .background(palette.surface.toComposeColor())
                 .border(1.dp, palette.border.toComposeColor(), shape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SectionTitle(stringResource(title))
             content()
@@ -266,7 +266,14 @@ fun PreferencesPane(
     Column(Modifier.fillMaxSize()) {
         // Leading button inline with the title, at a constant row height so toggling the sidebar never
         // shifts the settings below: a back arrow to Home on compact, else a hamburger when hidden.
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.surface.toComposeColor())
+                .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (onClose != null) {
                 val closeLabel = stringResource(R.string.tray_close_preferences)
                 Tooltip(closeLabel) {
@@ -290,7 +297,7 @@ fun PreferencesPane(
                 }
                 Spacer(Modifier.width(4.dp))
             }
-            Text(stringResource(R.string.preferences), color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(stringResource(R.string.preferences), color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 22.sp)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { confirmReset = true }) { Text(stringResource(R.string.reset_to_defaults), fontSize = 13.sp) }
         }

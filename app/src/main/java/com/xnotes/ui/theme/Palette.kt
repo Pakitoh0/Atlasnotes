@@ -99,6 +99,42 @@ data class Palette(
             )
         }
 
+        val FOCUS_ACCENT = hex(0x3c69d8)
+        val FOCUS_SURFACE = hex(0x181c24)
+
+        fun focus(appearance: String, scheme: MaterialColors, useFocusAccent: Boolean): Palette {
+            if (appearance == "oled") return materialOled(scheme)
+            val dark = appearance == "dark"
+            val desk = hex(if (dark) 0x181c24 else 0xedf0f4)
+            val surface = hex(if (dark) 0x232933 else 0xffffff)
+            val raised = hex(if (dark) 0x2b323e else 0xf5f6f8)
+            val ink = hex(if (dark) 0xe7eaf0 else 0x202733)
+            val muted = hex(if (dark) 0xa0a9ba else 0x5c6879)
+            val line = hex(if (dark) 0x39414e else 0xe4e8ee)
+            val colors = scheme.copy(
+                primary = if (useFocusAccent && dark) hex(0x9bb6ff) else if (useFocusAccent) FOCUS_ACCENT else scheme.primary,
+                onPrimary = if (useFocusAccent) hex(if (dark) 0x17223c else 0xffffff) else scheme.onPrimary,
+                primaryContainer = if (useFocusAccent) hex(if (dark) 0x34466c else 0xe9efff) else scheme.primaryContainer,
+                onPrimaryContainer = if (useFocusAccent) hex(if (dark) 0xd4e1ff else 0x204baf) else scheme.onPrimaryContainer,
+                background = desk,
+                onBackground = ink,
+                surface = desk,
+                onSurface = ink,
+                surfaceVariant = raised,
+                onSurfaceVariant = muted,
+                surfaceContainerLowest = surface,
+                surfaceContainerLow = surface,
+                surfaceContainer = raised,
+                surfaceContainerHigh = raised,
+                surfaceContainerHighest = raised,
+                outlineVariant = line,
+            )
+            return material(appearance, colors).copy(
+                bg = desk, panel = surface, border = line, text = ink, textDim = muted,
+                surface = surface, surfaceHi = raised, menuBg = surface,
+            )
+        }
+
         private fun hex(rgb: Int): Rgba =
             Rgba((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF, 255)
     }

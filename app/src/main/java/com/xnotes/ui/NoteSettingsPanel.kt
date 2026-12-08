@@ -93,6 +93,7 @@ internal fun NoteSettingsButton(
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
     onOpenChange: (Boolean) -> Unit = {},
+    icon: androidx.compose.ui.graphics.vector.ImageVector = XnotesIcons.settings,
 ) {
     var open by remember { mutableStateOf(false) }
     // Margins stay open while the pages are turned, so several can be set in one go.
@@ -106,7 +107,7 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
-    SettingsButton(open, ::show, pinned) {
+    SettingsButton(open, ::show, pinned, icon) {
         NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }

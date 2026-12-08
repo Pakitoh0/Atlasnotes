@@ -64,7 +64,13 @@ import java.time.ZoneId
  * go back to their folder on Restore; Empty trash and Delete permanently remove them.
  */
 @Composable
-internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -> Unit, onOpenPreferences: () -> Unit) {
+internal fun TrashPane(
+    editor: Editor,
+    sidebarOpen: Boolean,
+    onShowSidebar: () -> Unit,
+    onOpenPreferences: () -> Unit,
+    onRestored: () -> Unit,
+) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val root = editor.browseRoot
@@ -173,6 +179,7 @@ internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -
                                     busy = true
                                     scope.launch {
                                         val ok = withContext(Dispatchers.IO) { editor.restoreTrash(root, item) }
+                                        if (ok) onRestored()
                                         busy = false
                                         refresh++
                                         editor.say(if (ok) context.getString(R.string.restored_item, label(item)) else context.getString(R.string.err_restore_item, label(item)))

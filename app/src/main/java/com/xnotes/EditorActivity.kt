@@ -1731,6 +1731,56 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
     }
 }
 
+/** The Focus header and tool bar of [editor]'s document, for a note or a canvas alike. */
+@Composable
+private fun FocusChrome(editor: Editor, actions: PaneActions, showBar: Boolean) {
+    val canvas = if (editor.canvasOpen) editor.infinite else null
+    val more = com.xnotes.ui.icons.FocusIcons.more
+    var focusMode by remember(editor) { mutableStateOf(false) }
+    com.xnotes.ui.FocusDocumentHeader(
+        title = editor.shownTitle,
+        onBack = actions.onOpenBackstage,
+        canUndo = canvas?.canUndo ?: editor.canUndo,
+        canRedo = canvas?.canRedo ?: editor.canRedo,
+        onUndo = { if (canvas != null) canvas.undo() else editor.undo() },
+        onRedo = { if (canvas != null) canvas.redo() else editor.redo() },
+        // Focus mode, as in the prototype: the tool bar goes, the header stays.
+        focusOn = focusMode,
+        onFocus = { focusMode = !focusMode },
+    ) {
+        if (canvas != null) com.xnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more)
+        else com.xnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
+    }
+    if (!showBar || focusMode) return
+    val tools = if (canvas != null) com.xnotes.ui.FocusTools(
+        host = canvas, tool = canvas.tool, arm = canvas::armTool,
+        colors = canvas.toolbarColors, activeColor = canvas.activeColorIndex,
+        laserOn = editor.laserArmed, toggleLaser = editor::toggleLaser,
+        wandOn = canvas.wandEnabled, toggleWand = canvas::toggleWand,
+        armSticky = null, stickyOn = false, textTool = null, rulerOn = null, toggleRuler = {},
+        insertImage = { actions.onInsertCanvasImage(editor, null) }, takePhoto = { actions.onTakePhoto(editor) },
+        insertAudio = { actions.onInsertAudio(editor) }, recordAudio = { actions.onRecordAudio(editor) },
+        noteTools = emptyList(),
+    ) else com.xnotes.ui.FocusTools(
+        host = editor, tool = editor.tool, arm = editor::selectTool,
+        colors = editor.toolbarColors, activeColor = editor.activeColorIndex,
+        laserOn = editor.laserArmed, toggleLaser = editor::toggleLaser,
+        wandOn = editor.wandEnabled, toggleWand = editor::toggleWand,
+        armSticky = editor::armSticky, stickyOn = editor.stickyArmed, textTool = com.xnotes.core.tools.Tool.TEXT_BOX,
+        rulerOn = editor.rulerVisible, toggleRuler = editor::toggleRuler,
+        insertImage = { actions.onInsertImage(editor, null) }, takePhoto = { actions.onTakePhoto(editor) },
+        insertAudio = { actions.onInsertAudio(editor) }, recordAudio = { actions.onRecordAudio(editor) },
+        noteTools = listOfNotNull(
+            com.xnotes.core.tools.Tool.TEXT, com.xnotes.core.tools.Tool.INSERT_SPACE,
+            com.xnotes.core.tools.Tool.MARKUP.takeIf { editor.hasPdf },
+        ),
+    )
+    // The laser leaves the bar's touches to the bar, as it does the configurable one.
+    Box(Modifier.onGloballyPositioned { com.xnotes.ui.Laser.bar = it.boundsInWindow() }) {
+        com.xnotes.ui.FocusToolbar(tools)
+    }
+}
+
 /**
  * One pane: its toolbar over its canvas, with the menus and overlays that belong to that document.
  * A paged note and an infinite canvas get different chrome, since the paged toolbar is mostly pages,
@@ -1792,14 +1842,19 @@ private fun EditorPane(
                         .background((if (focused) palette.accent else palette.border).toComposeColor()),
                 )
             }
-            val bar: @Composable () -> Unit = { PaneBar(editor, actions, closable) }
+            // AtlasNotes Focus: a lone pane with the bar docked on top gets the prototype's header and labelled bar,
+            // stacked above the page; a split pane or a moved bar keeps the configurable bar.
+            val focusChrome = !closable && !editor.toolbarLook.floating &&
+                editor.toolbarLook.position == com.xnotes.settings.ToolbarPosition.TOP
+            val bar: @Composable () -> Unit = if (focusChrome) ({}) else ({ PaneBar(editor, actions, closable) })
+            if (focusChrome) FocusChrome(editor, actions, showBar = !barAway)
             if (editor.canvasOpen) {
                 val canvas = editor.infinite
                 // The canvas is drawn by OpenGL, which glass cannot see through, so its chrome stays solid.
                 CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassLook provides com.xnotes.ui.glass.GlassLook()) {
                 // The second bar keeps clear of the bar as on a note, so the canvas's cover reaches the editor too.
                 val cover: (Double, Double, Double, Double) -> Unit = { l, t, r, b -> canvas.setToolbarCover(l, t, r, b); editor.barCoverTopBottom = t to b }
-                ToolbarAround(bar, onCover = cover, onPlace = app::placeToolbar, seat = seat, hidden = barAway) { floatingBar ->
+                ToolbarAround(bar, onCover = cover, onPlace = app::placeToolbar, seat = seat, hidden = barAway || focusChrome) { floatingBar ->
                     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                         AndroidView(
                             factory = { detached(canvas.surfaces) },
@@ -1811,7 +1866,7 @@ private fun EditorPane(
                             com.xnotes.ui.TextEditorOverlay(canvas, field)
                         }
                         floatingBar()
-                        com.xnotes.ui.CanvasPenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
+                        if (!focusChrome) com.xnotes.ui.CanvasPenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
                         com.xnotes.ui.SelectionMenu(
                             canvas,
                             onSaveAudio = { actions.onSaveAudio(editor, it) },
@@ -1851,7 +1906,7 @@ private fun EditorPane(
                     com.xnotes.ui.glass.LocalGlassBackdrop provides backdrop.takeIf { glassShown },
                     com.xnotes.ui.glass.LocalGlassMenus provides glassMenus,
                 ) {
-                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, reading = editor.readOnly, islands = islands, seat = seat, hidden = barAway) { floatingBar ->
+                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, reading = editor.readOnly && !focusChrome, islands = islands, seat = seat, hidden = barAway || focusChrome) { floatingBar ->
                     val panel: @Composable (Modifier) -> Unit = { m ->
                         com.xnotes.ui.SidePanel(
                             editor,
@@ -1879,7 +1934,7 @@ private fun EditorPane(
                                 com.xnotes.ui.TextEditorOverlay(editor, field)
                             }
                             floatingBar()
-                            com.xnotes.ui.PenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
+                            if (!focusChrome) com.xnotes.ui.PenBar(editor, Modifier.align(com.xnotes.ui.penBarAlignment(editor.toolbarLook.position)))
                             com.xnotes.ui.SelectionMenu(
                                 editor,
                                 onSaveAudio = { actions.onSaveAudio(editor, it) },
