@@ -816,7 +816,7 @@
     <string name="err_clipboard_no_image">The clipboard has no image to paste.</string>
     <string name="err_read_sticker">Could not read the sticker.</string>
     <string name="err_open_that_note">Could not open that note.</string>
-    <string name="err_not_xnotes">Not an .xnote document.</string>
+    <string name="err_not_xnotes">Not an AtlasNotes document.</string>
     <string name="err_open_note">Could not open the note.</string>
     <string name="note_forked">This note changed elsewhere. Your edits are now in “%1$s”.</string>
     <string name="canvas_forked">This canvas changed elsewhere. Your edits are now in “%1$s”.</string>
@@ -1215,7 +1215,7 @@
     <string name="name_a_colour">Name a colour</string>
     <string name="pref_per_folder_views">Remember the view per folder</string>
     <string name="pref_show_folder_counts">Show item counts on folders</string>
-    <string name="pref_show_extensions">Show file extensions (.xnote, .xcanvas)</string>
+    <string name="pref_show_extensions">Show file extensions (.atlas, .atlascanvas)</string>
     <string name="pref_dates">Dates</string>
     <string name="material_system_colours">System colours</string>
     <string name="material_system_fallback">Uses the default accent on this device.</string>

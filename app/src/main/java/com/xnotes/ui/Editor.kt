@@ -5141,7 +5141,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         )
         if (!NameTemplate.hasSequence(template)) return stem
         var n = 1
-        while (DocumentKind.entries.any { "${NameTemplate.withSequence(stem, n).lowercase()}${it.suffix}" in takenLower }) n++
+        while (DocumentKind.entries.any { k -> k.suffixes().any { "${NameTemplate.withSequence(stem, n).lowercase()}$it" in takenLower } }) n++
         return NameTemplate.withSequence(stem, n)
     }
 
@@ -5155,21 +5155,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     ): String {
         val ext = kind.suffix
         val taken = browseChildren(treeUri, parentDocId).map { it.name.lowercase() }.toSet()
+        // A name is taken under any extension the kind has had, so "Notes" does not sit beside an old "Notes.xnote".
+        fun used(stem: String) = kind.suffixes().any { "${stem.lowercase()}$it" in taken }
         val base = com.xnotes.core.util.DocumentKind.stripSuffix(raw.trim()).trim()
         if (base.isEmpty()) {
             val stem = newNoteStem(taken)
-            if ("${stem.lowercase()}$ext" !in taken) return "$stem$ext"
+            if (!used(stem)) return "$stem$ext"
             var n = 1
-            while ("${stem.lowercase()}_$n$ext" in taken) n++
+            while (used("${stem}_$n")) n++
             return "${stem}_$n$ext"
         }
-        if ("${base.lowercase()}$ext" !in taken) return "$base$ext"
+        if (!used(base)) return "$base$ext"
         var n = 1
-        while ("${base.lowercase()}_$n$ext" in taken) n++
+        while (used("${base}_$n")) n++
         return "${base}_$n$ext"
     }
 
-    /** Creates a new `.xnote` named [name] under [parentDocId], written by [write]; returns its URI, or null.
+    /** Creates a new note file named [name] under [parentDocId], written by [write]; returns its URI, or null.
      *  If [write] throws (an IO error, or a cancelled import), the half-written file is deleted so a failed
      *  import never leaves an empty/partial note behind. */
     private fun createNoteFile(

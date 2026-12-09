@@ -830,7 +830,7 @@
     <string name="err_clipboard_no_image">El portapapeles no tiene ninguna imagen que pegar.</string>
     <string name="err_read_sticker">No se pudo leer la pegatina.</string>
     <string name="err_open_that_note">No se pudo abrir esa nota.</string>
-    <string name="err_not_xnotes">No es un documento .xnote.</string>
+    <string name="err_not_xnotes">No es un documento de AtlasNotes.</string>
     <string name="err_open_note">No se pudo abrir la nota.</string>
     <string name="note_forked">Esta nota ha cambiado en otro sitio. Tus cambios están ahora en «%1$s».</string>
     <string name="canvas_forked">Este lienzo ha cambiado en otro sitio. Tus cambios están ahora en «%1$s».</string>
@@ -1238,7 +1238,7 @@
     <string name="name_a_colour">Poner nombre a un color</string>
     <string name="pref_per_folder_views">Recordar la vista de cada carpeta</string>
     <string name="pref_show_folder_counts">Mostrar el número de elementos en las carpetas</string>
-    <string name="pref_show_extensions">Mostrar extensiones de archivo (.xnote, .xcanvas)</string>
+    <string name="pref_show_extensions">Mostrar extensiones de archivo (.atlas, .atlascanvas)</string>
     <string name="pref_dates">Fechas</string>
     <string name="material_system_colours">Colores del sistema</string>
     <string name="material_system_fallback">Usa el acento predeterminado en este dispositivo.</string>
