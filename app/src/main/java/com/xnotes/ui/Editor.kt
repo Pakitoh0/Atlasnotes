@@ -646,6 +646,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     var renderScale by mutableStateOf(1.0)
         private set
+    // Read through a state so the bar repaints when a tool's config changes, however it was set.
+    // Declared up here: applySettings reads it while the constructor is still running.
+    private var toolConfigRev by mutableStateOf(0)
     var sidebarVisible by mutableStateOf(false)
     /** Granted explorer root (a SAF tree URI), or null until the user picks a folder. */
     var browseRoot by mutableStateOf(settings.browseRoot)
@@ -2979,6 +2982,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         shapeConfig = settings.shapeConfig
         controller.shapeConfig = settings.shapeConfig
         for (t in ToolDefaults.persistedTools) controller.setToolConfig(t, settings.configFor(t))
+        toolConfigRev++
         controller.inkColor = toolbarColors[activeColorIndex]
         selectTool(settings.lastTool)
         pushToolsToCanvas()
@@ -7859,8 +7863,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Show the light or the dark appearance's swatches; the armed slot stays, so the ink becomes its partner. */
     private fun useSwatchesFor(dark: Boolean) {
         if (dark == swatchesDark) return
+        val before = toolbarColors
         otherSwatches = toolbarColors.also { toolbarColors = otherSwatches }
         swatchesDark = dark
+        // A pen pinned to a swatch's colour follows that swatch into the other appearance.
+        for (t in ToolDefaults.persistedTools) {
+            val pin = controller.configFor(t).colorOverride ?: continue
+            val i = before.indexOf(pin).takeIf { it >= 0 } ?: continue
+            val next = toolbarColors.getOrNull(i) ?: continue
+            controller.setToolConfig(t, controller.configFor(t).copy(colorOverride = next))
+            infiniteOrNull?.let { it.setToolConfig(t, it.toolConfig(t).copy(colorOverride = next)) }
+        }
+        toolConfigRev++
         controller.inkColor = toolbarInk()
         infiniteOrNull?.adoptSwatches(toolbarColors)
     }
@@ -8006,7 +8020,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** The live config for a stroke tool (read by its config popup). */
-    override fun toolConfig(tool: Tool): com.xnotes.core.tools.ToolConfig = controller.configFor(tool)
+    override fun toolConfig(tool: Tool): com.xnotes.core.tools.ToolConfig = controller.configFor(tool).also { toolConfigRev }
 
     override val hostShapeConfig: ShapeConfig get() = shapeConfig
     override val hostToolbarColors: List<Rgba> get() = toolbarColors
@@ -8018,6 +8032,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun updateToolConfig(tool: Tool, config: com.xnotes.core.tools.ToolConfig) {
         controller.setToolConfig(tool, config.copy(rgba = controller.inkColor))
+        toolConfigRev++
     }
 
     /** The colours a picker offers as recent: the ones used, then the toolbar's own. */

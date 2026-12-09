@@ -268,7 +268,8 @@ internal fun FocusToolbar(t: FocusTools) {
                             Modifier.size(44.dp, 48.dp)
                                 .clickable(role = Role.Button, onClickLabel = if (on) change else name) {
                                     isolate()
-                                    if (on) editing = i else t.host.setSwatchColor(i, c)
+                                    t.host.setSwatchColor(i, c)
+                                    if (on) editing = i
                                 }
                                 .semantics { selected = on; contentDescription = name },
                             contentAlignment = Alignment.Center,

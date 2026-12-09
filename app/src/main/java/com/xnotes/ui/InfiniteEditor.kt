@@ -150,6 +150,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     /** Per-tool style, with the toolbar's active ink colour folded in at draw time. */
     private val toolConfigs = HashMap<Tool, ToolConfig>()
+    // Read by toolConfig() so the bar repaints when a config changes; declared early as constructors call the setters.
+    private var configRev by mutableStateOf(0)
 
     /** The armed tool, mirrored into Compose so the toolbar can show which one it is. */
     var tool by mutableStateOf(Tool.PEN)
@@ -1056,6 +1058,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     fun setToolConfig(forTool: Tool, config: ToolConfig) {
         toolConfigs[forTool] = config
+        configRev++
     }
 
     fun armShapeConfig(config: ShapeConfig) {
@@ -1074,7 +1077,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      * is what gets persisted, so a pen tuned here is the same pen on a note.
      */
     override fun toolConfig(tool: Tool): ToolConfig =
-        toolConfigs.getOrPut(tool) { ToolDefaults.configFor(tool) }
+        toolConfigs.getOrPut(tool) { ToolDefaults.configFor(tool) }.also { configRev }
 
     override fun updateToolConfig(tool: Tool, config: ToolConfig) {
         toolConfigs[tool] = config

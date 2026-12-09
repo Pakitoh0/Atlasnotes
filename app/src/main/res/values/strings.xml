@@ -1315,7 +1315,7 @@
     <string name="focus_new">New</string>
     <string name="focus_create">Create</string>
     <string name="focus_notes_boards">Notes and boards</string>
-    <string name="focus_all_items">All notes and boards</string>
+    <string name="focus_all_items">All items</string>
     <string name="focus_search_all">Search notes and boards…</string>
     <string name="focus_new_kind_note">Note</string>
     <string name="focus_new_kind_board">Board</string>
