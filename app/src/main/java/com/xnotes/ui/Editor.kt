@@ -8065,7 +8065,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val after = page.items.filter { item -> gone.none { it === item } }
                 val at = action.above?.let { a -> after.indexOfFirst { it === a } + 1 }?.takeIf { it > 0 } ?: PageLayers.underText(after)
                 val insert = InsertItem(page, action.fill, at)
-                if (gone.isEmpty()) insert else CompositeCommand(listOf(EraseItems(gone.map { page to it }), insert))
+                // Where each replaced fill stands as the ones before it leave, which is the order undo reads them in.
+                val standing = page.items.toMutableList()
+                val stood = gone.map { g -> standing.indexOfFirst { it === g }.also { if (it >= 0) standing.removeAt(it) } }
+                if (gone.isEmpty()) insert else CompositeCommand(listOf(EraseItems(gone.map { page to it }, stood), insert))
             }
             DropAction.NotClosed -> {
                 say(appContext.getString(R.string.colour_drop_not_closed))
