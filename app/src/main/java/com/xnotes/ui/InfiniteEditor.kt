@@ -108,6 +108,15 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     val viewport: CanvasViewport get() = view.viewport
 
+    /** The on-screen straightedge; how the view stands, never part of the document. */
+    val ruler = InfiniteRuler(appContext.resources.displayMetrics.density.toDouble())
+
+    fun toggleRuler() = ruler.toggle(view.width, view.height)
+
+    /** Pixels an inch of this canvas measures, and the zoom as it stands, for the ruler's marks. */
+    internal val dpi: Int get() = document.dpi
+    internal val liveZoom: Double get() = viewport.zoom
+
     val interaction = InfiniteInteraction(
         viewport = view.viewport,
         requestRender = { view.publish() },
@@ -143,6 +152,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onAudioTap = { tapAudio(it) },
         onPeelTape = { peelTape(it) },
         onUserMovedView = { AudioPlayback.userMoved(this) },
+        ruler = ruler,
     )
 
     private val devicePxPerDp = appContext.resources.displayMetrics.density.toDouble()
@@ -308,7 +318,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     init {
-        view.input = { interaction.onTouch(it) }
+        view.input = { ruler.onTouch(it) || interaction.onTouch(it) }
         view.genericMotion = { interaction.onGenericMotion(it) }
         view.hover = { interaction.onHover(it) }
         view.afterLayout = { applyInitialView() }

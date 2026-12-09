@@ -1761,7 +1761,7 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, showBar: Boolean) 
         colors = canvas.toolbarColors, activeColor = canvas.activeColorIndex,
         laserOn = editor.laserArmed, toggleLaser = editor::toggleLaser,
         wandOn = canvas.wandEnabled, toggleWand = canvas::toggleWand,
-        armSticky = null, stickyOn = false, textTool = null, rulerOn = null, toggleRuler = {},
+        armSticky = null, stickyOn = false, textTool = null, rulerOn = canvas.ruler.visible, toggleRuler = canvas::toggleRuler,
         insertImage = { actions.onInsertCanvasImage(editor, null) }, takePhoto = { actions.onTakePhoto(editor) },
         insertAudio = { actions.onInsertAudio(editor) }, recordAudio = { actions.onRecordAudio(editor) },
         noteTools = emptyList(),
@@ -1868,6 +1868,7 @@ private fun EditorPane(
                             modifier = Modifier.fillMaxSize(),
                             update = { canvas.view.publish() },
                         )
+                        com.xnotes.ui.InfiniteRulerOverlay(canvas)
                         com.xnotes.ui.LaserOverlay(editor)
                         canvas.editingField?.let { field ->
                             com.xnotes.ui.TextEditorOverlay(canvas, field)
