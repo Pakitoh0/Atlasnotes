@@ -1,0 +1,105 @@
+{
+  "xtemplate": 1,
+  "id": "xtemplate.examples.notebook-school-notebook",
+  "name": "Notebook",
+  "description": "A school notebook cover: a coloured board, a white label with three lines for the name and a darker band at the foot.",
+  "license": "MIT",
+  "kind": "cover",
+  "tags": [
+    "notebook",
+    "school"
+  ],
+  "params": {
+    "board": {
+      "type": "color",
+      "default": "#2f6fb6",
+      "label": "Cover"
+    },
+    "band": {
+      "type": "color",
+      "default": "#1f4f8a",
+      "label": "Band"
+    },
+    "label": {
+      "type": "color",
+      "default": "#ffffff",
+      "label": "Label"
+    },
+    "rule": {
+      "type": "color",
+      "default": "#9bb0c8",
+      "label": "Lines"
+    }
+  },
+  "items": [
+    {
+      "type": "rect",
+      "fill": "board",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "y": "H * 0.9",
+      "h": "H * 0.1",
+      "fill": "band",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 0,
+      "w": "min(W, H) * 0.05",
+      "fill": "band",
+      "stroke": "none"
+    },
+    {
+      "type": "group",
+      "x": "W * 0.14",
+      "y": "H * 0.2",
+      "w": "W * 0.72",
+      "h": "H * 0.22",
+      "stroke": "none",
+      "children": [
+        {
+          "type": "rect",
+          "x": "0.8mm",
+          "y": "0.8mm",
+          "fill": "#00000040",
+          "rx": "2mm"
+        },
+        {
+          "type": "rect",
+          "fill": "label",
+          "rx": "2mm"
+        },
+        {
+          "type": "rect",
+          "h": "22%",
+          "fill": "band",
+          "rx": "2mm"
+        },
+        {
+          "type": "rect",
+          "y": "14%",
+          "h": "8%",
+          "fill": "band"
+        },
+        {
+          "type": "repeat",
+          "axis": "none",
+          "count": 2,
+          "stroke": "rule",
+          "strokeWidth": "0.35mm",
+          "children": [
+            {
+              "type": "hline",
+              "y": "50% + i * 22%",
+              "x1": "8%",
+              "x2": "92%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

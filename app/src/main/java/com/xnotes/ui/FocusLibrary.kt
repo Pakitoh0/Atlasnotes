@@ -52,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import com.xnotes.core.model.Rgba
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -244,6 +246,7 @@ internal fun FocusLibrary(
         saveCopy = { calls.saveCopyFile(it.documentUri) },
         exportPdf = { calls.exportFilePdf(it.documentUri) },
         remove = ::remove,
+        color = { e, c -> scope.launch { withContext(Dispatchers.IO) { editor.setItemColor(root, e.parentDocId, e.name, c) }; refresh++ } },
         clearSelection = { selection.clear() },
     )
 
@@ -449,6 +452,7 @@ private class BoardActions(
     val saveCopy: (BrowseEntry) -> Unit,
     val exportPdf: (BrowseEntry) -> Unit,
     val remove: (BrowseEntry) -> Unit,
+    val color: (BrowseEntry, Rgba?) -> Unit,
     val clearSelection: () -> Unit,
 )
 
@@ -671,7 +675,7 @@ private fun SideFolder(
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.padding(start = (depth.coerceAtMost(5) * 12).dp), verticalAlignment = Alignment.CenterVertically) {
-            SideRow(FocusIcons.folder, folder.name, uri == activeUri, Modifier.weight(1f), onLongClick = { menu = true }) { onFolder(folder) }
+            SideRow(FocusIcons.folder, folder.name, uri == activeUri, Modifier.weight(1f), onLongClick = { menu = true }, iconTint = folder.color?.let { codeTint(it, palette) }) { onFolder(folder) }
             Box(
                 Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onToggle(uri) },
                 contentAlignment = Alignment.Center,
@@ -711,6 +715,7 @@ internal fun SideRow(
     modifier: Modifier = Modifier,
     count: Int? = null,
     onLongClick: (() -> Unit)? = null,
+    iconTint: Color? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -725,7 +730,7 @@ internal fun SideRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = iconTint ?: fg, modifier = Modifier.size(20.dp))
         Text(text, color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (count != null) Text(count.toString(), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
     }
@@ -788,8 +793,11 @@ private fun LibraryBody(
                             var more by remember { mutableStateOf(false) }
                             Box {
                                 ExplorerIcon(XnotesIcons.more, stringResource(R.string.more), fg) { more = true }
+                                var colours by remember(more) { mutableStateOf(false) }
                                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                                     fun done(f: () -> Unit) { more = false; actions.clearSelection(); f() }
+                                    if (colours) { ColorCodeMenuContent({ colours = false }) { c -> done { actions.color(one, c) } }; return@DropdownMenu }
+                                    if (one.isDir) MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, onClick = { colours = true })
                                     if (!one.isDir) MenuItem(stringResource(R.string.open), XnotesIcons.bookOpen, onClick = { done { actions.open(one) } })
                                     MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { done { actions.rename(one) } })
                                     if (!one.isDir) {
@@ -904,13 +912,14 @@ private fun FolderGrid(editor: Editor, root: String, folders: List<BrowseEntry>,
                             Box(Modifier.weight(1f)) {
                                 Column(
                                     Modifier.fillMaxWidth().clip(shape)
-                                        .background(palette.surface.toComposeColor()).border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent else palette.border).toComposeColor(), shape)
+                                        .background(f.color?.let { codeTint(it, palette).copy(alpha = 0.14f).compositeOver(palette.surface.toComposeColor()) } ?: palette.surface.toComposeColor())
+                                        .border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent.toComposeColor() else f.color?.let { codeTint(it, palette) } ?: palette.border.toComposeColor()), shape)
                                         .combinedClickable(role = Role.Button, onLongClick = { actions.toggle(f) }) { if (actions.selecting) actions.toggle(f) else onFolder(f) }
                                         .semantics { selected = picked }
                                         .padding(17.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(FocusIcons.folder, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(29.dp))
+                                    Icon(FocusIcons.folder, null, tint = f.color?.let { codeTint(it, palette) } ?: palette.accent.toComposeColor(), modifier = Modifier.size(29.dp))
                                     Text(f.name, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         count?.let { pluralStringResource(R.plurals.items_count, it, it) } ?: " ",
@@ -930,9 +939,14 @@ private fun FolderGrid(editor: Editor, root: String, folders: List<BrowseEntry>,
 
 @Composable
 private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, f: BrowseEntry, actions: BoardActions) {
+    var colours by remember(expanded) { mutableStateOf(false) }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { onDismiss(); actions.rename(f) })
-        MenuItem(stringResource(R.string.delete), XnotesIcons.trash, danger = true, onClick = { onDismiss(); actions.remove(f) })
+        if (colours) ColorCodeMenuContent({ colours = false }) { c -> onDismiss(); actions.color(f, c) }
+        else {
+            MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { onDismiss(); actions.rename(f) })
+            MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, onClick = { colours = true })
+            MenuItem(stringResource(R.string.delete), XnotesIcons.trash, danger = true, onClick = { onDismiss(); actions.remove(f) })
+        }
     }
 }
 

@@ -534,6 +534,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** App-tracked creation times for explorer ordering (SAF exposes only last-modified). */
     private val createdStore = com.xnotes.platform.CreationTimeStore(com.xnotes.platform.JsonStore.createdTimes(appContext))
     private val docMeta = com.xnotes.platform.DocMetaStore(com.xnotes.platform.JsonStore.docMeta(appContext))
+    private val covers = com.xnotes.platform.CoverStore(
+        com.xnotes.platform.JsonStore(java.io.File(java.io.File(appContext.filesDir, "config"), "covers.json")),
+        java.io.File(appContext.filesDir, "note_covers"),
+    )
     /** A single lowest-priority background thread renders explorer thumbnails one at a time, so a
      *  folder of many notes fills in gradually without ever competing with the UI/render threads. */
     private val thumbDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -4728,7 +4732,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             delay(150) // let a quick scroll-past cancel this before any heavy work begins
             if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
             synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
-            val bmp = thumbCache.load(key, generation) ?: run {
+            // The cover the note was made with stands in for its first page in the library.
+            val bmp = covers.load(documentKey(uri), whole = false) ?: thumbCache.load(key, generation) ?: run {
                 val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext null
                 doc.created?.let { createdStore.put(documentKey(uri), it) }
                 if (key != uri) countPages(uri, doc, modified)
@@ -4794,7 +4799,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             delay(150)
             if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
             synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
-            val bmp = thumbCache.load(key, generation) ?: run {
+            val bmp = covers.load(documentKey(uri), whole = true) ?: thumbCache.load(key, generation) ?: run {
                 val u = android.net.Uri.parse(uri)
                 val rendered = if (DocumentKind.ofName(name) == DocumentKind.CANVAS) {
                     val doc = runCatching { appContext.contentResolver.openInputStream(u)?.use { canvasCodec.read(it, imageDir) } }.getOrNull()
@@ -5089,6 +5094,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         viewStates.clear() // forget every remembered per-note view for the released folder
         createdStore.clear() // and every tracked creation time — the keys only meant anything for that folder
         docMeta.clear()
+        covers.clear()
         synchronized(noteThumbs) { noteThumbs.evictAll() }
         thumbCache.prune(emptySet()) // every cached tile belonged to the released folder
     }
@@ -5213,13 +5219,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         doc.style = setup.style
         TemplateLibrary.embed(doc, setup.style.template, imageDir)
         (settings.newNoteFlow ?: factoryFlow).applyTo(doc.flow)
-        setup.cover?.let { style ->
-            // The cover's design runs to the paper's edge, whatever margins the pages get later.
+        // The cover is not a page of the note: it is drawn once for the library and kept beside the app.
+        val look = setup.cover?.let { style ->
             val cover = Page(w, h, style = style, margins = PageMargins(0.0, 0.0, 0.0, 0.0)).also { it.cover = true }
-            TemplateLibrary.embed(doc, style.template, imageDir)
-            doc.pages.add(0, cover)
+            val sheet = Document.blankPixels(1, w, h, dpi)
+            TemplateLibrary.embed(sheet, style.template, imageDir)
+            sheet.pages.clear()
+            sheet.pages.add(cover)
+            runCatching {
+                val filter = pdfPageFilterFor(viewSettingsFor(null))
+                val tile = renderDocThumbnailSquare(sheet, tilePx, filter)
+                val whole = renderDocPage(sheet, 0, pageThumbPx, filter)
+                if (tile != null && whole != null) tile to whole else null
+            }.getOrNull()
         }
-        return createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
+        val uri = createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
+        if (uri != null && look != null) covers.put(documentKey(uri), look.first, look.second)
+        return uri
     }
 
     /** Imports the PDF at [pdfFile] into a new `.xnote` under [parentDocId] (named after [rawName]);
@@ -5665,6 +5681,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             createdStore.rekeyTree(from, to)
             viewStates.rekeyTree(from, to)
             docMeta.rekeyTree(from, to)
+            covers.rekeyTree(from, to)
             knownStamps.remove(oldUri)?.let { knownStamps[newUri] = it }
             knownEntries.remove(oldUri)?.let { knownEntries[newUri] = it }
             knownEnds.remove(oldUri)?.let { knownEnds[newUri] = it }
@@ -5760,6 +5777,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // matched the same way as the view state, and drop its cached tile.
         createdStore.removeMatching { it == keyPrefix || it.startsWith("$keyPrefix/") }
         docMeta.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
+        covers.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
         invalidateThumb(docUri)
         dropPinsWithin(docUri)
         dropRecentsWithin(docUri)

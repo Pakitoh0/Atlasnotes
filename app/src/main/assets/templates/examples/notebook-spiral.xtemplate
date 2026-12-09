@@ -1,0 +1,112 @@
+{
+  "xtemplate": 1,
+  "id": "xtemplate.examples.notebook-spiral",
+  "name": "Spiral",
+  "description": "A spiral-bound cover: a coloured board with a row of metal coils along the left edge and a label to write on.",
+  "license": "MIT",
+  "kind": "cover",
+  "tags": [
+    "notebook",
+    "spiral"
+  ],
+  "params": {
+    "board": {
+      "type": "color",
+      "default": "#c2185b",
+      "label": "Cover"
+    },
+    "coil": {
+      "type": "color",
+      "default": "#d9dde3",
+      "label": "Coil"
+    },
+    "hole": {
+      "type": "color",
+      "default": "#3a1020",
+      "label": "Holes"
+    },
+    "label": {
+      "type": "color",
+      "default": "#fff6ef",
+      "label": "Label"
+    }
+  },
+  "items": [
+    {
+      "type": "rect",
+      "fill": "board",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "w": "min(W, H) * 0.09",
+      "fill": "#00000026",
+      "stroke": "none"
+    },
+    {
+      "type": "group",
+      "x": "min(W, H) * 0.02",
+      "y": "H * 0.03",
+      "w": "min(W, H) * 0.11",
+      "h": "H * 0.94",
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "y",
+          "count": 22,
+          "children": [
+            {
+              "type": "circle",
+              "cx": "45%",
+              "cy": "50%",
+              "r": "min(W, H) * 0.012",
+              "fill": "hole",
+              "stroke": "none"
+            },
+            {
+              "type": "rect",
+              "x": "-10%",
+              "y": "38%",
+              "w": "90%",
+              "h": "24%",
+              "rx": "2mm",
+              "fill": "none",
+              "stroke": "coil",
+              "strokeWidth": "0.9mm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": "W * 0.22",
+      "y": "H * 0.32",
+      "w": "W * 0.66",
+      "h": "H * 0.2",
+      "stroke": "none",
+      "children": [
+        {
+          "type": "rect",
+          "fill": "label",
+          "rx": "2mm"
+        },
+        {
+          "type": "repeat",
+          "axis": "none",
+          "count": 3,
+          "stroke": "#b6a99e",
+          "strokeWidth": "0.3mm",
+          "children": [
+            {
+              "type": "hline",
+              "y": "26% + i * 22%",
+              "x1": "8%",
+              "x2": "92%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

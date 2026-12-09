@@ -1,0 +1,130 @@
+{
+  "xtemplate": 1,
+  "id": "xtemplate.examples.notebook-ledger",
+  "name": "Ledger",
+  "description": "An accounts-book cover: a marbled-free plain board, leather corners and a spine band, with a wide label.",
+  "license": "MIT",
+  "kind": "cover",
+  "tags": [
+    "notebook",
+    "ledger"
+  ],
+  "params": {
+    "board": {
+      "type": "color",
+      "default": "#7a1f2b",
+      "label": "Board"
+    },
+    "leather": {
+      "type": "color",
+      "default": "#3a1015",
+      "label": "Leather"
+    },
+    "label": {
+      "type": "color",
+      "default": "#efe6d0",
+      "label": "Label"
+    },
+    "rule": {
+      "type": "color",
+      "default": "#9c8f73",
+      "label": "Lines"
+    }
+  },
+  "items": [
+    {
+      "type": "rect",
+      "fill": "board",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "w": "min(W, H) * 0.12",
+      "fill": "leather",
+      "stroke": "none"
+    },
+    {
+      "type": "polygon",
+      "points": [
+        [
+          "W - min(W, H) * 0.16",
+          0
+        ],
+        [
+          "W",
+          0
+        ],
+        [
+          "W",
+          "min(W, H) * 0.16"
+        ]
+      ],
+      "fill": "leather",
+      "stroke": "none"
+    },
+    {
+      "type": "polygon",
+      "points": [
+        [
+          "W - min(W, H) * 0.16",
+          "H"
+        ],
+        [
+          "W",
+          "H"
+        ],
+        [
+          "W",
+          "H - min(W, H) * 0.16"
+        ]
+      ],
+      "fill": "leather",
+      "stroke": "none"
+    },
+    {
+      "type": "group",
+      "x": "W * 0.26",
+      "y": "H * 0.34",
+      "w": "W * 0.6",
+      "h": "H * 0.2",
+      "stroke": "none",
+      "children": [
+        {
+          "type": "rect",
+          "x": "0.8mm",
+          "y": "0.8mm",
+          "fill": "#00000040"
+        },
+        {
+          "type": "rect",
+          "fill": "label"
+        },
+        {
+          "type": "rect",
+          "x": "2mm",
+          "y": "2mm",
+          "w": "100% - 4mm",
+          "h": "100% - 4mm",
+          "fill": "none",
+          "stroke": "rule",
+          "strokeWidth": "0.3mm"
+        },
+        {
+          "type": "repeat",
+          "axis": "none",
+          "count": 3,
+          "stroke": "rule",
+          "strokeWidth": "0.3mm",
+          "children": [
+            {
+              "type": "hline",
+              "y": "32% + i * 20%",
+              "x1": "12%",
+              "x2": "88%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
