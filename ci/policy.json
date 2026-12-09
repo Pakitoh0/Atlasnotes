@@ -29,7 +29,8 @@
   ],
   "no_delete": [
     "LICENSE",
-    "app/src/main/cpp/THIRD_PARTY"
+    "app/src/main/cpp/THIRD_PARTY",
+    "app/src/test/resources/fixtures/"
   ],
   "forbidden_permissions": [
     "android.permission.INTERNET",
@@ -48,5 +49,5 @@
       "approved": "propietario, 2026-12-09"
     }
   ],
-  "min_unit_tests": 2775
+  "min_unit_tests": 2815
 }
