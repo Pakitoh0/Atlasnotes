@@ -2987,6 +2987,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         controller.shapeConfig = settings.shapeConfig
         for (t in ToolDefaults.persistedTools) controller.setToolConfig(t, settings.configFor(t))
         toolConfigRev++
+        FocusKit.load(settings)
         controller.inkColor = toolbarColors[activeColorIndex]
         selectTool(settings.lastTool)
         pushToolsToCanvas()
@@ -3275,6 +3276,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 toolbarColorsLight = if (swatchesDark) otherSwatches else toolbarColors,
                 toolbarColorCount = toolbarColorCount,
                 activeColor = activeColorIndex,
+                sizeSlots = FocusKit.slots.toMap(),
+                profiles = FocusKit.saved.toMap(),
                 lastTool = tool,
                 sidebarVisible = sidebarVisible,
                 renderScale = renderScale,
@@ -8797,6 +8800,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         history.push(ReshapePages(pages, before, pages.map { PageShape.of(it) }))
         afterReshape(pages)
+    }
+
+    /** Turn the page in view on its side (portrait to landscape or back), as one undo step; a PDF page keeps its own shape. */
+    fun rotateCurrentPage() {
+        val index = state.currentPageIndex()
+        val page = pageAt(index) ?: return
+        resizePages(listOf(index), PageSizeChoice.of(page.height, page.width, state.document.dpi))
     }
 
     /** Lay the note out again round [pages], whose shape changed, and repaint them whole. */

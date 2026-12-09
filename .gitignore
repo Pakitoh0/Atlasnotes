@@ -48,3 +48,7 @@ PRODUCT.md
 requirements.md
 AtlasNotes-UI-Focus/
 AtlasNotes-UI-Focus.zip
+
+# Notas y documentación de trabajo locales (no se versionan)
+revisar.md
+docs/**/*.md

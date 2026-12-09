@@ -40,7 +40,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -211,14 +213,23 @@ internal fun FocusToolbar(t: FocusTools) {
     fun press(tool: Tool) {
         if (armed(tool)) config = tool else { if (t.laserOn) t.toggleLaser(); t.arm(tool); config = null }
     }
+    val scroll = rememberScrollState()
+    val surface = palette.surface.toComposeColor()
     Box(
         Modifier.fillMaxWidth().heightIn(min = 68.dp)
-            .background(palette.surface.toComposeColor())
-            .bottomHairline(palette.border.toComposeColor()),
+            .background(surface)
+            .bottomHairline(palette.border.toComposeColor())
+            // A fade at the end the bar still runs past, so a narrow screen shows there is more to reach.
+            .drawWithContent {
+                drawContent()
+                val w = 28.dp.toPx()
+                if (scroll.value < scroll.maxValue) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, surface), startX = size.width - w, endX = size.width), Offset(size.width - w, 0f), Size(w, size.height))
+                if (scroll.value > 0) drawRect(Brush.horizontalGradient(listOf(surface, Color.Transparent), startX = 0f, endX = w), Offset.Zero, Size(w, size.height))
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 8.dp).height(IntrinsicSize.Min),
+            Modifier.horizontalScroll(scroll).padding(horizontal = 13.dp, vertical = 8.dp).height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -378,13 +389,12 @@ private fun SelectionPopup(t: FocusTools, onDismiss: () -> Unit) {
 
 /**
  * The widths the three quick sizes stand for, per tool: the shipped width times 0.5, 1.5 and 3.5 until the owner
- * sets one. Kept for the session only; the settings file has no field for them (AtlasNotes: no schema change).
+ * sets one, kept in the settings through [FocusKit].
  */
-private val sizeSlots = mutableStateMapOf<Pair<Tool, Int>, Double>()
 private val SIZE_FACTORS = doubleArrayOf(0.5, 1.5, 3.5)
 
 private fun slotWidth(tool: Tool, slot: Int): Double =
-    sizeSlots[tool to slot] ?: ToolConversions.snapWidth(tool, ToolDefaults.configFor(tool).baseWidth * SIZE_FACTORS[slot])
+    FocusKit.slots[FocusKit.slotKey(tool, slot)] ?: ToolConversions.snapWidth(tool, ToolDefaults.configFor(tool).baseWidth * SIZE_FACTORS[slot])
 
 /**
  * Fine, medium and thick for the tool in hand, the toolbar's quick sizes; dimmed while the tool has no width.
@@ -429,7 +439,7 @@ private fun FocusWidthPresets(host: ToolPopupHost, tool: Tool) {
                         stringResource(R.string.caption_width), width.toFloat(),
                         range.start.toFloat()..range.endInclusive.toFloat(), step = ToolConversions.WIDTH_STEP.toFloat(),
                     ) {
-                        sizeSlots[tool to slot] = it.toDouble()
+                        FocusKit.slots[FocusKit.slotKey(tool, slot)] = it.toDouble()
                         current = it.toDouble()
                         host.updateToolConfig(tool, host.toolConfig(tool).copy(baseWidth = it.toDouble()))
                     }
@@ -553,6 +563,8 @@ private fun MorePanel(t: FocusTools, onArm: (Tool) -> Unit, onClose: () -> Unit)
                 add(Triple(stringResource(R.string.focus_record_audio), XnotesIcons.mic, { onClose(); t.recordAudio() }))
                 t.noteTools.forEach { tool -> add(Triple(stringResource(tool.labelRes), toolGlyph(tool), { onArm(tool) })) }
             }
+            ProfilesSection(t, onClose)
+            Spacer(Modifier.height(10.dp))
             entries.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { (label, icon, act) ->
@@ -585,3 +597,63 @@ private fun Modifier.bottomHairline(color: Color): Modifier = drawBehind {
     drawLine(color, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1.dp.toPx())
 }
 
+
+/** The tool profiles: a tap sets the pens and the tool to a kind of work, a long press saves what is set now over it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ProfilesSection(t: FocusTools, onClose: () -> Unit) {
+    val palette = LocalPalette.current
+    var saving by remember { mutableStateOf<String?>(null) }
+    Text(
+        stringResource(R.string.profiles), color = palette.textDim.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FocusKit.IDS.forEach { id ->
+            val name = stringResource(profileName(id))
+            val own = id in FocusKit.saved
+            Box {
+                Text(
+                    name, color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(palette.surfaceHi.toComposeColor())
+                        .border(if (own) 1.5.dp else 1.dp, (if (own) palette.accent else palette.border).toComposeColor(), RoundedCornerShape(50))
+                        .combinedClickable(role = Role.Button, onLongClick = { saving = id }) { applyProfile(t, id); onClose() }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                )
+                DropdownMenu(expanded = saving == id, onDismissRequest = { saving = null }) {
+                    MenuItem(stringResource(R.string.profile_save_here), XnotesIcons.save, onClick = { saveProfile(t, id); saving = null })
+                    if (own) MenuItem(stringResource(R.string.profile_reset), XnotesIcons.undo, onClick = { FocusKit.saved.remove(id); saving = null })
+                }
+            }
+        }
+    }
+}
+
+private fun profileName(id: String): Int = when (id) {
+    "notes" -> R.string.profile_notes
+    "math" -> R.string.profile_math
+    "engineering" -> R.string.profile_engineering
+    "review" -> R.string.profile_review
+    else -> R.string.profile_focus
+}
+
+/** Set every pen the profile names to its colour and width, then arm the profile's tool. */
+private fun applyProfile(t: FocusTools, id: String) {
+    val p = FocusKit.profile(id)
+    p.pens.forEach { (tool, pen) ->
+        val cfg = t.host.toolConfig(tool)
+        t.host.updateToolConfig(tool, cfg.copy(baseWidth = ToolConversions.snapWidth(tool, pen.width), colorOverride = pen.color))
+    }
+    t.arm(p.tool)
+}
+
+/** Keep what the ink tools are set to now (each one's colour and width) as profile [id]. */
+private fun saveProfile(t: FocusTools, id: String) {
+    val now = t.colors.getOrNull(t.activeColor)
+    val pens = INK_TOOLS.associateWith { tool ->
+        val cfg = t.host.toolConfig(tool)
+        com.xnotes.settings.ProfilePen(cfg.colorOverride ?: now, cfg.baseWidth)
+    }
+    FocusKit.saved[id] = com.xnotes.settings.ToolProfile(if (t.tool in INK_TOOLS) t.tool else Tool.PEN, pens)
+}

@@ -632,6 +632,9 @@
     <string name="page_size">页面大小</string>
     <string name="page_size_ellipsis">页面大小…</string>
     <string name="apply">应用</string>
+    <string name="rotate_page">旋转页面</string>
+    <string name="rotate_page_to_landscape">改为横向</string>
+    <string name="rotate_page_to_portrait">改为纵向</string>
     <string name="pdf_pages_keep_size">PDF 页面保持原有大小。</string>
     <string name="save_as_ellipsis">另存为…</string>
     <string name="clear_selection">取消选择</string>
@@ -974,6 +977,14 @@
     <string name="focus_save_failed">保存失败；下次编辑时将重试</string>
     <string name="focus_back_library">返回资料库</string>
     <string name="page_fit_screen">适应屏幕</string>
+    <string name="profiles">配置</string>
+    <string name="profile_notes">笔记</string>
+    <string name="profile_math">数学</string>
+    <string name="profile_engineering">工程</string>
+    <string name="profile_review">复习</string>
+    <string name="profile_focus">专注</string>
+    <string name="profile_save_here">在此保存当前笔设置</string>
+    <string name="profile_reset">恢复默认</string>
     <string name="focus_index">目录</string>
     <string name="focus_focus_mode">专注</string>
     <string name="focus_insert_image">图片</string>

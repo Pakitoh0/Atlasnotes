@@ -842,6 +842,9 @@
     <string name="page_size">Tamaño de página</string>
     <string name="page_size_ellipsis">Tamaño de página…</string>
     <string name="apply">Aplicar</string>
+    <string name="rotate_page">Girar página</string>
+    <string name="rotate_page_to_landscape">Pasar a horizontal</string>
+    <string name="rotate_page_to_portrait">Pasar a vertical</string>
     <string name="pdf_pages_keep_size">Las páginas PDF conservan su propio tamaño.</string>
     <string name="back_rotate">Girar</string>
     <string name="rotate_right">Derecha</string>
@@ -1330,6 +1333,14 @@
     <string name="focus_save_failed">No se pudo guardar; se reintentará en la siguiente edición</string>
     <string name="focus_back_library">Volver a la biblioteca</string>
     <string name="page_fit_screen">Ancho de pantalla</string>
+    <string name="profiles">Perfiles</string>
+    <string name="profile_notes">Apuntes</string>
+    <string name="profile_math">Matemáticas</string>
+    <string name="profile_engineering">Ingeniería</string>
+    <string name="profile_review">Repaso</string>
+    <string name="profile_focus">Concentración</string>
+    <string name="profile_save_here">Guardar aquí los bolígrafos actuales</string>
+    <string name="profile_reset">Volver al original</string>
     <string name="focus_index">Índice</string>
     <string name="focus_focus_mode">Concentración</string>
     <string name="focus_insert_image">Imagen</string>

@@ -828,6 +828,9 @@
     <string name="page_size">Page size</string>
     <string name="page_size_ellipsis">Page size…</string>
     <string name="apply">Apply</string>
+    <string name="rotate_page">Rotate page</string>
+    <string name="rotate_page_to_landscape">Turn it to landscape</string>
+    <string name="rotate_page_to_portrait">Turn it to portrait</string>
     <string name="pdf_pages_keep_size">PDF pages keep their own size.</string>
     <string name="back_rotate">Rotate</string>
     <string name="rotate_right">Right</string>
@@ -1307,6 +1310,14 @@
     <string name="focus_save_failed">Couldn’t save; will retry on the next edit</string>
     <string name="focus_back_library">Back to library</string>
     <string name="page_fit_screen">Fit to screen</string>
+    <string name="profiles">Profiles</string>
+    <string name="profile_notes">Notes</string>
+    <string name="profile_math">Math</string>
+    <string name="profile_engineering">Engineering</string>
+    <string name="profile_review">Review</string>
+    <string name="profile_focus">Focus work</string>
+    <string name="profile_save_here">Save current pens here</string>
+    <string name="profile_reset">Back to the original</string>
     <string name="focus_index">Index</string>
     <string name="focus_focus_mode">Focus</string>
     <string name="focus_insert_image">Image</string>

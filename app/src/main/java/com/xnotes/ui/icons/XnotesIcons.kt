@@ -205,6 +205,7 @@ object XnotesIcons {
     val fitPage = wide(*brackets, roundRect(10.5, 7.0, 7.0, 10.0, 1.0))
     val fitWidth = wide("M4 5v14", "M24 5v14", "M8 12h12", "M11 9l-3 3 3 3", "M17 9l3 3-3 3")
     val fitHeight = wide("M7 2h14", "M7 22h14", "M14 6v12", "M11 9l3-3 3 3", "M11 15l3 3 3-3")
+    val rotatePage = icon(roundRect(8.0, 7.0, 8.0, 11.0, 1.0), "M4 12a8 8 0 0 1 8-8h3", "M13 1l3 3-3 3")
     val fitAll = wide(*brackets, "M9 13.5c1.5-4 3.5-4 5 0s3.5 3 5-1.5")
     val plus = icon("M12 5v14", "M5 12h14")
     val minus = icon("M5 12h14")
