@@ -103,16 +103,39 @@ class AddItems(private val page: Page, private val items: List<CanvasItem>) : Co
 }
 
 /** Remove a set of (page, item) pairs (object erase, or delete selection). */
-class EraseItems(private val removals: List<Pair<Page, CanvasItem>>) : Command {
+class EraseItems(
+    private val removals: List<Pair<Page, CanvasItem>>,
+    /**
+     * Where each removal stood in its page's item list the moment it was taken, one per removal in the order
+     * they were taken (so each index reads against the list as the earlier removals left it), or null. With
+     * them undo puts every item back in its own layer; without them an item comes back on top.
+     */
+    private val at: List<Int>? = null,
+) : Command {
+    init { require(at == null || at.size == removals.size) { "one position per removal" } }
+
     override fun redo() {
         for ((page, item) in removals) page.items.removeRef(item)
     }
 
     override fun undo() {
-        for ((page, item) in removals) if (!page.items.containsRef(item)) page.items.add(item)
+        if (at == null) {
+            for ((page, item) in removals) if (!page.items.containsRef(item)) page.items.add(item)
+            return
+        }
+        // Last taken goes back first, so each reinsertion finds the list as it was when that item left it.
+        for (i in removals.indices.reversed()) {
+            val (page, item) = removals[i]
+            if (!page.items.containsRef(item)) page.items.add(at[i].coerceIn(0, page.items.size), item)
+        }
     }
 
     override fun touched(locate: (CanvasItem) -> Page?) = removals
+
+    companion object {
+        /** A position that always lands on top: for an item that was never on the page but comes back with the erase. */
+        const val ON_TOP = Int.MAX_VALUE
+    }
 }
 
 /**

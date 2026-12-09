@@ -431,7 +431,7 @@ fun PreferencesPane(
                     )
                 }
                 Text(
-                    stringResource(R.string.pref_next_note_named, "${editor.newNoteStem(emptySet())}.xnote"),
+                    stringResource(R.string.pref_next_note_named, "${editor.newNoteStem(emptySet())}${com.xnotes.core.util.DocumentKind.NOTE.suffix}"),
                     color = palette.textDim.toComposeColor(),
                     fontSize = 12.sp,
                 )

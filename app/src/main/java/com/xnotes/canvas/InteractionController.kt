@@ -443,6 +443,8 @@ class InteractionController(
 
     // ERASE
     private val eraseRemovals = mutableListOf<Pair<Page, CanvasItem>>()
+    /** Where each of [eraseRemovals] stood in its page when it was taken, for undo to put it back in its layer. */
+    private val eraseRemovalAt = mutableListOf<Int>()
     /** AREA mode: each touched page's item list snapshotted on first contact this gesture, so the
      *  whole split-and-trim drag undoes/redoes as one [ReplacePageItems] step. */
     private val eraseSnapshots = linkedMapOf<Page, List<CanvasItem>>()
@@ -1771,7 +1773,9 @@ class InteractionController(
         simplifyForCommit(stroke)
         val items = taken.filterIsInstance<CanvasItem>().sortedBy { item -> page.items.indexOfFirst { it === item } }
         var dirty: Rect? = null
+        val stood = ArrayList<Int>()
         for (item in items) {
+            stood += page.items.indexOfFirst { it === item }
             page.items.remove(item)
             val b = item.paintBounds()
             dirty = dirty?.union(b) ?: b
@@ -1779,7 +1783,7 @@ class InteractionController(
         dirty?.let { if (!state.repairRegion(page, it.outset(REPAIR_PAD))) state.invalidatePage(page) }
         // The scribble rides with the erase, so undoing it comes back on top of the ink, as drawn.
         val cmds = ArrayList<Command>()
-        cmds += EraseItems(items.map { page to it } + (page to stroke))
+        cmds += EraseItems(items.map { page to it } + (page to stroke), stood + EraseItems.ON_TOP)
         val marks = taken.filterIsInstance<TextMarkup>()
         for (m in marks) cmds += RemoveMarkup(page, m).also { it.redo() }
         if (marks.isNotEmpty()) state.rebakeBackground(page, emptyList())
@@ -1804,6 +1808,7 @@ class InteractionController(
 
     private fun beginErase(vx: Double, vy: Double) {
         eraseRemovals.clear()
+        eraseRemovalAt.clear()
         eraseSnapshots.clear()
         eraseMarkups.clear()
         eraseUnfilled.clear()
@@ -1863,6 +1868,7 @@ class InteractionController(
         val toRemove = page.items.filter { EraseRule.takes(it, cx, cy, radius) }
         if (toRemove.isEmpty()) return dirty
         for (item in toRemove) {
+            eraseRemovalAt.add(page.items.indexOfFirst { it === item })
             page.items.remove(item)
             eraseRemovals.add(page to item)
             val b = item.paintBounds()
@@ -1939,7 +1945,7 @@ class InteractionController(
                 if (after != before) ReplacePageItems(page, before, after) else null
             }
         } else if (eraseRemovals.isNotEmpty()) {
-            cmds += EraseItems(eraseRemovals.toList())
+            cmds += EraseItems(eraseRemovals.toList(), eraseRemovalAt.toList())
         }
         cmds += eraseMarkups
         if (cmds.isNotEmpty()) {
@@ -1948,6 +1954,7 @@ class InteractionController(
             onContentChanged()
         }
         eraseRemovals.clear()
+        eraseRemovalAt.clear()
         eraseSnapshots.clear()
         eraseMarkups.clear()
         eraseUnfilled.clear()
@@ -3265,8 +3272,9 @@ class InteractionController(
         if (page != null && onPage) {
             if (item.text.isBlank()) {
                 val steps = history.takeLastWhile { it === add || (surface != null && it in surface.recorded) }
+                val stood = page.items.indexOfFirst { it === item }
                 page.items.removeAll { it === item }
-                if (!isNew) history.push(CompositeCommand(steps + EraseItems(listOf(page to item))))
+                if (!isNew) history.push(CompositeCommand(steps + EraseItems(listOf(page to item), listOf(stood))))
             } else {
                 followTyped(page, item, was)
                 selected = select
@@ -4037,8 +4045,8 @@ class InteractionController(
     fun deleteSelection() {
         if (selection.isEmpty()) return
         val removals = selection.map { state.document.pages[it.pageIndex] to it.item }
-        for ((page, item) in removals) page.items.remove(item)
-        history.push(EraseItems(removals))
+        val stood = removals.map { (page, item) -> page.items.indexOfFirst { it === item }.also { page.items.remove(item) } }
+        history.push(EraseItems(removals, stood))
         state.document.dirty = true
         // clearSelection repairs the vacated regions in place; the removed items were lifted
         // (already out of the ink cache) so they simply stop being drawn. The background/PDF

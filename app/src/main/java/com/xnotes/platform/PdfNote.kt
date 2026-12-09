@@ -106,7 +106,7 @@ class PdfNote(val file: File, val name: String) {
         private val UF = COSName.getPDFName("UF")
 
         /** Whether an attachment named [name] is a note of ours. */
-        fun isNote(name: String): Boolean = name.endsWith(DocumentKind.NOTE.suffix, ignoreCase = true)
+        fun isNote(name: String): Boolean = DocumentKind.NOTE.accepts(name)
 
         /**
          * Copy the note attached to [pdf] into [to]. This is for a PDF another app has written
