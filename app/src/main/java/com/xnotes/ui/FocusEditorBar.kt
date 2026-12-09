@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -59,6 +63,10 @@ import androidx.compose.ui.window.PopupProperties
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.abs
+import com.xnotes.core.tools.ToolDefaults
+import com.xnotes.core.tools.ToolConversions
 import com.xnotes.ui.icons.FocusIcons
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -67,14 +75,10 @@ import com.xnotes.ui.theme.toComposeColor
 /*
  * The editor chrome of the AtlasNotes Focus design (AtlasNotes-UI-Focus/index.html, `editor-top` and `editor()`):
  * a slim header — back, the document's name over "Local editing", undo, redo, focus and options — over one centred
- * bar of labelled tools: the five inks as physical pens, lasso and move | six colours and ink settings | sticky note,
- * text and shape | More. Tapping a tool only arms it; tapping it again, or the sliders, opens its controls. The same
+ * bar of labelled tools: the five inks as physical pens, lasso and move | the toolbar's colours and three sizes | sticky note,
+ * text and shape | More. Tapping a tool only arms it; tapping it again opens its controls. The same
  * chrome serves a paged note and an infinite canvas: [FocusTools] says what the document in hand can do.
  */
-
-/** The prototype's six ink colours (`palette` in index.html). */
-private val FOCUS_INKS = listOf(0x27364d, 0x315fc0, 0xc74d53, 0x278261, 0x8358a7, 0xe3ad30)
-    .map { Rgba((it shr 16) and 0xFF, (it shr 8) and 0xFF, it and 0xFF, 255) }
 
 /** What the document in hand offers the Focus bar; built for a note or a canvas by its pane. */
 internal class FocusTools(
@@ -127,8 +131,11 @@ internal fun FocusDocumentHeader(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    saveStatus: Editor.SaveStatus,
     focusOn: Boolean,
     onFocus: () -> Unit,
+    onIndex: (() -> Unit)? = null,
+    indexOn: Boolean = false,
     options: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -151,8 +158,21 @@ internal fun FocusDocumentHeader(
                 title.ifBlank { stringResource(R.string.untitled) }, color = palette.text.toComposeColor(),
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.015).em, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(stringResource(R.string.focus_local_editing), color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1)
+            val failed = saveStatus == Editor.SaveStatus.FAILED
+            Text(
+                stringResource(when (saveStatus) {
+                    Editor.SaveStatus.SAVED -> R.string.focus_saved
+                    Editor.SaveStatus.UNSAVED -> R.string.focus_unsaved
+                    Editor.SaveStatus.SAVING -> R.string.focus_saving
+                    Editor.SaveStatus.FAILED -> R.string.focus_save_failed
+                }),
+                color = (if (failed) palette.danger else palette.textDim).toComposeColor(),
+                fontSize = 11.sp, fontWeight = if (failed) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
+                // A failure is announced; the routine states change too often to interrupt TalkBack.
+                modifier = if (failed) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+            )
         }
+        if (onIndex != null) HeaderIcon(FocusIcons.index, stringResource(R.string.focus_index), active = indexOn, onClick = onIndex)
         HeaderIcon(FocusIcons.undo, stringResource(R.string.undo), enabled = canUndo, onClick = onUndo)
         HeaderIcon(FocusIcons.redo, stringResource(R.string.redo), enabled = canRedo, onClick = onRedo)
         HeaderIcon(FocusIcons.focus, stringResource(R.string.focus_focus_mode), active = focusOn, onClick = onFocus)
@@ -186,8 +206,7 @@ internal fun FocusToolbar(t: FocusTools) {
     // A tool's controls open only on a second tap, or from the sliders (prototype: no panel on arming).
     var config by remember { mutableStateOf<Tool?>(null) }
     var more by remember { mutableStateOf(false) }
-    var stylePicker by remember { mutableStateOf(false) }
-    val ink = t.colors.getOrNull(t.activeColor) ?: FOCUS_INKS[1]
+    val ink = t.colors.getOrNull(t.activeColor) ?: Rgba(0x31, 0x5f, 0xc0)
     fun armed(tool: Tool) = t.tool == tool && !t.laserOn && !(tool == Tool.TEXT_BOX && t.stickyOn)
     fun press(tool: Tool) {
         if (armed(tool)) config = tool else { if (t.laserOn) t.toggleLaser(); t.arm(tool); config = null }
@@ -207,7 +226,8 @@ internal fun FocusToolbar(t: FocusTools) {
                 INK_SLOTS.forEach { slot ->
                     Box {
                         FocusToolButton(stringResource(slot.label), armed(slot.tool), onClick = { press(slot.tool) }) { tint ->
-                            PenSilhouette(slot.shape, ink.toComposeColor())
+                            // Each pen shows the colour it draws in, which is its own once another was picked.
+                            PenSilhouette(slot.shape, (t.host.toolConfig(slot.tool).colorOverride ?: ink).toComposeColor())
                         }
                         if (config == slot.tool) ToolControls(t, slot.tool) { config = null }
                     }
@@ -215,41 +235,56 @@ internal fun FocusToolbar(t: FocusTools) {
                 val lasso = rememberSelectionTool(t.tool)
                 Box {
                     FocusToolButton(stringResource(R.string.focus_tool_lasso), armed(lasso), onClick = { press(lasso) }) { tint ->
-                        Icon(FocusIcons.lasso, null, tint = tint, modifier = Modifier.size(23.dp))
+                        Icon(if (lasso == Tool.SELECT) XnotesIcons.selectRect else FocusIcons.lasso, null, tint = tint, modifier = Modifier.size(23.dp))
                     }
-                    if (config == lasso) ToolControls(t, lasso) { config = null }
+                    if (config in SELECTIONS) ToolControls(t, lasso) { config = null }
                 }
                 FocusToolButton(stringResource(R.string.focus_tool_move), armed(Tool.PAN), onClick = { press(Tool.PAN) }) { tint ->
                     Icon(FocusIcons.hand, null, tint = tint, modifier = Modifier.size(23.dp))
                 }
             }
             ToolGroup {
-                FOCUS_INKS.forEach { c ->
-                    val on = c == ink
-                    val name = "#%02X%02X%02X".format(c.r, c.g, c.b)
-                    Box(
-                        Modifier.size(44.dp, 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = name) { t.host.setSwatchColor(t.activeColor, c) }
-                            .semantics { selected = on },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(27.dp).clip(CircleShape)
-                                .border(if (on) 2.dp else 1.dp, (if (on) palette.accent else palette.border).toComposeColor(), CircleShape)
-                                .padding(2.dp).clip(CircleShape).background(c.toComposeColor()),
-                        )
+                // The toolbar's own swatches: a tap arms one, a tap on the armed one opens the picker to change it.
+                var editing by remember { mutableStateOf<Int?>(null) }
+                val change = stringResource(R.string.focus_change_color)
+                // A pick recolours only the armed pen: the other pens are pinned at the colour they draw in now.
+                fun isolate() {
+                    val now = t.colors.getOrNull(t.activeColor) ?: return
+                    for (o in INK_TOOLS) {
+                        val cfg = t.host.toolConfig(o)
+                        when {
+                            o == t.tool -> if (cfg.colorOverride != null) t.host.updateToolConfig(o, cfg.copy(colorOverride = null))
+                            cfg.colorOverride == null -> t.host.updateToolConfig(o, cfg.copy(colorOverride = now))
+                        }
                     }
                 }
-                Box {
-                    val label = stringResource(R.string.focus_ink_settings)
-                    Box(
-                        Modifier.size(44.dp, 48.dp).clip(RoundedCornerShape(11.dp))
-                            .clickable(role = Role.Button, onClickLabel = label) { stylePicker = true },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(FocusIcons.sliders, label, tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp)) }
-                    // The ink settings of the tool in hand, or of the pen when no ink is.
-                    if (stylePicker) ToolControls(t, if (t.tool.isStroke || t.tool == Tool.ERASER) t.tool else Tool.PEN) { stylePicker = false }
+                val own = if (t.tool in INK_TOOLS) t.host.toolConfig(t.tool).colorOverride else null
+                val shownOn = if (own == null) t.activeColor else t.host.shownSwatches.indexOf(own)
+                t.host.shownSwatches.forEachIndexed { i, c ->
+                    val on = i == shownOn
+                    val name = "#%02X%02X%02X".format(c.r, c.g, c.b)
+                    Box {
+                        Box(
+                            Modifier.size(44.dp, 48.dp)
+                                .clickable(role = Role.Button, onClickLabel = if (on) change else name) {
+                                    isolate()
+                                    if (on) editing = i else t.host.setSwatchColor(i, c)
+                                }
+                                .semantics { selected = on; contentDescription = name },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(27.dp).clip(CircleShape)
+                                    .border(if (on) 2.dp else 1.dp, (if (on) palette.accent else palette.border).toComposeColor(), CircleShape)
+                                    .padding(2.dp).clip(CircleShape).background(c.toComposeColor()),
+                            )
+                        }
+                        if (editing == i) ColorSwitcherPopup(t.host, i) { editing = null }
+                    }
                 }
+            }
+            ToolGroup {
+                FocusWidthPresets(t.host, t.tool)
             }
             ToolGroup {
                 // A board has no sticky or text tool: they are left out rather than shown dead.
@@ -273,7 +308,7 @@ internal fun FocusToolbar(t: FocusTools) {
             }
             ToolGroup(last = true) {
                 // More lights up while the tool in hand is one only it offers (prototype: `current-more`).
-                val inMore = t.laserOn || t.tool in setOf(Tool.DASHED, Tool.SPEED, Tool.TAPE, Tool.SELECT, Tool.INSERT_SPACE, Tool.MARKUP)
+                val inMore = t.laserOn || t.tool in setOf(Tool.DASHED, Tool.SPEED, Tool.TAPE, Tool.INSERT_SPACE, Tool.MARKUP)
                 Row(
                     Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                         .then(if (inMore) Modifier.background(palette.materialColors.primaryContainer.toComposeColor()) else Modifier)
@@ -292,7 +327,7 @@ internal fun FocusToolbar(t: FocusTools) {
     }
     // The tool settings of a tool armed from More (dashed, speed, tape…) open on its second tap there.
     val c = config
-    if (c != null && INK_SLOTS.none { it.tool == c } && c != Tool.SHAPE && c != rememberSelectionTool(t.tool)) {
+    if (c != null && INK_SLOTS.none { it.tool == c } && c != Tool.SHAPE && c !in SELECTIONS) {
         Box { ToolControls(t, c) { config = null } }
     }
 }
@@ -303,10 +338,103 @@ private fun ToolControls(t: FocusTools, tool: Tool, onDismiss: () -> Unit) {
     when {
         tool == Tool.ERASER -> EraserConfigPopup(t.host, onDismiss)
         tool == Tool.SHAPE -> ShapeConfigPopup(t.host, onDismiss)
-        tool == Tool.SELECT || tool == Tool.LASSO -> SelectConfigPopup(t.host, onDismiss)
+        tool == Tool.SELECT || tool == Tool.LASSO -> SelectionPopup(t, onDismiss)
         tool == Tool.TAPE -> TapeConfigPopup(t.host, onDismiss)
-        tool.isStroke -> ToolConfigPopup(t.host, tool, onPenType = if (tool in PEN_TOOLS) { p -> t.arm(p) } else null, onDismiss = onDismiss)
+        tool.isStroke -> ToolConfigPopup(t.host, tool, onPenType = if (tool in PEN_TOOLS && tool != Tool.CALLIGRAPHY && tool != Tool.TAPER) { p -> t.arm(p) } else null, onDismiss = onDismiss)
         else -> onDismiss()
+    }
+}
+
+/** The two selections the one lasso button stands for. */
+private val SELECTIONS = setOf(Tool.LASSO, Tool.SELECT)
+
+/** The tools that leave ink, each with its own colour. */
+private val INK_TOOLS = PEN_TOOLS + Tool.HIGHLIGHTER
+
+/** The lasso's menu: freehand or rectangle, the two selections behind the one button, then the engine's own option. */
+@Composable
+private fun SelectionPopup(t: FocusTools, onDismiss: () -> Unit) {
+    val base = remember { t.host.toolConfig(Tool.SELECT) }
+    var switchBack by remember { mutableStateOf(base.switchBackAfterSelect) }
+    ToolMenu(stringResource(R.string.title_select), onDismiss) {
+        MenuCard(listOf(
+            {
+                IconSegmented(
+                    listOf(selectionIcon(Tool.LASSO), selectionIcon(Tool.SELECT)),
+                    listOf(stringResource(R.string.selection_freehand), stringResource(R.string.selection_rectangle)),
+                    if (t.tool == Tool.SELECT) 1 else 0,
+                ) { i -> t.arm(if (i == 1) Tool.SELECT else Tool.LASSO) }
+            },
+            {
+                MenuSwitch(stringResource(R.string.caption_switch_back), switchBack) {
+                    switchBack = it
+                    t.host.updateToolConfig(Tool.SELECT, base.copy(switchBackAfterSelect = it))
+                }
+            },
+        ))
+    }
+}
+
+/**
+ * The widths the three quick sizes stand for, per tool: the shipped width times 0.5, 1.5 and 3.5 until the owner
+ * sets one. Kept for the session only; the settings file has no field for them (AtlasNotes: no schema change).
+ */
+private val sizeSlots = mutableStateMapOf<Pair<Tool, Int>, Double>()
+private val SIZE_FACTORS = doubleArrayOf(0.5, 1.5, 3.5)
+
+private fun slotWidth(tool: Tool, slot: Int): Double =
+    sizeSlots[tool to slot] ?: ToolConversions.snapWidth(tool, ToolDefaults.configFor(tool).baseWidth * SIZE_FACTORS[slot])
+
+/**
+ * Fine, medium and thick for the tool in hand, the toolbar's quick sizes; dimmed while the tool has no width.
+ * A tap applies one; a second tap, or a long press, opens a slider that changes what that size means.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FocusWidthPresets(host: ToolPopupHost, tool: Tool) {
+    val palette = LocalPalette.current
+    val sized = tool in PEN_TOOLS || tool == Tool.HIGHLIGHTER || tool == Tool.ERASER
+    // The engine's config is not observable, so the mark follows what was picked here; a pen switch re-reads it.
+    var current by remember(tool) { mutableStateOf(host.toolConfig(tool).baseWidth) }
+    var editing by remember(tool) { mutableStateOf<Int?>(null) }
+    // (label, drawn line thickness in dp)
+    listOf(R.string.width_thin to 2, R.string.width_medium to 4, R.string.width_thick to 7).forEachIndexed { slot, (label, line) ->
+        val width = slotWidth(tool, slot)
+        val on = sized && abs(current - width) < ToolConversions.WIDTH_STEP / 2
+        val name = stringResource(label)
+        Box {
+            Box(
+                Modifier.size(44.dp, 48.dp).clip(RoundedCornerShape(11.dp))
+                    .then(if (on) Modifier.background(palette.materialColors.primaryContainer.toComposeColor()) else Modifier)
+                    .combinedClickable(
+                        enabled = sized, role = Role.RadioButton,
+                        onLongClick = { editing = slot },
+                        onClick = {
+                            if (on) editing = slot else { current = width; host.updateToolConfig(tool, host.toolConfig(tool).copy(baseWidth = width)) }
+                        },
+                    )
+                    .semantics { contentDescription = name; selected = on },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.width(22.dp).height(line.dp).clip(RoundedCornerShape(50))
+                        .background((if (!sized) palette.disabled else if (on) palette.accent else palette.textDim).toComposeColor()),
+                )
+            }
+            if (editing == slot) {
+                val range = ToolConversions.widthRange(tool)
+                ToolMenu(name, { editing = null }) {
+                    MenuSlider(
+                        stringResource(R.string.caption_width), width.toFloat(),
+                        range.start.toFloat()..range.endInclusive.toFloat(), step = ToolConversions.WIDTH_STEP.toFloat(),
+                    ) {
+                        sizeSlots[tool to slot] = it.toDouble()
+                        current = it.toDouble()
+                        host.updateToolConfig(tool, host.toolConfig(tool).copy(baseWidth = it.toDouble()))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -414,7 +542,6 @@ private fun MorePanel(t: FocusTools, onArm: (Tool) -> Unit, onClose: () -> Unit)
             val entries = buildList<Triple<String, ImageVector, () -> Unit>> {
                 add(Triple(stringResource(Tool.DASHED.labelRes), ImageVector.vectorResource(R.drawable.ic_stroke_dashed), { onArm(Tool.DASHED) }))
                 add(Triple(stringResource(Tool.SPEED.labelRes), ImageVector.vectorResource(R.drawable.ic_stroke_speed), { onArm(Tool.SPEED) }))
-                add(Triple(stringResource(R.string.selection_rectangle), XnotesIcons.selectRect, { onArm(Tool.SELECT) }))
                 add(Triple(stringResource(R.string.tool_laser), FocusIcons.laser, { if (!t.laserOn) t.toggleLaser(); onClose() }))
                 add(Triple(stringResource(Tool.TAPE.labelRes), FocusIcons.tape, { onArm(Tool.TAPE) }))
                 add(Triple(stringResource(R.string.tool_wand), FocusIcons.spark, { t.toggleWand(); onClose() }))

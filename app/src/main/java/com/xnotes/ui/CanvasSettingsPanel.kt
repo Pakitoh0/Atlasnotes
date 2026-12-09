@@ -95,13 +95,6 @@ private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFull
     PanelGap()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickTile(XnotesIcons.fullscreen, stringResource(R.string.toolbar_fullscreen), fullscreenState(fullscreen), fullscreen, Modifier.weight(1f)) { onToggleFullscreen() }
-        QuickTile(
-            XnotesIcons.map,
-            stringResource(R.string.toolbar_minimap),
-            stringResource(if (editor.minimapVisible) R.string.on else R.string.off),
-            editor.minimapVisible,
-            Modifier.weight(1f),
-        ) { editor.toggleMinimap() }
         if (tabs != null && tabTileShown(tabs)) HideTabsTile(tabs, Modifier.weight(1f))
     }
     PanelGap()

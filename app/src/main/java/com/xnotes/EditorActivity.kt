@@ -1745,8 +1745,12 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, showBar: Boolean) 
         onUndo = { if (canvas != null) canvas.undo() else editor.undo() },
         onRedo = { if (canvas != null) canvas.redo() else editor.redo() },
         // Focus mode, as in the prototype: the tool bar goes, the header stays.
+        saveStatus = editor.saveStatus,
         focusOn = focusMode,
         onFocus = { focusMode = !focusMode },
+        // The page index lives in the side panel; only notes have one.
+        onIndex = if (canvas == null) editor::toggleSidebar else null,
+        indexOn = editor.sidebarVisible,
     ) {
         if (canvas != null) com.xnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more)
         else com.xnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
@@ -1856,6 +1860,9 @@ private fun EditorPane(
                 val cover: (Double, Double, Double, Double) -> Unit = { l, t, r, b -> canvas.setToolbarCover(l, t, r, b); editor.barCoverTopBottom = t to b }
                 ToolbarAround(bar, onCover = cover, onPlace = app::placeToolbar, seat = seat, hidden = barAway || focusChrome) { floatingBar ->
                     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                        // The view outlives the document: leaving mid-pan or mid-glide would otherwise keep its render
+                        // thread drawing every refresh (about a third of a core, and ink latency) in the next canvas.
+                        DisposableEffect(canvas) { onDispose { canvas.view.setInteractive(false, linger = false) } }
                         AndroidView(
                             factory = { detached(canvas.surfaces) },
                             modifier = Modifier.fillMaxSize(),

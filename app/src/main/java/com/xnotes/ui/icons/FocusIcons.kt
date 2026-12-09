@@ -46,6 +46,7 @@ object FocusIcons {
     val cards: ImageVector by lazy { icon("M4 7h15v13H4zM8 4h13v13M8 12h7M8 15h5") }
     val map: ImageVector by lazy { icon("m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16") }
     val bookmark: ImageVector by lazy { icon("M6 3h12v18l-6-4-6 4z") }
+    val index: ImageVector by lazy { icon("M4 6h16M4 12h10M4 18h16") }
     val focus: ImageVector by lazy { icon("M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6") }
     val more: ImageVector by lazy { icon("M5 12h.1M12 12h.1M19 12h.1") }
     val download: ImageVector by lazy { icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5") }

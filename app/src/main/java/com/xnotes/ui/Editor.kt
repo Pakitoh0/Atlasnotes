@@ -860,6 +860,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var dirty by mutableStateOf(false)
         private set
 
+    /** What the editor header shows of the open document's autosave: written, edits waiting, writing, or failed. */
+    enum class SaveStatus { SAVED, UNSAVED, SAVING, FAILED }
+    var saveStatus by mutableStateOf(SaveStatus.SAVED)
+        private set
+
     /** True when a note is open (the editor is pushed on top of backstage); false = backstage is the
      *  bare root of the stack. Starts false so every launch lands on home with no phantom note. */
     var noteOpen by mutableStateOf(false)
@@ -889,12 +894,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             it.recentColors = settings.recentColors
             it.toolbarColorCount = toolbarColorCount
             it.toolbarLayout = canvasToolbarLayout
-            it.showMinimap(settings.canvasMinimap)
-            it.onMinimapToggled = { visible ->
-                settings = settings.copy(canvasMinimap = visible)
-                settingsRepo.save(settings)
-                sibling?.infiniteOrNull?.showMinimap(visible)
-            }
+            it.showMinimap(false)
+            it.onMinimapToggled = null
             it.pad.frontBuffering = !settings.prefs.disableFrontBuffering
             it.pickColor(activeColorIndex)
             // A style tuned on the canvas is the same style, so it persists through this editor.
@@ -1009,6 +1010,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun scheduleCanvasAutosave() {
         val uri = canvasAutosaveUri ?: return
         canvasDebounceJob?.cancel()
+        saveStatus = SaveStatus.UNSAVED
         canvasDebounceJob = autosaveScope.launch {
             kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
             canvasWriteJob?.join() // wait out a write already going out rather than racing it
@@ -1033,6 +1035,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val snapshot = doc.snapshotForWrite()
         val wasDirty = doc.dirty
         doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
+        saveStatus = SaveStatus.SAVING
         canvasWriteJob = autosaveScope.launch {
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 saveCanvasGuarded(uri, snapshot, title, doc)
@@ -1043,6 +1046,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             } else if (wasDirty) {
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
             }
+            if (infiniteOrNull?.document === doc) saveStatus = if (res == null) SaveStatus.FAILED else if (doc.dirty) SaveStatus.UNSAVED else SaveStatus.SAVED
             onDone?.invoke()
         }
     }
@@ -2970,7 +2974,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Render always at 1x (the DPI/supersampling control was removed).
         renderScale = 1.0
         state.renderScale = 1.0
-        sidebarVisible = settings.sidebarVisible
+        // The Focus header's Index button opens it; a note no longer opens with it beside the page.
+        sidebarVisible = false
         shapeConfig = settings.shapeConfig
         controller.shapeConfig = settings.shapeConfig
         for (t in ToolDefaults.persistedTools) controller.setToolConfig(t, settings.configFor(t))
@@ -6618,6 +6623,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun scheduleAutosave() {
         val uri = autosaveUri ?: return
         noteDebounceJob?.cancel()
+        saveStatus = SaveStatus.UNSAVED
         state.autosaveStatus = "pending" // debounce running; drives the debug overlay
         noteDebounceJob = autosaveScope.launch {
             kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
@@ -6652,6 +6658,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         doc.dirty = false
         dirty = false
         state.autosaveStatus = "in progress"
+        saveStatus = SaveStatus.SAVING
         noteWriteJob = autosaveScope.launch {
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 saveNoteGuarded(uri, snapshot, title, doc)
@@ -6667,6 +6674,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 if (state.document === doc) dirty = true
             }
             state.autosaveStatus = if (res != null) "done" else "failed"
+            // An edit that arrived mid-write keeps the status at UNSAVED until its own write lands.
+            if (state.document === doc) saveStatus = if (res == null) SaveStatus.FAILED else if (doc.dirty) SaveStatus.UNSAVED else SaveStatus.SAVED
             state.lastSaveTotalMs = msSince(startNs)
             android.util.Log.i(
                 "xnotes.save",
@@ -10017,7 +10026,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             editor.infiniteOrNull?.let { c ->
                 c.toolbarLayout = next.canvasToolbarLayout
                 c.toolbarColorCount = next.toolbarColorCount
-                c.showMinimap(next.canvasMinimap)
+                c.showMinimap(false)
             }
             editor.republishFlow(invalidate = true)
             editor.state.invalidateAllCaches()

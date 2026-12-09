@@ -200,22 +200,22 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     /** Fired after any edit that makes the document dirty, so the host can schedule an autosave. */
     var onContentChanged: (() -> Unit)? = null
 
-    /** Whether the minimap is shown. */
-    var minimapVisible by mutableStateOf(true)
+    /** Whether the minimap is shown (kept disabled: F22 removed from product scope). */
+    var minimapVisible by mutableStateOf(false)
         private set
 
     /** Fired when the user turned the minimap on or off, so the host can remember it for every canvas. */
     var onMinimapToggled: ((Boolean) -> Unit)? = null
 
     fun toggleMinimap() {
-        showMinimap(!minimapVisible)
-        onMinimapToggled?.invoke(minimapVisible)
+        showMinimap(false)
+        onMinimapToggled?.invoke(false)
     }
 
-    /** Show or hide the minimap without reporting it back; the host's saved choice arrives this way. */
-    fun showMinimap(visible: Boolean) {
-        minimapVisible = visible
-        view.minimapVisible = visible
+    /** Show or hide the minimap without reporting it back; kept disabled per product scope. */
+    fun showMinimap(@Suppress("UNUSED_PARAMETER") visible: Boolean) {
+        minimapVisible = false
+        view.minimapVisible = false
     }
 
     /**

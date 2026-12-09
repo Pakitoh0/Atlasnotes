@@ -55,7 +55,6 @@
     <string name="toolbar_view">View</string>
     <string name="toolbar_fullscreen">Full screen</string>
     <string name="toolbar_colours">Colours</string>
-    <string name="toolbar_minimap">Minimap</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="caption_page">Page</string>
@@ -1300,10 +1299,15 @@
     <string name="focus_tool_sticky">Sticky</string>
     <string name="focus_tool_text">Text</string>
     <string name="focus_tool_shape">Shape</string>
-    <string name="focus_ink_settings">Ink settings</string>
+    <string name="focus_change_color">Change color</string>
     <string name="focus_all_tools">All tools</string>
-    <string name="focus_local_editing">Local editing</string>
+    <string name="focus_saved">Saved</string>
+    <string name="focus_unsaved">Unsaved changes</string>
+    <string name="focus_saving">Saving…</string>
+    <string name="focus_save_failed">Couldn’t save; will retry on the next edit</string>
     <string name="focus_back_library">Back to library</string>
+    <string name="page_fit_screen">Fit to screen</string>
+    <string name="focus_index">Index</string>
     <string name="focus_focus_mode">Focus</string>
     <string name="focus_insert_image">Image</string>
     <string name="focus_insert_audio">Audio file</string>

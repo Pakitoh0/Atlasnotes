@@ -140,7 +140,8 @@ internal fun PenTypePicker(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Un
         Text(stringResource(R.string.stroke_type), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         // Two per row: the names must read whole, three columns truncate them in the pen panel.
-        PenType.entries.chunked(2).forEach { row ->
+        // Fountain pen and pencil are their own buttons on the Focus bar, so they are not offered as types.
+        PenType.entries.filter { it != PenType.CALLIGRAPHY && it != PenType.TAPER }.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { type ->
                     val on = type == current

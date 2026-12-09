@@ -54,7 +54,6 @@
     <string name="toolbar_view">Vista</string>
     <string name="toolbar_fullscreen">Pantalla completa</string>
     <string name="toolbar_colours">Colores</string>
-    <string name="toolbar_minimap">Minimapa</string>
     <string name="settings">Ajustes</string>
     <string name="back">Atrás</string>
     <string name="caption_page">Página</string>
@@ -1323,10 +1322,15 @@
     <string name="focus_tool_sticky">Post-it</string>
     <string name="focus_tool_text">Texto</string>
     <string name="focus_tool_shape">Figura</string>
-    <string name="focus_ink_settings">Ajustes de tinta</string>
+    <string name="focus_change_color">Cambiar color</string>
     <string name="focus_all_tools">Todas las herramientas</string>
-    <string name="focus_local_editing">Edición local</string>
+    <string name="focus_saved">Guardado</string>
+    <string name="focus_unsaved">Cambios sin guardar</string>
+    <string name="focus_saving">Guardando…</string>
+    <string name="focus_save_failed">No se pudo guardar; se reintentará en la siguiente edición</string>
     <string name="focus_back_library">Volver a la biblioteca</string>
+    <string name="page_fit_screen">Ancho de pantalla</string>
+    <string name="focus_index">Índice</string>
     <string name="focus_focus_mode">Concentración</string>
     <string name="focus_insert_image">Imagen</string>
     <string name="focus_insert_audio">Audio</string>
