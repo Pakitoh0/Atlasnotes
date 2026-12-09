@@ -613,7 +613,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     fun pasteClipboard(atContent: Pt? = null) {
         val clip = ItemClipboard.clip ?: return
         val home = clip.isFrom(document)
-        val clones = ItemClipboard.copiesFor(clip, document.dpi, home, textMeasurer)
+        val clones = ItemClipboard.copiesFor(clip, document.dpi, home, textMeasurer).filter(::canvasKeeps)
+        val leftOut = clones.size < clip.items.size
+        if (leftOut) onMessage?.invoke(appContext.getString(R.string.paste_text_left_out), null)
         var box: Rect? = null
         for (clone in clones) box = box?.union(clone.bounds()) ?: clone.bounds()
         val bounds = box ?: return
@@ -627,7 +629,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         com.xnotes.core.audio.RecordingIds.adopt(clones, document.items, moves = clip.cut)
         document.addAll(clones)
         history.push(AddCanvasItems(document, clones))
-        if (clip.cut && ItemClipboard.clip === clip) ItemClipboard.clip = null
+        // A cut that did not land whole stays on the clipboard: it is the only copy left.
+        if (clip.cut && !leftOut && ItemClipboard.clip === clip) ItemClipboard.clip = null
         selection.select(clones)
         armTool(Tool.SELECT)
         markDirty()
@@ -2438,6 +2441,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     companion object {
+        /** Whether the infinite canvas can draw and save [item]; a page's text box it can do neither with. */
+        internal fun canvasKeeps(item: CanvasItem): Boolean = item !is TextItem
+
         /** Items meshed per frame while a whole canvas loads. */
         const val SCENE_CHUNK = 5_000
 
