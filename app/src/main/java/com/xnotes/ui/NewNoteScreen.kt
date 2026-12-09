@@ -226,6 +226,10 @@ internal fun NewNoteScreen(
         // Where each text field is, in root coordinates, so a press outside them all ends the typing.
         val fieldBounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
         var size by remember { mutableStateOf(prefs.defaultPageSize) }
+        // "Fit to screen": a page with this screen's proportions at A4's width, so it fills the width here.
+        var screenFit by remember { mutableStateOf(false) }
+        val screen = androidx.compose.ui.platform.LocalConfiguration.current
+        val screenRatio = maxOf(screen.screenWidthDp, screen.screenHeightDp).toDouble() / minOf(screen.screenWidthDp, screen.screenHeightDp).coerceAtLeast(1)
         var orientation by remember { mutableStateOf(prefs.defaultPageOrientation) }
         var customW by remember { mutableStateOf(mmText(prefs.customPageWidthMm)) }
         var customH by remember { mutableStateOf(mmText(prefs.customPageHeightMm)) }
@@ -274,6 +278,7 @@ internal fun NewNoteScreen(
         val ch = customH.toDoubleOrNull()?.takeIf { it in range }
         val pageMm = when {
             coverEdit != null -> coverEdit.pageMm
+            screenFit -> PageSize.A4.shortMm.let { w -> if (orientation == Orientation.PORTRAIT) w to w * screenRatio else w * screenRatio to w }
             custom -> (cw ?: prefs.customPageWidthMm) to (ch ?: prefs.customPageHeightMm)
             orientation == Orientation.PORTRAIT -> size.shortMm to size.longMm
             else -> size.longMm to size.shortMm
@@ -445,17 +450,21 @@ internal fun NewNoteScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(pageSizeLabel(size), color = text, fontSize = 14.sp)
+                        Text(if (screenFit) stringResource(R.string.page_fit_screen) else pageSizeLabel(size), color = text, fontSize = 14.sp)
                         if (!custom) Text(stringResource(R.string.page_size_mm, mmText(pageMm.first.roundToInt().toDouble()), mmText(pageMm.second.roundToInt().toDouble())), color = dim, fontSize = 13.sp)
                         Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
                     }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        ChoiceMenuItem(screenFit, onClick = { screenFit = true; open = false }) { fg ->
+                            Text(stringResource(R.string.page_fit_screen), color = fg, modifier = Modifier.widthIn(min = 220.dp))
+                        }
                         for (s in PageSize.entries.filter { it != PageSize.CUSTOM } + PageSize.CUSTOM) {
                             val dims = if (s == PageSize.CUSTOM) "" else {
                                 val (a, b) = if (portrait) s.shortMm to s.longMm else s.longMm to s.shortMm
                                 stringResource(R.string.page_size_mm, mmText(a.roundToInt().toDouble()), mmText(b.roundToInt().toDouble()))
                             }
-                            ChoiceMenuItem(s == size, onClick = {
+                            ChoiceMenuItem(s == size && !screenFit, onClick = {
+                                screenFit = false
                                 if (s == PageSize.CUSTOM && !custom) {
                                     customW = mmText(pageMm.first)
                                     customH = mmText(pageMm.second)

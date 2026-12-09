@@ -1,9 +1,21 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,8 +26,12 @@ import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
+import com.xnotes.settings.ToolbarSize
 import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+
+private val documentActions = setOf(ToolbarItem.HOME, ToolbarItem.UNDO, ToolbarItem.REDO)
 
 /** Which tool a toolbar item arms, for the items that are simply a tool button. */
 private val CANVAS_TOOL_OF: Map<ToolbarItem, Tool> = mapOf(
@@ -54,6 +70,10 @@ fun InfiniteToolbar(
     onRecordAudio: () -> Unit = {},
     onTakePhoto: () -> Unit = {},
     tabs: OpenTabs? = null,
+    // AtlasNotes (AN2-04): the laser lives on the note editor that hosts the canvas.
+    laserOn: Boolean = false,
+    onToggleLaser: () -> Unit = {},
+    documentHeader: Boolean = false,
 ) {
     val toolIcons = toolIcons()
     var eraserOpen by remember { mutableStateOf(false) }
@@ -74,23 +94,31 @@ fun InfiniteToolbar(
             }
         },
     ) {
-        val sections = editor.toolbarLayout.visibleSections
-        sections.forEachIndexed { i, section ->
+        val sections = editor.toolbarLayout.visibleSections.map { section ->
+            section.visibleEntries.filterNot { documentHeader && it.item in documentActions }
+        }.filter { it.isNotEmpty() }
+        sections.forEachIndexed { i, entries ->
             if (i > 0) Separator()
             Island {
-                for (entry in section.visibleEntries) {
+                for (entry in entries) {
                     when (val item = entry.item) {
                         ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home)) { onOpenBackstage() }
 
                         in CANVAS_TOOL_OF -> {
                             // AtlasNotes: the pen item stands for every stroke type and shows the one in hand.
-                            val tool = if (item == ToolbarItem.PEN) rememberPenTool(editor.tool) else CANVAS_TOOL_OF.getValue(item)
+                            val tool = when (item) {
+                                ToolbarItem.PEN -> rememberPenTool(editor.tool)
+                                // The lasso stands for both selections, freehand and rectangle (AN2-04).
+                                ToolbarItem.LASSO -> rememberSelectionTool(editor.tool)
+                                else -> CANVAS_TOOL_OF.getValue(item)
+                            }
                             val pen = penIcons(editor, tool)
-                            val icon = pen?.first ?: toolIcons[tool]
+                            val icon = pen?.first ?: if (item == ToolbarItem.LASSO) selectionIcon(tool) else toolIcons[tool]
                             if (icon != null) {
                                 Box {
                                     // Tapping the armed tool again opens its settings, as the paged bar does.
-                                    val armed = editor.tool == tool
+                                    // Under the laser no tool shows armed; a tap puts the laser away and arms it.
+                                    val armed = editor.tool == tool && !laserOn
                                     val configurable = tool.isStroke || tool == Tool.ERASER || tool == Tool.SHAPE || tool == Tool.SELECT || tool == Tool.TAPE
                                     ToolbarIcon(
                                         icon,
@@ -100,6 +128,7 @@ fun InfiniteToolbar(
                                         tip = pen?.let { it.second to it.third },
                                     ) {
                                         when {
+                                            laserOn -> { onToggleLaser(); editor.armTool(tool) }
                                             tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
                                             tool == Tool.SHAPE && editor.tool == tool -> shapeOpen = true
                                             tool == Tool.SELECT && editor.tool == tool -> selectOpen = true
@@ -153,6 +182,9 @@ fun InfiniteToolbar(
                             WidthPresets(editor, editor.tool)
                         }
 
+                        ToolbarItem.LASER ->
+                            ToolbarIcon(XnotesIcons.laser, stringResource(R.string.tool_laser), active = laserOn) { onToggleLaser() }
+
                         ToolbarItem.UNDO ->
                             ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
                         ToolbarItem.REDO ->
@@ -164,8 +196,10 @@ fun InfiniteToolbar(
                 }
             }
         }
-        Separator()
-        Island { CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs) }
+        if (!documentHeader) {
+            Separator()
+            Island { CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs) }
+        }
 
         if (!LocalBar.current.vertical) editor.renderFailure?.let {
             Separator()
@@ -176,5 +210,47 @@ fun InfiniteToolbar(
             Label(stringResource(R.string.canvas_out_of_memory))
         }
         Spacer(Modifier.padding(horizontal = 2.dp))
+    }
+}
+
+@Composable
+internal fun CanvasDocumentHeader(
+    editor: InfiniteEditor,
+    title: String,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    onOpenBackstage: () -> Unit,
+    tabs: OpenTabs,
+) {
+    val palette = LocalPalette.current
+    val entries = editor.toolbarLayout.visibleSections.flatMap { it.visibleEntries }.map { it.item }
+    Column(Modifier.fillMaxWidth().background(palette.surface.toComposeColor())) {
+        CompositionLocalProvider(LocalBar provides barMetrics(ToolbarSize.COMFORTABLE)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (ToolbarItem.HOME in entries) {
+                    ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home), onClick = onOpenBackstage)
+                }
+                Text(
+                    title.ifBlank { stringResource(R.string.untitled) },
+                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    color = palette.text.toComposeColor(),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (ToolbarItem.UNDO in entries) {
+                    ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
+                }
+                if (ToolbarItem.REDO in entries) {
+                    ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
+                }
+                CanvasSettingsButton(editor, fullscreen, onToggleFullscreen, tabs)
+            }
+        }
+        HorizontalDivider(color = palette.border.toComposeColor())
     }
 }

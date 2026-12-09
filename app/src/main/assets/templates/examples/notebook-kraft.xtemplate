@@ -1,0 +1,109 @@
+{
+  "xtemplate": 1,
+  "id": "xtemplate.examples.notebook-kraft",
+  "name": "Kraft",
+  "description": "A kraft-paper notebook: warm brown card, an elastic band down the right side and a stamped corner label.",
+  "license": "MIT",
+  "kind": "cover",
+  "tags": [
+    "notebook",
+    "kraft"
+  ],
+  "params": {
+    "paper": {
+      "type": "color",
+      "default": "#b98b5a",
+      "label": "Kraft"
+    },
+    "band": {
+      "type": "color",
+      "default": "#2b2b2b",
+      "label": "Band"
+    },
+    "label": {
+      "type": "color",
+      "default": "#f3e9d6",
+      "label": "Label"
+    },
+    "ink": {
+      "type": "color",
+      "default": "#5b3d22",
+      "label": "Print"
+    }
+  },
+  "items": [
+    {
+      "type": "rect",
+      "fill": "paper",
+      "stroke": "none"
+    },
+    {
+      "type": "repeat",
+      "axis": "y",
+      "period": "2mm",
+      "stroke": "#00000010",
+      "strokeWidth": "0.2mm",
+      "children": [
+        {
+          "type": "hline",
+          "y": "100%"
+        }
+      ]
+    },
+    {
+      "type": "rect",
+      "x": "W * 0.84",
+      "w": "min(W, H) * 0.05",
+      "fill": "band",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "x": "W * 0.843",
+      "w": "min(W, H) * 0.004",
+      "fill": "#ffffff22",
+      "stroke": "none"
+    },
+    {
+      "type": "group",
+      "x": "W * 0.1",
+      "y": "H * 0.08",
+      "w": "W * 0.5",
+      "h": "H * 0.14",
+      "stroke": "none",
+      "children": [
+        {
+          "type": "rect",
+          "fill": "label",
+          "rx": "1mm"
+        },
+        {
+          "type": "rect",
+          "x": "2mm",
+          "y": "2mm",
+          "w": "100% - 4mm",
+          "h": "100% - 4mm",
+          "fill": "none",
+          "stroke": "ink",
+          "strokeWidth": "0.35mm",
+          "rx": "0.6mm"
+        },
+        {
+          "type": "repeat",
+          "axis": "none",
+          "count": 2,
+          "stroke": "ink",
+          "strokeWidth": "0.3mm",
+          "children": [
+            {
+              "type": "hline",
+              "y": "46% + i * 24%",
+              "x1": "12%",
+              "x2": "88%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

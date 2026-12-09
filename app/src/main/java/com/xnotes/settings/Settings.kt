@@ -62,6 +62,10 @@ data class Settings(
     /** Whether canvases show the minimap; one switch for every canvas. */
     val canvasMinimap: Boolean = true,
     val activeColor: Int = 0,
+    /** Widths the owner gave the three quick sizes, by "tool-id:slot"; a size without one keeps its default. */
+    val sizeSlots: Map<String, Double> = emptyMap(),
+    /** Tool profiles the owner saved over the built-in ones, by profile id. */
+    val profiles: Map<String, ToolProfile> = emptyMap(),
     /** The tool armed when the app was last paused, re-armed on the next launch. */
     val lastTool: Tool = Tool.DEFAULT,
     val recentColors: List<Rgba> = emptyList(),
@@ -139,6 +143,10 @@ data class Settings(
             .put("canvas_toolbar_layout", toolbarLayoutJson(canvasToolbarLayout))
             .put("canvas_minimap", canvasMinimap)
             .put("active_color", activeColor)
+            .apply {
+                if (sizeSlots.isNotEmpty()) put("size_slots", JSONObject().apply { sizeSlots.forEach { (k, v) -> put(k, v) } })
+                if (profiles.isNotEmpty()) put("profiles", JSONObject().apply { profiles.forEach { (k, v) -> put(k, v.toJson()) } })
+            }
             .put("last_tool", lastTool.id)
             .put("recent_colors", JSONArray().apply { recentColors.forEach { put(rgbaArr(it)) } })
             .apply {
@@ -198,6 +206,8 @@ data class Settings(
                 ),
                 canvasMinimap = o.optBoolean("canvas_minimap", true),
                 activeColor = o.optInt("active_color", 0).coerceIn(0, InkPalette.MAX_SWATCHES - 1),
+                sizeSlots = o.optJSONObject("size_slots")?.let { j -> j.keys().asSequence().associateWith { j.optDouble(it, 0.0) }.filterValues { it > 0.0 } } ?: emptyMap(),
+                profiles = o.optJSONObject("profiles")?.let { j -> j.keys().asSequence().mapNotNull { k -> j.optJSONObject(k)?.let { ToolProfile.fromJson(it) }?.let { k to it } }.toMap() } ?: emptyMap(),
                 // Only tools the toolbar can arm come back; a transient one (e.g. TEXT_BOX) would
                 // leave the bar showing a tool the user never picked.
                 lastTool = Tool.fromId(o.optString("last_tool", ""))

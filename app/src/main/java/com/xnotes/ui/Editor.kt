@@ -534,6 +534,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** App-tracked creation times for explorer ordering (SAF exposes only last-modified). */
     private val createdStore = com.xnotes.platform.CreationTimeStore(com.xnotes.platform.JsonStore.createdTimes(appContext))
     private val docMeta = com.xnotes.platform.DocMetaStore(com.xnotes.platform.JsonStore.docMeta(appContext))
+    private val covers = com.xnotes.platform.CoverStore(
+        com.xnotes.platform.JsonStore(java.io.File(java.io.File(appContext.filesDir, "config"), "covers.json")),
+        java.io.File(appContext.filesDir, "note_covers"),
+    )
     /** A single lowest-priority background thread renders explorer thumbnails one at a time, so a
      *  folder of many notes fills in gradually without ever competing with the UI/render threads. */
     private val thumbDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -646,6 +650,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     var renderScale by mutableStateOf(1.0)
         private set
+    // Read through a state so the bar repaints when a tool's config changes, however it was set.
+    // Declared up here: applySettings reads it while the constructor is still running.
+    private var toolConfigRev by mutableStateOf(0)
     var sidebarVisible by mutableStateOf(false)
     /** Granted explorer root (a SAF tree URI), or null until the user picks a folder. */
     var browseRoot by mutableStateOf(settings.browseRoot)
@@ -860,6 +867,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var dirty by mutableStateOf(false)
         private set
 
+    /** What the editor header shows of the open document's autosave: written, edits waiting, writing, or failed. */
+    enum class SaveStatus { SAVED, UNSAVED, SAVING, FAILED }
+    var saveStatus by mutableStateOf(SaveStatus.SAVED)
+        private set
+
     /** True when a note is open (the editor is pushed on top of backstage); false = backstage is the
      *  bare root of the stack. Starts false so every launch lands on home with no phantom note. */
     var noteOpen by mutableStateOf(false)
@@ -889,12 +901,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             it.recentColors = settings.recentColors
             it.toolbarColorCount = toolbarColorCount
             it.toolbarLayout = canvasToolbarLayout
-            it.showMinimap(settings.canvasMinimap)
-            it.onMinimapToggled = { visible ->
-                settings = settings.copy(canvasMinimap = visible)
-                settingsRepo.save(settings)
-                sibling?.infiniteOrNull?.showMinimap(visible)
-            }
+            it.showMinimap(false)
+            it.onMinimapToggled = null
             it.pad.frontBuffering = !settings.prefs.disableFrontBuffering
             it.pickColor(activeColorIndex)
             // A style tuned on the canvas is the same style, so it persists through this editor.
@@ -1009,6 +1017,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun scheduleCanvasAutosave() {
         val uri = canvasAutosaveUri ?: return
         canvasDebounceJob?.cancel()
+        saveStatus = SaveStatus.UNSAVED
         canvasDebounceJob = autosaveScope.launch {
             kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
             canvasWriteJob?.join() // wait out a write already going out rather than racing it
@@ -1033,6 +1042,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val snapshot = doc.snapshotForWrite()
         val wasDirty = doc.dirty
         doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
+        saveStatus = SaveStatus.SAVING
         canvasWriteJob = autosaveScope.launch {
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 saveCanvasGuarded(uri, snapshot, title, doc)
@@ -1043,6 +1053,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             } else if (wasDirty) {
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
             }
+            if (infiniteOrNull?.document === doc) saveStatus = if (res == null) SaveStatus.FAILED else if (doc.dirty) SaveStatus.UNSAVED else SaveStatus.SAVED
             onDone?.invoke()
         }
     }
@@ -2970,10 +2981,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Render always at 1x (the DPI/supersampling control was removed).
         renderScale = 1.0
         state.renderScale = 1.0
-        sidebarVisible = settings.sidebarVisible
+        // The Focus header's Index button opens it; a note no longer opens with it beside the page.
+        sidebarVisible = false
         shapeConfig = settings.shapeConfig
         controller.shapeConfig = settings.shapeConfig
         for (t in ToolDefaults.persistedTools) controller.setToolConfig(t, settings.configFor(t))
+        toolConfigRev++
+        FocusKit.load(settings)
         controller.inkColor = toolbarColors[activeColorIndex]
         selectTool(settings.lastTool)
         pushToolsToCanvas()
@@ -2988,12 +3002,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun buildPalette(p: Preferences): Palette {
         val appearance = resolvedAppearance(p)
         val dark = appearance != "light"
+        val systemColors = if (p.materialMode == MaterialColourMode.SYSTEM) dynamicMaterialColors(appContext, dark = dark) else null
         val m = when (p.materialMode) {
             MaterialColourMode.CUSTOM -> MaterialColors.seeded(p.materialAccent, dark, p.materialStyle, p.materialSurface, p.materialContrast)
-            MaterialColourMode.SYSTEM -> dynamicMaterialColors(appContext, dark = dark)
-                ?: MaterialColors.seeded(Preferences.DEFAULT_MATERIAL_ACCENT, dark, surfaceSeed = Preferences.DEFAULT_MATERIAL_SURFACE)
+            MaterialColourMode.SYSTEM -> systemColors ?: MaterialColors.seeded(Palette.FOCUS_ACCENT, dark)
         }
-        return Palette.material(appearance, m)
+        val focusPreset = p.materialMode == MaterialColourMode.CUSTOM &&
+            p.materialAccent == Palette.FOCUS_ACCENT && p.materialSurface == Palette.FOCUS_SURFACE &&
+            p.materialContrast == 0.0 && p.materialStyle == com.xnotes.settings.MaterialStyle.TONAL_SPOT
+        return when {
+            focusPreset -> Palette.focus(appearance, m, useFocusAccent = true)
+            p.materialMode == MaterialColourMode.SYSTEM ->
+                Palette.focus(appearance, m, useFocusAccent = systemColors == null)
+            else -> Palette.material(appearance, m)
+        }
     }
 
     /** The OS dark/light state flipped (uiMode arrives via onConfigurationChanged, no activity
@@ -3254,6 +3276,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 toolbarColorsLight = if (swatchesDark) otherSwatches else toolbarColors,
                 toolbarColorCount = toolbarColorCount,
                 activeColor = activeColorIndex,
+                sizeSlots = FocusKit.slots.toMap(),
+                profiles = FocusKit.saved.toMap(),
                 lastTool = tool,
                 sidebarVisible = sidebarVisible,
                 renderScale = renderScale,
@@ -4711,7 +4735,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             delay(150) // let a quick scroll-past cancel this before any heavy work begins
             if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
             synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
-            val bmp = thumbCache.load(key, generation) ?: run {
+            // The cover the note was made with stands in for its first page in the library.
+            val bmp = covers.load(documentKey(uri), whole = false) ?: thumbCache.load(key, generation) ?: run {
                 val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext null
                 doc.created?.let { createdStore.put(documentKey(uri), it) }
                 if (key != uri) countPages(uri, doc, modified)
@@ -4777,7 +4802,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             delay(150)
             if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
             synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
-            val bmp = thumbCache.load(key, generation) ?: run {
+            val bmp = covers.load(documentKey(uri), whole = true) ?: thumbCache.load(key, generation) ?: run {
                 val u = android.net.Uri.parse(uri)
                 val rendered = if (DocumentKind.ofName(name) == DocumentKind.CANVAS) {
                     val doc = runCatching { appContext.contentResolver.openInputStream(u)?.use { canvasCodec.read(it, imageDir) } }.getOrNull()
@@ -5072,6 +5097,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         viewStates.clear() // forget every remembered per-note view for the released folder
         createdStore.clear() // and every tracked creation time — the keys only meant anything for that folder
         docMeta.clear()
+        covers.clear()
         synchronized(noteThumbs) { noteThumbs.evictAll() }
         thumbCache.prune(emptySet()) // every cached tile belonged to the released folder
     }
@@ -5196,13 +5222,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         doc.style = setup.style
         TemplateLibrary.embed(doc, setup.style.template, imageDir)
         (settings.newNoteFlow ?: factoryFlow).applyTo(doc.flow)
-        setup.cover?.let { style ->
-            // The cover's design runs to the paper's edge, whatever margins the pages get later.
+        // The cover is not a page of the note: it is drawn once for the library and kept beside the app.
+        val look = setup.cover?.let { style ->
             val cover = Page(w, h, style = style, margins = PageMargins(0.0, 0.0, 0.0, 0.0)).also { it.cover = true }
-            TemplateLibrary.embed(doc, style.template, imageDir)
-            doc.pages.add(0, cover)
+            val sheet = Document.blankPixels(1, w, h, dpi)
+            TemplateLibrary.embed(sheet, style.template, imageDir)
+            sheet.pages.clear()
+            sheet.pages.add(cover)
+            runCatching {
+                val filter = pdfPageFilterFor(viewSettingsFor(null))
+                val tile = renderDocThumbnailSquare(sheet, tilePx, filter)
+                val whole = renderDocPage(sheet, 0, pageThumbPx, filter)
+                if (tile != null && whole != null) tile to whole else null
+            }.getOrNull()
         }
-        return createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
+        val uri = createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
+        if (uri != null && look != null) covers.put(documentKey(uri), look.first, look.second)
+        return uri
     }
 
     /** Imports the PDF at [pdfFile] into a new `.xnote` under [parentDocId] (named after [rawName]);
@@ -5648,6 +5684,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             createdStore.rekeyTree(from, to)
             viewStates.rekeyTree(from, to)
             docMeta.rekeyTree(from, to)
+            covers.rekeyTree(from, to)
             knownStamps.remove(oldUri)?.let { knownStamps[newUri] = it }
             knownEntries.remove(oldUri)?.let { knownEntries[newUri] = it }
             knownEnds.remove(oldUri)?.let { knownEnds[newUri] = it }
@@ -5743,6 +5780,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // matched the same way as the view state, and drop its cached tile.
         createdStore.removeMatching { it == keyPrefix || it.startsWith("$keyPrefix/") }
         docMeta.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
+        covers.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
         invalidateThumb(docUri)
         dropPinsWithin(docUri)
         dropRecentsWithin(docUri)
@@ -6610,6 +6648,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun scheduleAutosave() {
         val uri = autosaveUri ?: return
         noteDebounceJob?.cancel()
+        saveStatus = SaveStatus.UNSAVED
         state.autosaveStatus = "pending" // debounce running; drives the debug overlay
         noteDebounceJob = autosaveScope.launch {
             kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
@@ -6644,6 +6683,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         doc.dirty = false
         dirty = false
         state.autosaveStatus = "in progress"
+        saveStatus = SaveStatus.SAVING
         noteWriteJob = autosaveScope.launch {
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 saveNoteGuarded(uri, snapshot, title, doc)
@@ -6659,6 +6699,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 if (state.document === doc) dirty = true
             }
             state.autosaveStatus = if (res != null) "done" else "failed"
+            // An edit that arrived mid-write keeps the status at UNSAVED until its own write lands.
+            if (state.document === doc) saveStatus = if (res == null) SaveStatus.FAILED else if (doc.dirty) SaveStatus.UNSAVED else SaveStatus.SAVED
             state.lastSaveTotalMs = msSince(startNs)
             android.util.Log.i(
                 "xnotes.save",
@@ -7842,8 +7884,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Show the light or the dark appearance's swatches; the armed slot stays, so the ink becomes its partner. */
     private fun useSwatchesFor(dark: Boolean) {
         if (dark == swatchesDark) return
+        val before = toolbarColors
         otherSwatches = toolbarColors.also { toolbarColors = otherSwatches }
         swatchesDark = dark
+        // A pen pinned to a swatch's colour follows that swatch into the other appearance.
+        for (t in ToolDefaults.persistedTools) {
+            val pin = controller.configFor(t).colorOverride ?: continue
+            val i = before.indexOf(pin).takeIf { it >= 0 } ?: continue
+            val next = toolbarColors.getOrNull(i) ?: continue
+            controller.setToolConfig(t, controller.configFor(t).copy(colorOverride = next))
+            infiniteOrNull?.let { it.setToolConfig(t, it.toolConfig(t).copy(colorOverride = next)) }
+        }
+        toolConfigRev++
         controller.inkColor = toolbarInk()
         infiniteOrNull?.adoptSwatches(toolbarColors)
     }
@@ -7989,7 +8041,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** The live config for a stroke tool (read by its config popup). */
-    override fun toolConfig(tool: Tool): com.xnotes.core.tools.ToolConfig = controller.configFor(tool)
+    override fun toolConfig(tool: Tool): com.xnotes.core.tools.ToolConfig = controller.configFor(tool).also { toolConfigRev }
 
     override val hostShapeConfig: ShapeConfig get() = shapeConfig
     override val hostToolbarColors: List<Rgba> get() = toolbarColors
@@ -8001,6 +8053,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun updateToolConfig(tool: Tool, config: com.xnotes.core.tools.ToolConfig) {
         controller.setToolConfig(tool, config.copy(rgba = controller.inkColor))
+        toolConfigRev++
     }
 
     /** The colours a picker offers as recent: the ones used, then the toolbar's own. */
@@ -8749,6 +8802,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         afterReshape(pages)
     }
 
+    /** Turn the page in view on its side (portrait to landscape or back), as one undo step; a PDF page keeps its own shape. */
+    fun rotateCurrentPage() {
+        val index = state.currentPageIndex()
+        val page = pageAt(index) ?: return
+        resizePages(listOf(index), PageSizeChoice.of(page.height, page.width, state.document.dpi))
+    }
+
     /** Lay the note out again round [pages], whose shape changed, and repaint them whole. */
     private fun afterReshape(pages: List<Page>) {
         controller.clearSelection()
@@ -9419,7 +9479,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** AtlasNotes: the bar's cover over the page's top and bottom edges, in px, so the pen's second bar sits clear of it. */
     var barCoverTopBottom by mutableStateOf(0.0 to 0.0)
-        private set
+        internal set // the canvas pane reports its own cover here too (AN2-04)
 
     /**
      * What the toolbar covers of this pane's pages, in px per edge. The fits, page jumps and
@@ -10009,7 +10069,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             editor.infiniteOrNull?.let { c ->
                 c.toolbarLayout = next.canvasToolbarLayout
                 c.toolbarColorCount = next.toolbarColorCount
-                c.showMinimap(next.canvasMinimap)
+                c.showMinimap(false)
             }
             editor.republishFlow(invalidate = true)
             editor.state.invalidateAllCaches()

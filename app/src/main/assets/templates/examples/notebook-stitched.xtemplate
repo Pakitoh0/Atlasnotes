@@ -1,0 +1,102 @@
+{
+  "xtemplate": 1,
+  "id": "xtemplate.examples.notebook-stitched",
+  "name": "Stitched",
+  "description": "A sewn notebook: a coloured cover with a cloth spine, a dashed stitch line and a name label.",
+  "license": "MIT",
+  "kind": "cover",
+  "tags": [
+    "notebook",
+    "stitched"
+  ],
+  "params": {
+    "board": {
+      "type": "color",
+      "default": "#2e7d5b",
+      "label": "Cover"
+    },
+    "spine": {
+      "type": "color",
+      "default": "#8a5a3c",
+      "label": "Spine"
+    },
+    "thread": {
+      "type": "color",
+      "default": "#f1e7cf",
+      "label": "Thread"
+    },
+    "label": {
+      "type": "color",
+      "default": "#f6f0e1",
+      "label": "Label"
+    }
+  },
+  "items": [
+    {
+      "type": "rect",
+      "fill": "board",
+      "stroke": "none"
+    },
+    {
+      "type": "rect",
+      "w": "min(W, H) * 0.16",
+      "fill": "spine",
+      "stroke": "none"
+    },
+    {
+      "type": "vline",
+      "x": "min(W, H) * 0.16",
+      "stroke": "#00000033",
+      "strokeWidth": "0.6mm"
+    },
+    {
+      "type": "vline",
+      "x": "min(W, H) * 0.075",
+      "y1": "H * 0.04",
+      "y2": "H * 0.96",
+      "stroke": "thread",
+      "strokeWidth": "0.7mm",
+      "dash": [
+        "3mm",
+        "3mm"
+      ]
+    },
+    {
+      "type": "group",
+      "x": "W * 0.3",
+      "y": "H * 0.25",
+      "w": "W * 0.58",
+      "h": "H * 0.2",
+      "stroke": "none",
+      "children": [
+        {
+          "type": "rect",
+          "x": "0.7mm",
+          "y": "0.7mm",
+          "fill": "#00000038",
+          "rx": "1.5mm"
+        },
+        {
+          "type": "rect",
+          "fill": "label",
+          "rx": "1.5mm"
+        },
+        {
+          "type": "repeat",
+          "axis": "none",
+          "count": 3,
+          "stroke": "#b7aa8c",
+          "strokeWidth": "0.3mm",
+          "children": [
+            {
+              "type": "hline",
+              "y": "30% + i * 20%",
+              "x1": "8%",
+              "x2": "92%"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

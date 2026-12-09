@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +94,7 @@ internal fun NoteSettingsButton(
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
     onOpenChange: (Boolean) -> Unit = {},
+    icon: androidx.compose.ui.graphics.vector.ImageVector = XnotesIcons.settings,
 ) {
     var open by remember { mutableStateOf(false) }
     // Margins stay open while the pages are turned, so several can be set in one go.
@@ -106,7 +108,7 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
-    SettingsButton(open, ::show, pinned) {
+    SettingsButton(open, ::show, pinned, icon) {
         NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }
@@ -171,7 +173,7 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
     // Four tiles share the row with Hide tabs, so they take compact insides to keep their names whole.
     val tabs = editor.tabs
     val four = tabTileShown(tabs)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickTile(XnotesIcons.fullscreen, stringResource(R.string.toolbar_fullscreen), fullscreenState(fullscreen), fullscreen, Modifier.weight(1f), compact = four) { onToggleFullscreen() }
         if (four) HideTabsTile(tabs, Modifier.weight(1f), compact = true)
         // Turning it either way shuts the panel, so the page is in view as the bar or the islands come.
@@ -206,6 +208,12 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
             NavRow(stringResource(R.string.title_styles), stylesSubtitle(editor), onClick = { go(NotePage.STYLES) }) { StylesPreview(editor) }
             CardDivider(60.dp)
             NavRow(stringResource(R.string.title_margins), marginsSubtitle(editor), onClick = { go(NotePage.MARGINS) }) { MarginsPreview(editor) }
+            CardDivider(60.dp)
+            NavRow(
+                stringResource(R.string.rotate_page),
+                stringResource(if (editor.contentVersion >= 0 && (editor.currentPage?.let { it.width > it.height }) == true) R.string.rotate_page_to_portrait else R.string.rotate_page_to_landscape),
+                onClick = { editor.rotateCurrentPage() },
+            ) { Icon(XnotesIcons.rotatePage, null, tint = LocalPalette.current.textDim.toComposeColor()) }
             CardDivider(60.dp)
         }
         NavRow(stringResource(R.string.title_view), viewSubtitle(editor), onClick = { go(NotePage.VIEW) }) { ViewPreview(vs.mode) }

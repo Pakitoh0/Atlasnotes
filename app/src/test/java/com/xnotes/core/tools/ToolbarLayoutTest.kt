@@ -49,8 +49,21 @@ class ToolbarLayoutTest {
             ),
             visible,
         )
-        // The canvas bar keeps its colours: it has no second bar.
-        assertTrue(ToolbarItem.COLORS in ToolbarLayout.CANVAS_DEFAULT.sections.flatMap { it.visibleEntries }.map { it.item })
+    }
+
+    @Test fun canvasBarShipsColoursInTheSecondBarAndTheLaserOnIt() {
+        val visible = ToolbarLayout.CANVAS_DEFAULT.sections.flatMap { it.visibleEntries }.map { it.item }
+        assertTrue(ToolbarItem.COLORS !in visible)
+        // The finger pans and the lasso selects by rectangle too (owner, AN2-04).
+        assertTrue(ToolbarItem.PAN !in visible && ToolbarItem.SELECT !in visible && ToolbarItem.LASSO in visible)
+        assertEquals(listOf(ToolbarItem.SHAPE, ToolbarItem.LASER), visible.dropWhile { it != ToolbarItem.SHAPE }.take(2))
+    }
+
+    @Test fun storedCanvasBarGetsTheLaserAfterShapeAndKeepsItsColours() {
+        val raw = listOf(listOf("pen" to true, "shape" to true, "colors" to true, "undo" to true))
+        val items = ToolbarLayout.fromRaw(raw, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT).sections[0].entries
+        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.LASER, ToolbarItem.COLORS), items.take(4).map { it.item })
+        assertTrue(items.first { it.item == ToolbarItem.COLORS }.visible)
     }
 
     @Test fun storedBarGetsStickyAndLaserAfterShape() {

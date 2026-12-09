@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AtlasNotes launcher foreground (also the themed-icon layer): an "A" whose centre is a fountain-pen nib (round breather hole, slit to the tip). -->
+<!-- AtlasNotes launcher foreground (also the themed-icon layer): the Focus logo mark, two peaks over a ridge line, in one white stroke. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M34,77 L54,31 L74,77" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,76 L46.5,61 Q47,51 54,46 Q61,51 61.5,61 Z M54,54.6 A2.4,2.4 0 1,0 54,59.4 A2.4,2.4 0 1,0 54,54.6 Z M53.4,59.4 L54.6,59.4 L54.6,73.5 L53.4,73.5 Z" />
+    <group
+        android:scaleX="2.6"
+        android:scaleY="2.6"
+        android:translateX="21.5"
+        android:translateY="22.8">
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.75"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M3,19 L10,5l4,9 3,-5 5,10H3M8,16h9" />
+    </group>
 </vector>

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,11 +94,11 @@ internal fun panelColors(): PanelColors {
 
 /** The gear, and the panel [content] fills while [open]. */
 @Composable
-internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector = XnotesIcons.settings, content: @Composable ColumnScope.() -> Unit) {
     // Pinned, the panel lets the page be used and only the gear or Back closes it.
     BackHandler(enabled = open && pinned) { onOpen(false) }
     Box {
-        ToolbarIcon(XnotesIcons.settings, stringResource(R.string.settings), active = open) { onOpen(!open) }
+        ToolbarIcon(icon, stringResource(R.string.settings), active = open) { onOpen(!open) }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { if (!pinned) onOpen(false) },
@@ -407,7 +408,7 @@ internal fun QuickTile(
     }.toComposeColor()
     Column(
         modifier
-            .height(92.dp)
+            .heightIn(min = 92.dp).fillMaxHeight()
             .clip(MaterialTheme.shapes.medium)
             .background(if (active) palette.selectionBackground.toComposeColor() else panelColors().card)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -416,7 +417,7 @@ internal fun QuickTile(
     ) {
         Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, color = if (enabled) fg else palette.disabled.toComposeColor(), fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = if (enabled) fg else palette.disabled.toComposeColor(), fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(state, color = if (active) fg.copy(alpha = 0.8f) else palette.textDim.toComposeColor(), fontSize = if (compact) 11.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

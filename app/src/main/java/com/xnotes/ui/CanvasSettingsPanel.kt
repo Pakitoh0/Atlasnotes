@@ -61,9 +61,9 @@ import kotlin.math.roundToInt
 private enum class CanvasPage(val depth: Int) { HOME(0), STYLES(1), WAYPOINTS(1) }
 
 @Composable
-internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null) {
+internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null, icon: androidx.compose.ui.graphics.vector.ImageVector = XnotesIcons.settings) {
     var open by remember { mutableStateOf(false) }
-    SettingsButton(open, { open = it }) {
+    SettingsButton(open, { open = it }, icon = icon) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
         PanelPages(page, { it.depth }) { p ->
             when (p) {
@@ -95,13 +95,6 @@ private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFull
     PanelGap()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         QuickTile(XnotesIcons.fullscreen, stringResource(R.string.toolbar_fullscreen), fullscreenState(fullscreen), fullscreen, Modifier.weight(1f)) { onToggleFullscreen() }
-        QuickTile(
-            XnotesIcons.map,
-            stringResource(R.string.toolbar_minimap),
-            stringResource(if (editor.minimapVisible) R.string.on else R.string.off),
-            editor.minimapVisible,
-            Modifier.weight(1f),
-        ) { editor.toggleMinimap() }
         if (tabs != null && tabTileShown(tabs)) HideTabsTile(tabs, Modifier.weight(1f))
     }
     PanelGap()

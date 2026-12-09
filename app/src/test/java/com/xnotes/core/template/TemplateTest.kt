@@ -556,8 +556,25 @@ class TemplateTest {
     }
 
     @Test
+    fun everyNotebookCoverIsAShapeOnlyCoverThatFillsAnyPageShape() {
+        val covers = File("src/main/assets/templates/examples").listFiles { f -> f.name.startsWith("notebook-") }!!.sortedBy { it.name }
+        assertEquals(6, covers.size)
+        for (f in covers) {
+            val t = TemplateReader.read(f.readText())
+            assertEquals(f.name, TemplateKind.COVER, t.kind)
+            for ((w, h) in listOf(210.0 to 297.0, 297.0 to 210.0, 190.5 to 338.7)) {
+                val out = TemplateEval().evaluate(t, TemplatePage(w, h, Rect(0.0, 0.0, w, h), ink, accent))
+                val board = out.layers.first().prims.first()
+                assertTrue("${f.name} starts with its board", board is TPrim.FillRect && board.rect == Rect(0.0, 0.0, w, h))
+                assertTrue("${f.name} at $w x $h draws only shapes", out.layers.none { it.image != null })
+                assertTrue("${f.name} at $w x $h draws more than the board", out.primCount > 4)
+            }
+        }
+    }
+
+    @Test
     fun everyOtherBundledTemplateIsAPage() {
-        val pages = File("src/main/assets/templates").walk().filter { it.isFile && it.name.endsWith(".xtemplate") && !it.name.startsWith("cover-") }.toList()
+        val pages = File("src/main/assets/templates").walk().filter { it.isFile && it.name.endsWith(".xtemplate") && !it.name.startsWith("cover-") && !it.name.startsWith("notebook-") }.toList()
         assertTrue(pages.size >= 20)
         for (f in pages) assertEquals(f.name, TemplateKind.PAGE, TemplateReader.read(f.readText()).kind)
     }

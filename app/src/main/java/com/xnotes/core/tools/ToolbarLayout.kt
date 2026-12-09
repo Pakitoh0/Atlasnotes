@@ -130,8 +130,9 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
 
     private fun insertMissing(item: ToolbarItem): ToolbarLayout {
         if (item in OWN_SECTION) return copy(sections = sections + ToolbarSection(listOf(ToolbarEntry(item))))
-        val anchor = INSERT_AFTER[item]
-        if (anchor != null) {
+        // A neighbour this bar cannot hold (the canvas has no sticky note) hands over to its own neighbour.
+        var anchor = INSERT_AFTER[item]
+        while (anchor != null) {
             sections.forEachIndexed { si, sec ->
                 val i = sec.entries.indexOfFirst { it.item == anchor }
                 if (i >= 0) {
@@ -139,6 +140,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                     return copy(sections = sections.toMutableList().also { it[si] = sec.copy(entries = entries) })
                 }
             }
+            anchor = INSERT_AFTER[anchor]
         }
         val last = sections.last()
         return copy(sections = sections.dropLast(1) + last.copy(entries = last.entries + ToolbarEntry(item)))
@@ -171,6 +173,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.WAND,
             ToolbarItem.TAPE, ToolbarItem.SHAPE,
             ToolbarItem.IMAGE, ToolbarItem.COLORS, ToolbarItem.UNDO, ToolbarItem.REDO,
+            ToolbarItem.LASER,
         )
 
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
@@ -208,16 +211,18 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             listOf(ToolbarItem.SEARCH),
         )
 
-        /** Mirrors the hardcoded canvas bar (see InfiniteToolbar.kt). */
+        /** Mirrors the hardcoded canvas bar (see InfiniteToolbar.kt). AtlasNotes (owner, AN2-04): as on
+         *  the note bar, colours and widths ship in the pen's second bar, and the laser is on the bar. */
         val CANVAS_DEFAULT: ToolbarLayout = of(
-            HIDDEN_BY_DEFAULT,
+            // Owner (AN2-04): the finger pans and the lasso also selects by rectangle, so neither button ships on.
+            HIDDEN_BY_DEFAULT + setOf(ToolbarItem.COLORS, ToolbarItem.PAN, ToolbarItem.SELECT),
             listOf(ToolbarItem.HOME),
             listOf(
                 ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO),
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE),
+            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.LASER),
             listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),

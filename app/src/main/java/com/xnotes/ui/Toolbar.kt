@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -163,9 +164,15 @@ private fun ToolbarItemView(
             ToolButton(editor, pen, toolIcons[pen], configForTool, setConfigForTool)
         }
 
+        // AtlasNotes: the lasso button selects freehand or by rectangle, shown as the one in hand.
+        ToolbarItem.LASSO -> {
+            val sel = rememberSelectionTool(editor.tool)
+            ToolButton(editor, sel, selectionIcon(sel), configForTool, setConfigForTool)
+        }
+
         ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
         ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.PAN,
-        ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.SCREENSHOT, ToolbarItem.SHAPE,
+        ToolbarItem.SELECT, ToolbarItem.SCREENSHOT, ToolbarItem.SHAPE,
         ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.TAPE, ToolbarItem.INSERT_SPACE -> {
             val tool = Tool.fromId(item.id)
             if (tool != null) ToolButton(editor, tool, toolIcons[tool], configForTool, setConfigForTool)
@@ -383,16 +390,14 @@ internal fun ToolbarIcon(
 ) {
     val palette = LocalPalette.current
     val bar = LocalBar.current
+    val bead = glassHere()
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
+        active == true && !bead -> palette.materialColors.onPrimaryContainer.toComposeColor()
         active == true -> palette.text.toComposeColor()
         else -> palette.textDim.toComposeColor()
     }
-    // Minimal (owner, AN1-06): the armed tool sits on a soft grey disc; the disc, not a colour, marks it.
-    val circle = palette.surfaceHi.toComposeColor()
-    // As glass a button's own mark is the same bead the gliding one is.
-    val bead = glassHere()
-    // No ripple: the circle is the feedback, and a white flash over it reads as a glitch.
+    val selection = if (bead) palette.surfaceHi else palette.materialColors.primaryContainer
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "toolPress")
@@ -401,7 +406,7 @@ internal fun ToolbarIcon(
             Modifier
                 .size(bar.button)
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-                // The circle alone marks the armed tool; this lets TalkBack say it too.
+                // Announce the selected tool as well as marking it visually.
                 .then(if (active != null) Modifier.semantics { selected = active } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -410,7 +415,11 @@ internal fun ToolbarIcon(
                     .size(bar.circle)
                     .drawBehind {
                         if (active != true) return@drawBehind
-                        if (bead) drawGlassBead(Offset.Zero, size, circle, palette.isDark) else drawCircle(circle)
+                        if (bead) {
+                            drawGlassBead(Offset.Zero, size, selection.toComposeColor(), palette.isDark)
+                        } else {
+                            drawRoundRect(selection.toComposeColor(), cornerRadius = CornerRadius(10.dp.toPx()))
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {

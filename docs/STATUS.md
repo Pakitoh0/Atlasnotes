@@ -1,6 +1,16 @@
 # Estado de AtlasNotes
 
-Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
+Fase actual: **2 — Design (0.2.0)**. Plan: [`plan.md`](../plan.md). Tareas y estado en [`BACKLOG.md`](BACKLOG.md).
+
+| ID | Tarea | Estado |
+|---|---|---|
+| AN2-00 | Continuidad e inventario | DONE (`docs/phase-2/AN2-00_INVENTARIO.md`) |
+| AN2-01 | Sistema de diseño y mapa de pantallas | DONE (`docs/design/DESIGN_SYSTEM.md`) |
+| AN2-02 | Biblioteca y organización | DONE. Subcarpetas desplegables, navegación a tres niveles y operaciones anidadas verificadas en la tablet. |
+| AN2-03…06 | Editor, barras, paneles y ajustes | Implementación parcial. Resultados y carencias por criterio en el [plan, §5.2](../plan.md). |
+| AN2-07 | Validación y candidato 0.2 | Gate pendiente. El 08/12/2026 pasaron 2.777 tests, lint sin incidencias nuevas y build debug. El APK local coincide con el instalado en la tablet. |
+
+## Fase 1 — Origin / UI Refresh (0.1.0)
 
 | ID | Tarea | Estado |
 |---|---|---|
@@ -24,4 +34,6 @@ Fase 1 — Origin / UI Refresh (0.1.0). Plan: [`plan.md`](../plan.md).
 
 ## Siguiente paso
 
-AN1-07: validación física (S Pen, vertical, pantalla dividida, TalkBack) y APK candidato 0.1.0.
+UI Focus (prototipo AtlasNotes-UI-Focus) aplicada a biblioteca, editor y ajustes (2026-12-08); pendientes vertical, TalkBack y tema con sistema oscuro.
+
+Reanudar en **AN2-03** y validar el estado de guardado y el flujo de concentración del lienzo. En paralelo queda el cierre de AN1-07, con las pruebas físicas pendientes y la comprobación del candidato 0.1.0.

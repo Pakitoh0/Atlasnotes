@@ -150,6 +150,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     /** Per-tool style, with the toolbar's active ink colour folded in at draw time. */
     private val toolConfigs = HashMap<Tool, ToolConfig>()
+    // Read by toolConfig() so the bar repaints when a config changes; declared early as constructors call the setters.
+    private var configRev by mutableStateOf(0)
 
     /** The armed tool, mirrored into Compose so the toolbar can show which one it is. */
     var tool by mutableStateOf(Tool.PEN)
@@ -200,22 +202,22 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     /** Fired after any edit that makes the document dirty, so the host can schedule an autosave. */
     var onContentChanged: (() -> Unit)? = null
 
-    /** Whether the minimap is shown. */
-    var minimapVisible by mutableStateOf(true)
+    /** Whether the minimap is shown (kept disabled: F22 removed from product scope). */
+    var minimapVisible by mutableStateOf(false)
         private set
 
     /** Fired when the user turned the minimap on or off, so the host can remember it for every canvas. */
     var onMinimapToggled: ((Boolean) -> Unit)? = null
 
     fun toggleMinimap() {
-        showMinimap(!minimapVisible)
-        onMinimapToggled?.invoke(minimapVisible)
+        showMinimap(false)
+        onMinimapToggled?.invoke(false)
     }
 
-    /** Show or hide the minimap without reporting it back; the host's saved choice arrives this way. */
-    fun showMinimap(visible: Boolean) {
-        minimapVisible = visible
-        view.minimapVisible = visible
+    /** Show or hide the minimap without reporting it back; kept disabled per product scope. */
+    fun showMinimap(@Suppress("UNUSED_PARAMETER") visible: Boolean) {
+        minimapVisible = false
+        view.minimapVisible = false
     }
 
     /**
@@ -1056,6 +1058,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     fun setToolConfig(forTool: Tool, config: ToolConfig) {
         toolConfigs[forTool] = config
+        configRev++
     }
 
     fun armShapeConfig(config: ShapeConfig) {
@@ -1074,7 +1077,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      * is what gets persisted, so a pen tuned here is the same pen on a note.
      */
     override fun toolConfig(tool: Tool): ToolConfig =
-        toolConfigs.getOrPut(tool) { ToolDefaults.configFor(tool) }
+        toolConfigs.getOrPut(tool) { ToolDefaults.configFor(tool) }.also { configRev }
 
     override fun updateToolConfig(tool: Tool, config: ToolConfig) {
         toolConfigs[tool] = config

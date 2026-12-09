@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolbarItem
+import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -61,13 +63,64 @@ internal fun penBarAlignment(position: ToolbarPosition): Alignment =
 
 @Composable
 internal fun PenBar(editor: Editor, modifier: Modifier = Modifier) {
-    val tool = editor.tool
+    if (editor.readOnly || editor.laserArmed) return
+    PenBar(
+        host = editor,
+        tool = editor.tool,
+        colours = !editor.toolbarLayout.shows(ToolbarItem.COLORS),
+        cover = editor.barCoverTopBottom,
+        drag = editor,
+        onArm = { editor.selectTool(it) },
+        onPickColor = { editor.pickColor(it) },
+        onAddColour = { editor.applyToolbarColorCount(editor.toolbarColorCount + 1) },
+        modifier = modifier,
+    )
+}
+
+/** The canvas's second bar (AN2-04): the same bar over the canvas; colours and count stay the note editor's, which persists them. */
+@Composable
+internal fun CanvasPenBar(editor: Editor, modifier: Modifier = Modifier) {
+    if (editor.laserArmed) return
+    val canvas = editor.infinite
+    PenBar(
+        host = canvas,
+        tool = canvas.tool,
+        colours = !canvas.toolbarLayout.shows(ToolbarItem.COLORS),
+        cover = editor.barCoverTopBottom,
+        drag = canvas,
+        onArm = { canvas.armTool(it) },
+        onPickColor = { canvas.pickColor(it) },
+        onAddColour = { editor.applyToolbarColorCount(editor.toolbarColorCount + 1) },
+        modifier = modifier,
+    )
+}
+
+/** Whether [item] is on the bar, not only in the layout. */
+private fun ToolbarLayout.shows(item: ToolbarItem): Boolean = sections.any { s -> s.visibleEntries.any { it.item == item } }
+
+/**
+ * The bar itself. [colours] is off while the main bar already carries the swatches and widths (a bar
+ * customised before AN2-04), so they are never shown twice; the pen types still come here.
+ */
+@Composable
+private fun PenBar(
+    host: ToolPopupHost,
+    tool: Tool,
+    colours: Boolean,
+    cover: Pair<Double, Double>,
+    drag: ColorDropHost,
+    onArm: (Tool) -> Unit,
+    onPickColor: (Int) -> Unit,
+    onAddColour: () -> Unit,
+    modifier: Modifier,
+) {
     val pens = tool in PEN_TOOLS
-    if (editor.readOnly || editor.laserArmed || !(pens || tool == Tool.HIGHLIGHTER || tool == Tool.ERASER)) return
+    val selecting = tool in SELECTION_TOOLS
+    if (!(pens || selecting || (colours && (tool == Tool.HIGHLIGHTER || tool == Tool.ERASER)))) return
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
     var switcherIndex by remember { mutableStateOf<Int?>(null) }
-    val (coverTop, coverBottom) = editor.barCoverTopBottom
+    val (coverTop, coverBottom) = cover
     val density = LocalDensity.current
     Row(
         modifier
@@ -82,39 +135,47 @@ internal fun PenBar(editor: Editor, modifier: Modifier = Modifier) {
             .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            // Freehand or rectangle: the two selections behind the one lasso button.
+            listOf(Tool.LASSO to R.string.selection_freehand, Tool.SELECT to R.string.selection_rectangle).forEach { (t, label) ->
+                ToolbarIcon(selectionIcon(t), stringResource(label), active = tool == t) { onArm(t) }
+            }
+            return@Row
+        }
         if (pens) {
-            val current = penTypeOf(tool, editor.toolConfig(tool))
+            val current = penTypeOf(tool, host.toolConfig(tool))
             PenType.entries.forEach { type ->
                 ToolbarIcon(
                     ImageVector.vectorResource(type.icon),
                     stringResource(type.label),
                     active = type == current,
-                    tip = ImageVector.vectorResource(type.tip) to editor.inkOf(type.tool),
-                ) { editor.selectTool(editor.choosePenType(type)) }
+                    tip = ImageVector.vectorResource(type.tip) to host.inkOf(type.tool),
+                ) { onArm(host.choosePenType(type)) }
             }
-            Separator()
         }
-        WidthPresets(editor, tool)
+        if (!colours) return@Row
+        if (pens) Separator()
+        WidthPresets(host, tool)
         if (tool != Tool.ERASER) {
             Separator()
-            editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
+            host.hostToolbarColors.take(host.hostToolbarColorCount).forEachIndexed { i, color ->
                 Box {
                     Swatch(
                         color = color.toComposeColor(),
-                        active = i == editor.activeColorIndex,
-                        drag = editor,
+                        active = i == host.hostActiveColorIndex,
+                        drag = drag,
                         ink = color,
-                        onClick = { if (i == editor.activeColorIndex) switcherIndex = i else editor.pickColor(i) },
+                        onClick = { if (i == host.hostActiveColorIndex) switcherIndex = i else onPickColor(i) },
                     )
-                    if (switcherIndex == i) ColorSwitcherPopup(editor, i) { switcherIndex = null }
+                    if (switcherIndex == i) ColorSwitcherPopup(host, i) { switcherIndex = null }
                 }
             }
             // One more swatch on the bar; the new one is set like any other (tap it twice).
             ToolbarIcon(
                 XnotesIcons.plus,
                 stringResource(R.string.add_colour),
-                enabled = editor.toolbarColorCount < InkPalette.MAX_SWATCHES,
-            ) { editor.applyToolbarColorCount(editor.toolbarColorCount + 1) }
+                enabled = host.hostToolbarColorCount < InkPalette.MAX_SWATCHES,
+            ) { onAddColour() }
         }
     }
 }

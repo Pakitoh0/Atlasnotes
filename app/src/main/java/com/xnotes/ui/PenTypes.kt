@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import com.xnotes.core.tools.ToolConversions
@@ -92,6 +93,20 @@ internal fun ToolPopupHost.choosePenType(type: PenType): Tool {
     return type.tool
 }
 
+/** AtlasNotes (owner, AN2-04): the lasso button selects both ways, freehand or by rectangle; its second bar switches. */
+internal val SELECTION_TOOLS = setOf(Tool.LASSO, Tool.SELECT)
+
+/** The selection the lasso button shows: the armed one, or the last one armed while another tool is in hand. */
+@Composable
+internal fun rememberSelectionTool(current: Tool): Tool {
+    var last by remember { mutableStateOf(Tool.LASSO) }
+    if (current in SELECTION_TOOLS && current != last) SideEffect { last = current }
+    return if (current in SELECTION_TOOLS) current else last
+}
+
+/** The lasso button's face for a selection: the lasso, or a dashed rectangle (not the select arrow). */
+internal fun selectionIcon(tool: Tool): ImageVector = if (tool == Tool.SELECT) XnotesIcons.selectRect else XnotesIcons.lasso
+
 /** The pen the button shows: the armed one, or the last one armed while another tool is in hand. */
 @Composable
 internal fun rememberPenTool(current: Tool): Tool {
@@ -125,7 +140,8 @@ internal fun PenTypePicker(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Un
         Text(stringResource(R.string.stroke_type), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         // Two per row: the names must read whole, three columns truncate them in the pen panel.
-        PenType.entries.chunked(2).forEach { row ->
+        // Fountain pen and pencil are their own buttons on the Focus bar, so they are not offered as types.
+        PenType.entries.filter { it != PenType.CALLIGRAPHY && it != PenType.TAPER }.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { type ->
                     val on = type == current
