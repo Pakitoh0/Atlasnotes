@@ -140,7 +140,7 @@ internal fun FocusDocumentHeader(
 ) {
     val palette = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().height(56.dp)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .background(palette.surface.toComposeColor())
             .bottomHairline(palette.border.toComposeColor())
             .padding(horizontal = 16.dp),
