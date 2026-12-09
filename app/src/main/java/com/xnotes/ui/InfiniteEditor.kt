@@ -412,8 +412,23 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     private fun rebuildScene() {
         scene.reset()
         vectorMeshGen.clear()
-        scene.batch { for (item in document.items) pushItem(item) }
+        pushChunk(document.items.toList(), 0, ++sceneBuild)
+    }
+
+    /** Which [rebuildScene] is current, so a chunk left over from an older one stops. */
+    private var sceneBuild = 0
+
+    /**
+     * Mesh [items] from [from] on, [SCENE_CHUNK] at a time, each chunk only once a frame has taken the
+     * one before: every mesh of a huge canvas held at once runs the heap out before the GL thread sees one.
+     */
+    private fun pushChunk(items: List<CanvasItem>, from: Int, build: Int) {
+        if (build != sceneBuild) return
+        val to = minOf(from + SCENE_CHUNK, items.size)
+        // A later chunk runs after edits may have landed, so what was erased meanwhile stays out.
+        scene.batch { for (i in from until to) if (from == 0 || document.holds(items[i])) pushItem(items[i]) }
         scene.setOrder(document.items)
+        if (to < items.size) view.publishThen { mainHandler.post { pushChunk(items, to, build) } }
     }
 
     /** Repaint the canvas with whatever the model currently says. */
@@ -2423,6 +2438,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     companion object {
+        /** Items meshed per frame while a whole canvas loads. */
+        const val SCENE_CHUNK = 5_000
+
         /** Zoom step for the keyboard, matching a comfortable notch of a pinch. */
         const val ZOOM_STEP = 1.25
 
