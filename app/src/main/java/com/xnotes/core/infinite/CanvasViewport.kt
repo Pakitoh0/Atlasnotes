@@ -21,7 +21,8 @@ class CanvasViewport {
 
     var zoom: Double = 1.0
         set(value) {
-            field = value.coerceIn(minZoom, maxZoom)
+            // NaN passes coerceIn untouched and would poison zoom and scroll for good: keep the zoom held.
+            field = if (value.isNaN()) field.coerceIn(minZoom, maxZoom) else value.coerceIn(minZoom, maxZoom)
         }
 
     /** Content coordinate at the viewport's left edge. */
