@@ -1147,7 +1147,11 @@
     <string name="smallest_first">Más pequeños primero</string>
     <string name="newest_first">Más recientes primero</string>
     <string name="oldest_first">Más antiguos primero</string>
-    <string name="n_selected">%1$d seleccionados</string>
+    <plurals name="n_selected">
+        <item quantity="one">%d seleccionado</item>
+        <item quantity="many">%d seleccionados</item>
+        <item quantity="other">%d seleccionados</item>
+    </plurals>
     <string name="modified">Modificado</string>
     <string name="created">Creado</string>
     <string name="kind_note">Nota</string>
@@ -1298,6 +1302,7 @@
     <string name="focus_all_boards">Todas las pizarras</string>
     <string name="focus_favorites">Favoritas</string>
     <string name="focus_favorite">Añadir a favoritas</string>
+    <string name="focus_select">Seleccionar</string>
     <string name="focus_unfavorite">Quitar de favoritas</string>
     <string name="focus_device_only">Solo en tu dispositivo</string>
     <string name="focus_no_cloud">Sin cuenta ni sincronización en la nube.</string>

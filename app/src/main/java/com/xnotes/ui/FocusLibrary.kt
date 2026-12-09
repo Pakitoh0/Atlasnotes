@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -196,6 +197,12 @@ internal fun FocusLibrary(
     var fieldError by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<BrowseEntry?>(null) }
     var deleting by remember { mutableStateOf<BrowseEntry?>(null) }
+    val selection = remember(root) { mutableStateListOf<BrowseEntry>() }
+    var moving by remember { mutableStateOf<List<BrowseEntry>?>(null) }
+    var deletingMany by remember { mutableStateOf<List<BrowseEntry>?>(null) }
+    // A change of view drops the picks, since they'd be out of sight.
+    LaunchedEffect(view, query) { selection.clear() }
+    if (selection.isNotEmpty()) BackHandler { selection.clear() }
 
     fun remove(e: BrowseEntry) {
         if (prefs.trashDays == 0) { deleting = e; return }
@@ -212,7 +219,24 @@ internal fun FocusLibrary(
         val on = !editor.isNotePinned(e.documentUri)
         scope.launch { withContext(Dispatchers.IO) { editor.setNotePinned(e.documentUri, on) } }
     }
+    fun removeMany(items: List<BrowseEntry>) {
+        if (prefs.trashDays == 0) { deletingMany = items; return }
+        selection.clear()
+        scope.launch {
+            val (trashed, failed) = withContext(Dispatchers.IO) { editor.trashEntries(root, items) }
+            refresh++
+            if (trashed.isNotEmpty()) {
+                val what = if (trashed.size == 1) res.getString(R.string.moved_one_to_trash, label(trashed.first().entry))
+                else res.getQuantityString(R.plurals.moved_items_to_trash, trashed.size, trashed.size)
+                editor.say(what, res.getString(R.string.undo) to { editor.undoTrash(root, trashed) })
+            }
+            if (failed.isNotEmpty()) deletingMany = failed
+        }
+    }
     val actions = BoardActions(
+        selecting = selection.isNotEmpty(),
+        isSelected = { e -> selection.any { it.documentUri == e.documentUri } },
+        toggle = { e -> if (!selection.removeAll { it.documentUri == e.documentUri }) selection.add(e) },
         open = { calls.openFile(it.documentUri) },
         rename = { renaming = it },
         favorite = ::toggleFavorite,
@@ -220,6 +244,7 @@ internal fun FocusLibrary(
         saveCopy = { calls.saveCopyFile(it.documentUri) },
         exportPdf = { calls.exportFilePdf(it.documentUri) },
         remove = ::remove,
+        clearSelection = { selection.clear() },
     )
 
     Column(Modifier.fillMaxSize().background(palette.bg.toComposeColor())) {
@@ -248,6 +273,14 @@ internal fun FocusLibrary(
                 )
             }
             LibraryBody(
+                selection = selection,
+                onMove = { moving = selection.toList() },
+                onTrashSelected = { removeMany(selection.toList()) },
+                onShareSelected = {
+                    val uris = selection.filterNot { it.isDir }.map { it.documentUri }
+                    selection.clear()
+                    if (uris.size == 1) calls.shareFile(uris[0]) else calls.shareFiles(uris)
+                },
                 editor = editor,
                 compact = compact,
                 view = view,
@@ -256,6 +289,7 @@ internal fun FocusLibrary(
                 folders = folders,
                 boards = shown,
                 root = root,
+                onSelectAll = { selection.clear(); selection.addAll(folders); selection.addAll(shown.orEmpty()) },
                 onView = ::show,
                 onFolder = { enter(it, fromParent = view is LibraryView.Folder) },
                 onNewFolder = { creating = CreateKind.FOLDER },
@@ -341,6 +375,45 @@ internal fun FocusLibrary(
         )
     }
 
+    moving?.let { items ->
+        val movingFolders = remember(items) { items.filter { it.isDir }.map { editor.browseDocId(it.documentUri) } }
+        FolderPickerDialog(
+            editor, root, remember(root) { editor.cachedRootName(root) } ?: stringResource(R.string.folder),
+            title = if (items.size == 1) stringResource(R.string.move_one_to, label(items.first())) else pluralStringResource(R.plurals.move_items_to, items.size, items.size),
+            confirmLabel = stringResource(R.string.move_here),
+            start = folderStack.map { it.docId to it.entry.name },
+            blocked = { id -> movingFolders.any { com.xnotes.core.util.DocKeys.within(id, it) } },
+            onPick = { target ->
+                moving = null
+                scope.launch {
+                    val moved = withContext(Dispatchers.IO) { editor.moveEntriesInto(root, items, target) }
+                    selection.clear(); refresh++
+                    if (moved < items.size) editor.say(res.getString(R.string.err_move_some))
+                }
+            },
+            onDismiss = { moving = null },
+        )
+    }
+
+    deletingMany?.let { items ->
+        SheetDialog(
+            title = stringResource(R.string.delete_confirm_title),
+            onDismiss = { deletingMany = null },
+            text = if (items.size == 1) stringResource(R.string.delete_one_confirm, label(items.first()))
+            else pluralStringResource(R.plurals.delete_items_confirm, items.size, items.size),
+            foot = {
+                ConfirmButtons(stringResource(R.string.delete), { deletingMany = null }, ButtonKind.DESTROY) {
+                    deletingMany = null; selection.clear()
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { items.map { editor.deleteDocument(it.documentUri) }.all { it } }
+                        refresh++
+                        if (!ok) editor.say(res.getString(R.string.err_delete_some))
+                    }
+                }
+            },
+        )
+    }
+
     deleting?.let { entry ->
         SheetDialog(
             title = stringResource(R.string.delete_confirm_title),
@@ -366,6 +439,9 @@ private enum class CreateKind { BOARD, NOTE, FOLDER }
 
 /** What a board or folder card's long-press menu can do. */
 private class BoardActions(
+    val selecting: Boolean,
+    val isSelected: (BrowseEntry) -> Boolean,
+    val toggle: (BrowseEntry) -> Unit,
     val open: (BrowseEntry) -> Unit,
     val rename: (BrowseEntry) -> Unit,
     val favorite: (BrowseEntry) -> Unit,
@@ -373,6 +449,7 @@ private class BoardActions(
     val saveCopy: (BrowseEntry) -> Unit,
     val exportPdf: (BrowseEntry) -> Unit,
     val remove: (BrowseEntry) -> Unit,
+    val clearSelection: () -> Unit,
 )
 
 private fun label(e: BrowseEntry): String = if (e.isDir) e.name else DocumentKind.stripSuffix(e.name)
@@ -667,6 +744,11 @@ internal fun MiniLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LibraryBody(
+    selection: List<BrowseEntry>,
+    onMove: () -> Unit,
+    onTrashSelected: () -> Unit,
+    onShareSelected: () -> Unit,
+    onSelectAll: () -> Unit,
     editor: Editor,
     compact: Boolean,
     view: LibraryView,
@@ -694,6 +776,35 @@ private fun LibraryBody(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column {
+                if (selection.isNotEmpty()) {
+                    val fg = palette.selectionForeground.toComposeColor()
+                    SelectionBar(selection.size, onClear = { actions.clearSelection() }, onSelectAll = onSelectAll) {
+                        ExplorerIcon(XnotesIcons.moveToFolder, stringResource(R.string.move_to_folder), fg, onClick = onMove)
+                        ExplorerIcon(XnotesIcons.share, stringResource(R.string.share), fg, enabled = selection.none { it.isDir }, onClick = onShareSelected)
+                        SelectionDivider()
+                        ExplorerIcon(XnotesIcons.trash, stringResource(R.string.move_to_trash), fg, onClick = onTrashSelected)
+                        // What the card's old long-press menu offered, for one item at a time.
+                        selection.singleOrNull()?.let { one ->
+                            var more by remember { mutableStateOf(false) }
+                            Box {
+                                ExplorerIcon(XnotesIcons.more, stringResource(R.string.more), fg) { more = true }
+                                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    fun done(f: () -> Unit) { more = false; actions.clearSelection(); f() }
+                                    if (!one.isDir) MenuItem(stringResource(R.string.open), XnotesIcons.bookOpen, onClick = { done { actions.open(one) } })
+                                    MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { done { actions.rename(one) } })
+                                    if (!one.isDir) {
+                                        val fav = editor.isNotePinned(one.documentUri)
+                                        MenuItem(stringResource(if (fav) R.string.focus_unfavorite else R.string.focus_favorite), XnotesIcons.pin, onClick = { done { actions.favorite(one) } })
+                                        MenuDivider()
+                                        MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { done { actions.saveCopy(one) } })
+                                        MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { done { actions.exportPdf(one) } })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         MiniLabel(stringResource(R.string.focus_study_space))
@@ -788,13 +899,14 @@ private fun FolderGrid(editor: Editor, root: String, folders: List<BrowseEntry>,
                             val count by produceState<Int?>(null, f.documentUri, f.modified) {
                                 value = withContext(Dispatchers.IO) { editor.folderItemCount(root, f) }
                             }
-                            var menu by remember { mutableStateOf(false) }
+                            val picked = actions.isSelected(f)
                             val shape = RoundedCornerShape(17.dp)
                             Box(Modifier.weight(1f)) {
                                 Column(
                                     Modifier.fillMaxWidth().clip(shape)
-                                        .background(palette.surface.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
-                                        .combinedClickable(role = Role.Button, onLongClick = { menu = true }) { onFolder(f) }
+                                        .background(palette.surface.toComposeColor()).border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent else palette.border).toComposeColor(), shape)
+                                        .combinedClickable(role = Role.Button, onLongClick = { actions.toggle(f) }) { if (actions.selecting) actions.toggle(f) else onFolder(f) }
+                                        .semantics { selected = picked }
                                         .padding(17.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
@@ -805,7 +917,7 @@ private fun FolderGrid(editor: Editor, root: String, folders: List<BrowseEntry>,
                                         color = palette.textDim.toComposeColor(), fontSize = 11.sp,
                                     )
                                 }
-                                FolderMenu(menu, { menu = false }, f, actions)
+                                if (picked) PickMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
                             }
                         }
                     }
@@ -830,14 +942,15 @@ private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, f: BrowseEntry,
 private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(18.dp)
-    var menu by remember { mutableStateOf(false) }
     val favorite = editor.notePins.let { editor.isNotePinned(e.documentUri) }
     val kind = entryKind(e)
+    val picked = actions.isSelected(e)
     Box {
         Column(
             Modifier.fillMaxWidth().clip(shape)
-                .background(palette.surface.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
-                .combinedClickable(role = Role.Button, onLongClick = { menu = true }) { actions.open(e) }
+                .background(palette.surface.toComposeColor()).border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent else palette.border).toComposeColor(), shape)
+                .combinedClickable(role = Role.Button, onLongClick = { actions.toggle(e) }) { if (actions.selecting) actions.toggle(e) else actions.open(e) }
+                .semantics { selected = picked }
                 .padding(10.dp),
         ) {
             BoardPreview(editor, e)
@@ -865,17 +978,16 @@ private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
                 }
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            MenuItem(stringResource(R.string.open), XnotesIcons.bookOpen, onClick = { menu = false; actions.open(e) })
-            MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { menu = false; actions.rename(e) })
-            MenuItem(stringResource(if (favorite) R.string.focus_unfavorite else R.string.focus_favorite), XnotesIcons.pin, onClick = { menu = false; actions.favorite(e) })
-            MenuDivider()
-            MenuItem(stringResource(R.string.share), XnotesIcons.share, onClick = { menu = false; actions.share(e) })
-            MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { menu = false; actions.saveCopy(e) })
-            MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { menu = false; actions.exportPdf(e) })
-            MenuDivider()
-            MenuItem(stringResource(R.string.delete), XnotesIcons.trash, danger = true, onClick = { menu = false; actions.remove(e) })
-        }
+        if (picked) PickMark(Modifier.align(Alignment.TopEnd).padding(18.dp))
+    }
+}
+
+/** A tick on a picked card, so the pick reads without relying on the outline's colour alone. */
+@Composable
+private fun PickMark(modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    Box(modifier.size(24.dp).clip(CircleShape).background(palette.accent.toComposeColor()), contentAlignment = Alignment.Center) {
+        Icon(FocusIcons.check, null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
 

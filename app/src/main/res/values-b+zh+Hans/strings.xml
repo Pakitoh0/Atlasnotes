@@ -859,7 +859,9 @@
     <string name="smallest_first">从小到大</string>
     <string name="newest_first">最新优先</string>
     <string name="oldest_first">最旧优先</string>
-    <string name="n_selected">已选择 %1$d 项</string>
+    <plurals name="n_selected">
+        <item quantity="other">已选择 %d 项</item>
+    </plurals>
     <string name="modified">修改时间</string>
     <string name="created">创建时间</string>
     <string name="kind_note">笔记</string>
@@ -944,6 +946,7 @@
     <string name="focus_all_boards">所有白板</string>
     <string name="focus_favorites">收藏</string>
     <string name="focus_favorite">加入收藏</string>
+    <string name="focus_select">选择</string>
     <string name="focus_unfavorite">取消收藏</string>
     <string name="focus_device_only">仅在你的设备上</string>
     <string name="focus_no_cloud">无需账户，不进行云同步。</string>

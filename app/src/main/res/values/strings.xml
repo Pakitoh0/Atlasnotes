@@ -1128,7 +1128,10 @@
     <string name="smallest_first">Smallest first</string>
     <string name="newest_first">Newest first</string>
     <string name="oldest_first">Oldest first</string>
-    <string name="n_selected">%1$d selected</string>
+    <plurals name="n_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
     <string name="modified">Modified</string>
     <string name="created">Created</string>
     <string name="kind_note">Note</string>
@@ -1276,6 +1279,7 @@
     <string name="focus_all_boards">All boards</string>
     <string name="focus_favorites">Favorites</string>
     <string name="focus_favorite">Add to favorites</string>
+    <string name="focus_select">Select</string>
     <string name="focus_unfavorite">Remove from favorites</string>
     <string name="focus_device_only">On your device only</string>
     <string name="focus_no_cloud">No account or cloud sync.</string>
