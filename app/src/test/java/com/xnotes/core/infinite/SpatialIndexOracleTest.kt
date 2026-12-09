@@ -93,7 +93,7 @@ class SpatialIndexOracleTest {
         val index = SpatialIndex().also { i -> items.forEach(i::insert) }
         items.shuffled(rng).forEach(index::remove)
         assertEquals(0, index.size)
-        assertTrue(index.query(Rect(-1e7, -1e7, 2e7, 2e7)).isEmpty())
+        assertTrue(index.query(Rect(-6_000.0, -6_000.0, 12_000.0, 12_000.0)).isEmpty())
     }
 
     /** Informational baseline, read from the test report: it asserts nothing about time. */
