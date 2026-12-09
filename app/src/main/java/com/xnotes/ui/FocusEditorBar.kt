@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -406,7 +407,7 @@ private fun FocusWidthPresets(host: ToolPopupHost, tool: Tool) {
     val palette = LocalPalette.current
     val sized = tool in PEN_TOOLS || tool == Tool.HIGHLIGHTER || tool == Tool.ERASER
     // The engine's config is not observable, so the mark follows what was picked here; a pen switch re-reads it.
-    var current by remember(tool) { mutableStateOf(host.toolConfig(tool).baseWidth) }
+    var current by remember(tool) { mutableDoubleStateOf(host.toolConfig(tool).baseWidth) }
     var editing by remember(tool) { mutableStateOf<Int?>(null) }
     // (label, drawn line thickness in dp)
     listOf(R.string.width_thin to 2, R.string.width_medium to 4, R.string.width_thick to 7).forEachIndexed { slot, (label, line) ->

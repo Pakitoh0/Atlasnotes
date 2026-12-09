@@ -41,6 +41,11 @@
       "path": "app/src/main/java/com/xnotes/core/tools/ToolbarLayout.kt",
       "reason": "AN1-05/AN1-06: visibilidad por defecto de la barra (HIDDEN_BY_DEFAULT, NOTE_HIDDEN_BY_DEFAULT) y dos entradas nuevas STICKY_NOTE y LASER; AN2-04: lienzo con COLORS, PAN y SELECT ocultos por defecto y LASER, anclaje encadenado en INSERT_AFTER; sin renombrar ni cambiar ids existentes",
       "approved": "propietario, 2026-12-03"
+    },
+    {
+      "path": "app/src/main/java/com/xnotes/core/util/DocumentKind.kt",
+      "reason": "AN3: las notas y lienzos nuevos se crean como .atlas y .atlascanvas; .xnote y .xcanvas se siguen leyendo. Solo nombres de extensión y su reconocimiento; codec, manifiesto y formato sin cambios",
+      "approved": "propietario, 2026-12-09"
     }
   ],
   "min_unit_tests": 2775

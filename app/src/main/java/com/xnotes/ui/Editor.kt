@@ -389,6 +389,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      *  reclaimable cacheDir). */
     private val saveTmpDir = tempDir("savetmp")
 
+    /** Saves whose copy onto the note is not yet confirmed; its folder is not one cleared at launch. */
+    private val pendingWrites = com.xnotes.platform.PendingWrites(java.io.File(appContext.filesDir, "pending_writes"))
+
     /** Where a batch export renders each document before it joins the zip; one file at a time. */
     private val batchDir = tempDir("batchpdf")
 
@@ -998,18 +1001,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun writeCanvasSafely(uri: String, doc: com.xnotes.core.infinite.InfiniteDocument): Boolean =
         synchronized(saveLock) {
             runCatching {
-                val tmp = java.io.File.createTempFile("save", ".xcanvas", saveTmpDir)
+                val tmp = java.io.File.createTempFile("save", ".xcanvas", pendingWrites.dir)
+                var keep = false
                 try {
                     java.io.FileOutputStream(tmp).use { canvasCodec.write(doc, it) }
-                    // Opening the canvas truncates it, so the temp is opened first; see [copyOver].
-                    val copied = com.xnotes.core.util.copyOver(tmp, copyBuffer) {
-                        appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
-                    }
-                    if (!copied) return@runCatching false
+                    if (!copyDurably(uri, tmp)) { keep = true; return@runCatching false }
                     rememberStamp(uri, entriesIn(tmp))
+                    pendingWrites.clear(uri)
                     true
                 } finally {
-                    tmp.delete()
+                    if (!keep) tmp.delete()
                 }
             }.getOrDefault(false)
         }
@@ -3380,6 +3381,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             session.clear()
             canvasSession.clear()
         }
+        // A save a cut left half done is finished before anything is written over its note again.
+        if (pane == Pane.PRIMARY) autosaveScope.launch(kotlinx.coroutines.Dispatchers.IO) { synchronized(saveLock) { recoverPendingWrites() } }
         sessionLoaded = true
     }
 
@@ -6319,19 +6322,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Replace only the manifest when everything ahead of it is already right. A splice that
         // fails part way leaves a file that is not a valid zip, and falling through to the full
         // rewrite below is what puts it right, so this must stay ordered this way.
-        if (writeNoteInPlace(uri, doc)) return true
+        if (writeNoteInPlace(uri, doc)) { pendingWrites.clear(uri); return true }
         runCatching {
-            val tmp = java.io.File.createTempFile("save", ".xnote", saveTmpDir)
+            val tmp = java.io.File.createTempFile("save", ".xnote", pendingWrites.dir)
+            var keep = false
             try {
                 val encodeStart = System.nanoTime()
                 val timing = com.xnotes.format.DocumentCodec.WriteTiming()
                 java.io.FileOutputStream(tmp).use { codec.write(doc, it, timing = timing) }
                 val copyStart = System.nanoTime()
-                // Opening the note truncates it, so the temp is opened first; see [copyOver].
-                val copied = com.xnotes.core.util.copyOver(tmp, copyBuffer) {
-                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
-                }
-                if (!copied) return@runCatching false
+                if (!copyDurably(uri, tmp)) { keep = true; return@runCatching false }
                 state.lastSaveEncodeMs = msBetween(encodeStart, copyStart) // all four for the debug overlay
                 state.lastSaveCopyMs = msSince(copyStart)
                 state.lastSaveManifestMs = timing.manifestMs
@@ -6341,11 +6341,57 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 state.lastSaveBytes = tmp.length() // live file size for the debug overlay
                 // The stamp is read back from the provider; the directory is the temp's, whose bytes the file now is.
                 rememberStamp(uri, entriesIn(tmp))
+                pendingWrites.clear(uri)
                 true
             } finally {
-                tmp.delete()
+                if (!keep) tmp.delete()
             }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Copy the finished encode [tmp] over the note at [uri] and check it landed, twice at most. The
+     * note is emptied when it is opened, so [tmp] and a marker stay in [pendingWrites] until the copy
+     * is confirmed: a cut in between, or a copy that did not land, is put right by [recoverPendingWrites]
+     * at the next launch. False leaves both in place.
+     */
+    private fun copyDurably(uri: String, tmp: java.io.File): Boolean {
+        pendingWrites.begin(uri, tmp)
+        repeat(2) {
+            val copied = runCatching {
+                com.xnotes.core.util.copyOver(tmp, copyBuffer) {
+                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+                }
+            }.getOrDefault(false)
+            if (copied && landed(uri, tmp)) return true
+        }
+        return false
+    }
+
+    /** Whether the note at [uri] is [temp]'s length and ends in a readable zip directory. */
+    private fun landed(uri: String, temp: java.io.File): Boolean = lengthOf(uri) == temp.length() && entriesOf(uri) != null
+
+    private fun lengthOf(uri: String): Long? = runCatching {
+        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "r")?.use { it.statSize }
+    }.getOrNull()
+
+    /**
+     * Finish the saves a cut left half done: for each record, when its temp is a whole note and the
+     * note at its address is not that (short, unreadable, or the older text), copy the temp over it.
+     * A note that cannot be reached now keeps its record for a later launch. IO.
+     */
+    private fun recoverPendingWrites() {
+        for (e in pendingWrites.entries()) {
+            if (entriesIn(e.temp) == null) { pendingWrites.drop(e); continue } // the encode itself was cut: nothing to restore from
+            val length = lengthOf(e.uri) ?: continue
+            if (length == e.temp.length() && entriesOf(e.uri) != null) { pendingWrites.drop(e); continue } // it landed after all
+            val copied = runCatching {
+                com.xnotes.core.util.copyOver(e.temp, copyBuffer) {
+                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(e.uri), "wt")
+                }
+            }.getOrDefault(false)
+            if (copied && landed(e.uri, e.temp)) pendingWrites.drop(e)
+        }
     }
 
     /** Elapsed milliseconds since a [System.nanoTime] mark, for the debug overlay's save timings. */
