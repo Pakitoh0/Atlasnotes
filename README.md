@@ -15,7 +15,7 @@ escribir.
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-orange?style=flat-square" alt="Licencia MIT" /></a>
 </p>
 
-<img src="docs/screenshots/editor.png" width="92%" alt="Editor Focus: nota escrita con pluma y subrayador" />
+<img src="docs/screenshots/guia-editor.png" width="92%" alt="Editor Focus: nota escrita con pluma y subrayador" />
 <br />
 <em>El editor: barra de herramientas mínima y la página a pantalla completa</em>
 
@@ -34,8 +34,13 @@ Biblioteca, editor y ajustes rediseñados para que al escribir no haya nada que 
 mínima, barra de herramientas con etiquetas y la página a pantalla completa.
 
 <p align="center">
-  <img src="docs/screenshots/library.png" width="48%" alt="Biblioteca con carpetas y notas con portada" />
-  <img src="docs/screenshots/covers.png" width="48%" alt="Galería de portadas de cuaderno" />
+  <img src="docs/screenshots/guia-biblioteca.png" width="48%" alt="Biblioteca con carpetas y notas con portada" />
+  <img src="docs/screenshots/guia-portadas.png" width="48%" alt="Galería de portadas de cuaderno" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/guia-biblioteca-oscuro.png" width="48%" alt="Biblioteca en tema oscuro" />
+  <img src="docs/screenshots/guia-editor-oscuro.png" width="48%" alt="Editor en tema oscuro" />
 </p>
 
 ### Escribir

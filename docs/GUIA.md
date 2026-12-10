@@ -7,6 +7,8 @@ Capturas hechas en una Samsung SM-X400 (versión `0.0.1-debug`, tema claro, espa
 3. [Todas las herramientas](#3-todas-las-herramientas)
 4. [Menú de página](#4-menú-de-página)
 5. [Ajustes](#5-ajustes)
+6. [Nueva nota: plantillas y portadas](#6-nueva-nota-plantillas-y-portadas)
+7. [Tema oscuro](#7-tema-oscuro)
 
 ---
 
@@ -84,3 +86,25 @@ Tarjetas por tema, con un índice a la izquierda:
 
 «Todos los ajustes» abre la lista completa, y desde el lateral también se llega a la Papelera y a
 «Acerca de».
+
+## 6. Nueva nota: plantillas y portadas
+
+![Plantillas de página](screenshots/guia-plantillas.png)
+
+«Nuevo → Nota» abre la pantalla de creación. En la pestaña **Páginas** eliges el papel (liso, rayado,
+puntos, cuadrícula, Cornell, pautado de música, isométrico…), el tamaño (A4 por defecto) y la
+orientación.
+
+![Portadas de cuaderno](screenshots/guia-portadas.png)
+
+En la pestaña **Portada** hay 16 diseños, o ninguno. La portada solo se ve como miniatura en la
+biblioteca; no es una página de la nota. «Crear» guarda la nota.
+
+## 7. Tema oscuro
+
+![Biblioteca en tema oscuro](screenshots/guia-biblioteca-oscuro.png)
+
+![Editor en tema oscuro](screenshots/guia-editor-oscuro.png)
+
+Se activa en **Ajustes → Idioma y apariencia → Tema oscuro**. Cambian la interfaz y los colores rápidos
+de la barra, que se adaptan al fondo.
