@@ -108,6 +108,15 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     val viewport: CanvasViewport get() = view.viewport
 
+    /** The on-screen straightedge; how the view stands, never part of the document. */
+    val ruler = InfiniteRuler(appContext.resources.displayMetrics.density.toDouble())
+
+    fun toggleRuler() = ruler.toggle(view.width, view.height)
+
+    /** Pixels an inch of this canvas measures, and the zoom as it stands, for the ruler's marks. */
+    internal val dpi: Int get() = document.dpi
+    internal val liveZoom: Double get() = viewport.zoom
+
     val interaction = InfiniteInteraction(
         viewport = view.viewport,
         requestRender = { view.publish() },
@@ -143,6 +152,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onAudioTap = { tapAudio(it) },
         onPeelTape = { peelTape(it) },
         onUserMovedView = { AudioPlayback.userMoved(this) },
+        ruler = ruler,
     )
 
     private val devicePxPerDp = appContext.resources.displayMetrics.density.toDouble()
@@ -308,7 +318,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     init {
-        view.input = { interaction.onTouch(it) }
+        view.input = { ruler.onTouch(it) || interaction.onTouch(it) }
         view.genericMotion = { interaction.onGenericMotion(it) }
         view.hover = { interaction.onHover(it) }
         view.afterLayout = { applyInitialView() }
@@ -613,7 +623,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     fun pasteClipboard(atContent: Pt? = null) {
         val clip = ItemClipboard.clip ?: return
         val home = clip.isFrom(document)
-        val clones = ItemClipboard.copiesFor(clip, document.dpi, home, textMeasurer)
+        val clones = ItemClipboard.copiesFor(clip, document.dpi, home, textMeasurer).filter(::canvasKeeps)
+        val leftOut = clones.size < clip.items.size
+        if (leftOut) onMessage?.invoke(appContext.getString(R.string.paste_text_left_out), null)
         var box: Rect? = null
         for (clone in clones) box = box?.union(clone.bounds()) ?: clone.bounds()
         val bounds = box ?: return
@@ -627,7 +639,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         com.xnotes.core.audio.RecordingIds.adopt(clones, document.items, moves = clip.cut)
         document.addAll(clones)
         history.push(AddCanvasItems(document, clones))
-        if (clip.cut && ItemClipboard.clip === clip) ItemClipboard.clip = null
+        // A cut that did not land whole stays on the clipboard: it is the only copy left.
+        if (clip.cut && !leftOut && ItemClipboard.clip === clip) ItemClipboard.clip = null
         selection.select(clones)
         armTool(Tool.SELECT)
         markDirty()
@@ -2438,6 +2451,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     companion object {
+        /** Whether the infinite canvas can draw and save [item]; a page's text box it can do neither with. */
+        internal fun canvasKeeps(item: CanvasItem): Boolean = item !is TextItem
+
         /** Items meshed per frame while a whole canvas loads. */
         const val SCENE_CHUNK = 5_000
 

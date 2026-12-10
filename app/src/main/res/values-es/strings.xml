@@ -390,6 +390,7 @@
     <string name="audio_share">Compartir audio…</string>
     <string name="audio_unlink">Desvincular su tinta</string>
     <string name="audio_unlinked">Tinta desvinculada de esta grabación</string>
+    <string name="paste_text_left_out">Los cuadros de texto no caben en un lienzo infinito; siguen en el portapapeles.</string>
     <string name="audio_nothing_linked">No hay tinta vinculada a esta grabación.</string>
     <string name="audio_saved">Audio guardado</string>
     <string name="err_save_audio">No se pudo guardar el audio.</string>

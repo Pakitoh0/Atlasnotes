@@ -1019,4 +1019,5 @@
     <string name="focus_system_language">跟随系统</string>
     <string name="focus_side_button">笔侧键</string>
     <string name="focus_side_button_sub">按住时使用的工具</string>
+    <string name="paste_text_left_out">文本框无法放入无限画布，已保留在剪贴板中。</string>
 </resources>

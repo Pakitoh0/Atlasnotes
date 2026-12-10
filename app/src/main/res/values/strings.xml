@@ -390,6 +390,7 @@
     <string name="audio_share">Share audio…</string>
     <string name="audio_unlink">Unlink its ink</string>
     <string name="audio_unlinked">Ink unlinked from this recording</string>
+    <string name="paste_text_left_out">Text boxes cannot go on an infinite canvas, so they were left on the clipboard.</string>
     <string name="audio_nothing_linked">No ink is tied to this recording.</string>
     <string name="audio_saved">Audio saved</string>
     <string name="err_save_audio">The audio could not be saved.</string>
