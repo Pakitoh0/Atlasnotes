@@ -19,7 +19,7 @@ escribir.
 <br />
 <em>El editor: barra de herramientas mínima y la página a pantalla completa</em>
 
-[Qué aporta](#qué-aporta) · [Compilar](#compilar) · [Cómo se hace](#cómo-se-hace) ·
+[Qué aporta](#qué-aporta) · [Guía con capturas](docs/GUIA.md) · [Compilar](#compilar) · [Cómo se hace](#cómo-se-hace) ·
 [Estado](#estado) · [Licencia](#licencia)
 
 </div>
@@ -100,20 +100,20 @@ y la persistencia quedan como están.
 
 ## Estado
 
-Fase actual: **2 (Design, 0.2.0)**. Detalle en [`docs/STATUS.md`](docs/STATUS.md) y
+Fase actual: **5 (Tools, 0.5.0)**. Detalle en [`docs/STATUS.md`](docs/STATUS.md) y
 [`docs/BACKLOG.md`](docs/BACKLOG.md).
 
 | Fase | Versión | Qué | Estado |
 |---|---|---|---|
 | 1 | 0.1.0 Origin | Identidad, ES/EN, iconos y barra de herramientas | ✅ Hecha, con CI en verde |
-| 2 | 0.2.0 Design | Interfaz Focus: biblioteca, editor y ajustes | 🚧 Implementada; falta cerrar el gate |
-| 3 | 0.3.0 Core | Mapa de dependencias, tests de caracterización, guardado seguro y recuperación | ⏭️ Siguiente |
+| 2 | 0.2.0 Design | Interfaz Focus: biblioteca, editor y ajustes | ✅ Hecha |
+| 3 | 0.3.0 Core | Guardado seguro, tests de caracterización y recuperación | ✅ Cerrada (parcial, por decisión del propietario) |
+| 4 | 0.4.0 Canvas | Lienzo infinito: caché, LOD y marcadores | 🚧 En curso; 100.000 trazos abren sin agotar la memoria |
+| 5 | 0.5.0 Tools | Regla, post-it, tablas y perfiles de escritura | 🚧 En curso |
 
 **Probado en tablet** (Samsung SM-X400, con S Pen real): escritura con pluma, bolígrafo y lápiz, palma
 apoyada, botón del lápiz, subrayador y lazo, deshacer y rehacer, guardar y reabrir, modo oscuro, español
 e inglés, texto ampliado 1,5× y vertical.
-
-**Pendiente de probar**: pantalla dividida, modo zurdo y TalkBack.
 
 ## Licencia
 
