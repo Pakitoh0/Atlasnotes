@@ -262,9 +262,11 @@ private fun WaypointsPage(editor: InfiniteEditor, onJumped: () -> Unit, onBack: 
     var name by remember { mutableStateOf("") }
     // A save starts a fresh field, since a focused one keeps what it holds.
     var saves by remember { mutableIntStateOf(0) }
+    // As the page opens, before the keyboard takes its share.
+    val fullHeight = remember(editor.viewport.widthPx) { editor.viewport.heightPx }
     fun save() {
         if (name.isBlank()) return
-        editor.saveWaypoint(name)
+        editor.saveWaypoint(name, fullHeight)
         name = ""
         saves++
     }
@@ -276,7 +278,7 @@ private fun WaypointsPage(editor: InfiniteEditor, onJumped: () -> Unit, onBack: 
         PanelCard(padding = PaddingValues(vertical = 2.dp)) {
             editor.waypoints.forEachIndexed { i, w ->
                 if (i > 0) CardDivider(46.dp)
-                WaypointRow(w, onJump = { editor.jumpTo(w); onJumped() }) { editor.removeWaypoint(w) }
+                WaypointRow(w, onJump = { editor.jumpTo(w, fullHeight); onJumped() }) { editor.removeWaypoint(w) }
             }
         }
     }

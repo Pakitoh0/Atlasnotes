@@ -43,7 +43,7 @@ enum class ToolbarItem(val id: String) {
     /** Notes only: opens the side panel to search the note. */
     SEARCH("search"),
 
-    /** AtlasNotes, notes only: arms the text box with a sticky-note fill (the saved box defaults stay). */
+    /** AtlasNotes: a sticky note; on a note it arms the text box with a sticky fill (the saved box defaults stay), on a canvas it sets one down. */
     STICKY_NOTE("sticky_note"),
 
     /** AtlasNotes, notes only: a pointer whose trail fades in a second and is never saved. */
@@ -130,7 +130,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
 
     private fun insertMissing(item: ToolbarItem): ToolbarLayout {
         if (item in OWN_SECTION) return copy(sections = sections + ToolbarSection(listOf(ToolbarEntry(item))))
-        // A neighbour this bar cannot hold (the canvas has no sticky note) hands over to its own neighbour.
+        // A neighbour this bar cannot hold (the canvas has no text box) hands over to its own neighbour.
         var anchor = INSERT_AFTER[item]
         while (anchor != null) {
             sections.forEachIndexed { si, sec ->
@@ -156,6 +156,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.MARKUP to ToolbarItem.TEXT_BOX,
             ToolbarItem.STICKY_NOTE to ToolbarItem.SHAPE,
             ToolbarItem.LASER to ToolbarItem.STICKY_NOTE,
+            ToolbarItem.RULER to ToolbarItem.LASER,
         )
 
         /** Later-added items that join a stored bar as a section of their own at its end. */
@@ -163,7 +164,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
 
         /**
          * The two bars hold different things, so each has its own set and neither can be handed the
-         * other's: text, the ruler and the page tools mean nothing on an unbounded canvas. An item
+         * other's: text and the page tools mean nothing on an unbounded canvas. An item
          * outside a layout's set is dropped on load rather than drawn as a dead chip.
          */
         val CANVAS_ITEMS: Set<ToolbarItem> = setOf(
@@ -173,7 +174,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.WAND,
             ToolbarItem.TAPE, ToolbarItem.SHAPE,
             ToolbarItem.IMAGE, ToolbarItem.COLORS, ToolbarItem.UNDO, ToolbarItem.REDO,
-            ToolbarItem.LASER,
+            ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER,
         )
 
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
@@ -222,7 +223,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO),
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.LASER),
+            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER),
             listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),

@@ -1722,8 +1722,75 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         publishOverlay()
     }
 
+    /** Ink written on a sticky or a table joins its group, so the two move, scale and copy as one. */
+    private fun adoptInk(ink: Stroke) {
+        val box = ink.bounds()
+        val under = document.itemsIn(box)
+        val hit = CanvasCards.cardFor(box, under) ?: return
+        val id = hit.group ?: com.xnotes.core.model.Groups.nextId(document.items).also { hit.group = it }
+        ink.group = id
+    }
+
+    /** Set a sticky note down and open it for typing, high in the view so the keyboard leaves it in sight. */
+    fun insertSticky() {
+        commitText()
+        interaction.clearSelection()
+        val at = viewport.viewportToContent(Pt(viewport.widthPx / 2.0, viewport.heightPx * 0.24))
+        val card = CanvasCards.sticky(at, STICKY_DP * devicePxPerDp / viewport.zoom)
+        commitItem(card)
+        publishOverlay()
+        startLabelEdit(card)
+    }
+
+    /** Set a blank three by three table down mid-view, selected. */
+    fun insertTable() {
+        commitText()
+        val unit = devicePxPerDp / viewport.zoom
+        val cells = CanvasCards.table(
+            viewport.centerContent, 3, 3, CELL_W_DP * unit, CELL_H_DP * unit, view.paperColor, com.xnotes.core.model.Groups.nextId(document.items),
+        )
+        document.addAll(cells)
+        history.push(AddCanvasItems(document, cells))
+        armTool(Tool.SELECT)
+        selection.select(cells)
+        markDirty()
+        refresh()
+        publishOverlay()
+    }
+
+    override fun tableEdits(): List<TableEdit> {
+        val grid = CanvasCards.gridOf(selection.items) ?: return emptyList()
+        return TableEdit.entries.filter {
+            (it != TableEdit.REMOVE_ROW || grid.size > 1) && (it != TableEdit.REMOVE_COLUMN || grid[0].size > 1)
+        }
+    }
+
+    override fun editTable(edit: TableEdit) {
+        if (edit !in tableEdits()) return
+        val grid = CanvasCards.gridOf(selection.items) ?: return
+        val keep = grid[0][0]
+        when (edit) {
+            TableEdit.ADD_ROW, TableEdit.ADD_COLUMN -> {
+                val cells = if (edit == TableEdit.ADD_ROW) CanvasCards.rowAfter(grid) else CanvasCards.columnAfter(grid)
+                document.addAll(cells)
+                history.push(AddCanvasItems(document, cells))
+            }
+            TableEdit.REMOVE_ROW, TableEdit.REMOVE_COLUMN -> {
+                val cells = if (edit == TableEdit.REMOVE_ROW) grid.last() else grid.map { it.last() }
+                val erase = EraseCanvasItems.capture(document, cells)
+                erase.redo()
+                history.push(erase)
+            }
+        }
+        selection.select(listOf(keep))
+        markDirty()
+        refresh()
+        publishOverlay()
+    }
+
     /** Add a finished item and record the edit, the common tail of every creating tool. */
     private fun commitItem(item: CanvasItem) {
+        if (item is Stroke) adoptInk(item)
         committingWetStroke = true
         try {
             document.add(item)
@@ -2365,21 +2432,26 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         view.publish()
     }
 
-    fun jumpTo(waypoint: Waypoint) {
+    /** [fullHeight] is the view's height without the keyboard, which shrinks it while a name is typed. */
+    fun jumpTo(waypoint: Waypoint, fullHeight: Int = viewport.heightPx) {
         viewport.apply(waypoint)
+        viewport.panByContent(0.0, -keyboardShift(fullHeight))
         onViewChanged()
         view.publish()
     }
 
     /** Save the current view under [name], replacing any waypoint that already has it. */
-    fun saveWaypoint(name: String) {
+    fun saveWaypoint(name: String, fullHeight: Int = viewport.heightPx) {
         val clean = Waypoint.sanitizeName(name)
         if (clean.isEmpty()) return
         document.waypoints.removeAll { it.name.equals(clean, ignoreCase = true) }
-        document.waypoints.add(viewport.toWaypoint(clean))
+        document.waypoints.add(viewport.toWaypoint(clean).let { it.copy(cy = it.cy + keyboardShift(fullHeight)) })
         waypoints = document.waypoints.toList()
         markDirty()
     }
+
+    /** How far the keyboard holds the view's middle above where it stands without one, in content px. */
+    private fun keyboardShift(fullHeight: Int) = (fullHeight - viewport.heightPx).coerceAtLeast(0) / 2.0 / viewport.zoom
 
     fun removeWaypoint(waypoint: Waypoint) {
         document.waypoints.removeAll { it.name == waypoint.name }
@@ -2453,6 +2525,11 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     companion object {
         /** Whether the infinite canvas can draw and save [item]; a page's text box it can do neither with. */
         internal fun canvasKeeps(item: CanvasItem): Boolean = item !is TextItem
+
+        /** A new sticky's side and a new cell's sides, on screen. */
+        private const val STICKY_DP = 180.0
+        private const val CELL_W_DP = 130.0
+        private const val CELL_H_DP = 48.0
 
         /** Items meshed per frame while a whole canvas loads. */
         const val SCENE_CHUNK = 5_000

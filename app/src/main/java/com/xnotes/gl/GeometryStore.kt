@@ -46,8 +46,8 @@ class GeometryStore {
     private var vertexMirror: ByteBuffer = allocate(INITIAL_VERTICES * VERTEX_STRIDE)
     private var indexMirror: ByteBuffer = allocate(INITIAL_INDICES * INDEX_STRIDE)
 
-    private val vertexAllocator = SlotAllocator(INITIAL_VERTICES)
-    private val indexAllocator = SlotAllocator(INITIAL_INDICES)
+    private var vertexAllocator = SlotAllocator(INITIAL_VERTICES)
+    private var indexAllocator = SlotAllocator(INITIAL_INDICES)
 
     private var vbo = 0
     private var ibo = 0
@@ -162,6 +162,17 @@ class GeometryStore {
     }
 
     fun clear() {
+        // A big canvas's buffers go back when it closes; a small store keeps its own, being cleared per pen sample.
+        if (gpuBytes > KEEP_BYTES) {
+            free(vertexMirror)
+            free(indexMirror)
+            vertexMirror = allocate(INITIAL_VERTICES * VERTEX_STRIDE)
+            indexMirror = allocate(INITIAL_INDICES * INDEX_STRIDE)
+            vertexAllocator = SlotAllocator(INITIAL_VERTICES)
+            indexAllocator = SlotAllocator(INITIAL_INDICES)
+            clearDirty()
+            fullUpload = true
+        }
         vertexAllocator.reset()
         indexAllocator.reset()
         outOfMemory = false
@@ -365,6 +376,9 @@ class GeometryStore {
 
         private const val INITIAL_VERTICES = 8192
         private const val INITIAL_INDICES = 24576
+
+        /** The most a cleared store keeps for what comes next. */
+        private const val KEEP_BYTES = 16L * 1024 * 1024
 
         private const val SHARED_NAME = "xnotes-geometry"
 

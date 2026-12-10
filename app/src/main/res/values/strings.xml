@@ -1353,4 +1353,14 @@
     <string name="focus_system_language">System</string>
     <string name="focus_side_button">Side button</string>
     <string name="focus_side_button_sub">Tool held on the pen button</string>
+    <string name="writing_feel">Writing feel</string>
+    <string name="feel_natural">Natural</string>
+    <string name="feel_smooth">Smooth</string>
+    <string name="feel_precise">Precise</string>
+    <string name="feel_technical">Technical</string>
+    <string name="feel_custom">Custom</string>
+    <string name="table_add_last_row">Add row at end</string>
+    <string name="table_add_last_column">Add column at end</string>
+    <string name="table_remove_last_row">Remove last row</string>
+    <string name="table_remove_last_column">Remove last column</string>
 </resources>

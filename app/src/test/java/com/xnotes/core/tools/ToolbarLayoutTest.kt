@@ -56,20 +56,21 @@ class ToolbarLayoutTest {
         assertTrue(ToolbarItem.COLORS !in visible)
         // The finger pans and the lasso selects by rectangle too (owner, AN2-04).
         assertTrue(ToolbarItem.PAN !in visible && ToolbarItem.SELECT !in visible && ToolbarItem.LASSO in visible)
-        assertEquals(listOf(ToolbarItem.SHAPE, ToolbarItem.LASER), visible.dropWhile { it != ToolbarItem.SHAPE }.take(2))
+        // The ruler sits by the laser (owner, AN5-06).
+        assertEquals(listOf(ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER), visible.dropWhile { it != ToolbarItem.SHAPE }.take(4))
     }
 
     @Test fun storedCanvasBarGetsTheLaserAfterShapeAndKeepsItsColours() {
         val raw = listOf(listOf("pen" to true, "shape" to true, "colors" to true, "undo" to true))
         val items = ToolbarLayout.fromRaw(raw, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT).sections[0].entries
-        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.LASER, ToolbarItem.COLORS), items.take(4).map { it.item })
+        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER, ToolbarItem.COLORS), items.take(6).map { it.item })
         assertTrue(items.first { it.item == ToolbarItem.COLORS }.visible)
     }
 
     @Test fun storedBarGetsStickyAndLaserAfterShape() {
         val raw = listOf(listOf("pen" to true, "shape" to true, "undo" to true))
         val items = ToolbarLayout.fromRaw(raw).sections[0].entries.map { it.item }
-        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.UNDO), items.take(5))
+        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER, ToolbarItem.UNDO), items.take(6))
     }
 
     @Test fun penVariantsShipHiddenAndStayHiddenAcrossStorage() {
@@ -114,13 +115,14 @@ class ToolbarLayoutTest {
         assertEquals(1, back.items().count { it == ToolbarItem.PEN })
     }
 
-    @Test fun missingItemsAppendedToLastSectionVisible() {
+    @Test fun missingItemsJoinTheirNeighbourOrTheLastSection() {
         val raw = ToolbarLayout.DEFAULT.toRaw()
             .map { s -> s.filterNot { it.first == ToolbarItem.RULER.id || it.first == ToolbarItem.IMAGE.id } }
         val back = ToolbarLayout.fromRaw(raw)
         assertEquals(ToolbarLayout.NOTE_ITEMS, back.items().toSet())
         val last = back.sections.last().entries
-        assertTrue(last.any { it.item == ToolbarItem.RULER && it.visible })
+        val items = back.items()
+        assertEquals(items.indexOf(ToolbarItem.LASER) + 1, items.indexOf(ToolbarItem.RULER))
         assertTrue(last.any { it.item == ToolbarItem.IMAGE && it.visible })
     }
 
@@ -252,7 +254,7 @@ class ToolbarLayoutTest {
     }
 
     @Test fun theCanvasBarHoldsNoPageTools() {
-        assertTrue(ToolbarItem.RULER !in ToolbarLayout.CANVAS_ITEMS)
+        assertTrue(ToolbarItem.TEXT_BOX !in ToolbarLayout.CANVAS_ITEMS)
         assertTrue(ToolbarItem.TEXT !in ToolbarLayout.CANVAS_ITEMS)
         assertTrue(ToolbarLayout.NOTE_ITEMS.containsAll(ToolbarLayout.CANVAS_ITEMS))
     }

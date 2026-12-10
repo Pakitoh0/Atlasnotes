@@ -1761,7 +1761,7 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, showBar: Boolean) 
         colors = canvas.toolbarColors, activeColor = canvas.activeColorIndex,
         laserOn = editor.laserArmed, toggleLaser = editor::toggleLaser,
         wandOn = canvas.wandEnabled, toggleWand = canvas::toggleWand,
-        armSticky = null, stickyOn = false, textTool = null, rulerOn = canvas.ruler.visible, toggleRuler = canvas::toggleRuler,
+        armSticky = canvas::insertSticky, stickyOn = false, insertTable = canvas::insertTable, textTool = null, rulerOn = canvas.ruler.visible, toggleRuler = canvas::toggleRuler,
         insertImage = { actions.onInsertCanvasImage(editor, null) }, takePhoto = { actions.onTakePhoto(editor) },
         insertAudio = { actions.onInsertAudio(editor) }, recordAudio = { actions.onRecordAudio(editor) },
         noteTools = emptyList(),
@@ -1868,6 +1868,10 @@ private fun EditorPane(
                             modifier = Modifier.fillMaxSize(),
                             update = { canvas.view.publish() },
                         )
+                        // The GL surface is black until its first frame, which waits behind a big canvas's meshes: show paper meanwhile.
+                        var drawn by remember(canvas) { mutableStateOf(false) }
+                        LaunchedEffect(canvas) { canvas.view.publishThen { canvas.view.post { drawn = true } } }
+                        if (!drawn) Box(Modifier.fillMaxSize().background(canvas.hostPaperColor.toComposeColor()))
                         com.xnotes.ui.InfiniteRulerOverlay(canvas)
                         com.xnotes.ui.LaserOverlay(editor)
                         canvas.editingField?.let { field ->

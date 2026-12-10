@@ -1020,4 +1020,14 @@
     <string name="focus_side_button">笔侧键</string>
     <string name="focus_side_button_sub">按住时使用的工具</string>
     <string name="paste_text_left_out">文本框无法放入无限画布，已保留在剪贴板中。</string>
+    <string name="writing_feel">书写手感</string>
+    <string name="feel_natural">自然</string>
+    <string name="feel_smooth">平滑</string>
+    <string name="feel_precise">精确</string>
+    <string name="feel_technical">制图</string>
+    <string name="feel_custom">自定义</string>
+    <string name="table_add_last_row">在末尾添加行</string>
+    <string name="table_add_last_column">在末尾添加列</string>
+    <string name="table_remove_last_row">删除最后一行</string>
+    <string name="table_remove_last_column">删除最后一列</string>
 </resources>
