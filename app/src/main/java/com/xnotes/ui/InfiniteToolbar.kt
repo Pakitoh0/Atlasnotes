@@ -27,6 +27,7 @@ import com.xnotes.R
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.settings.ToolbarSize
+import com.xnotes.ui.icons.FocusIcons
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -164,6 +165,7 @@ fun InfiniteToolbar(
                             imageRows = listOf(
                                 InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
                                 InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
+                                InsertRow(FocusIcons.table, stringResource(R.string.insert_table)) { editor.insertTable() },
                             ),
                             onAudioFromFile = onInsertAudio,
                             onRecord = onRecordAudio,
@@ -184,6 +186,12 @@ fun InfiniteToolbar(
 
                         ToolbarItem.LASER ->
                             ToolbarIcon(XnotesIcons.laser, stringResource(R.string.tool_laser), active = laserOn) { onToggleLaser() }
+
+                        ToolbarItem.RULER ->
+                            ToolbarIcon(XnotesIcons.ruler, stringResource(R.string.tool_ruler), active = editor.ruler.visible) { editor.toggleRuler() }
+
+                        ToolbarItem.STICKY_NOTE ->
+                            ToolbarIcon(XnotesIcons.stickyNote, stringResource(R.string.tool_sticky_note)) { if (laserOn) onToggleLaser(); editor.insertSticky() }
 
                         ToolbarItem.UNDO ->
                             ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }

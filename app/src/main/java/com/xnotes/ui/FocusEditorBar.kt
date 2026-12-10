@@ -94,9 +94,11 @@ internal class FocusTools(
     val toggleLaser: () -> Unit,
     val wandOn: Boolean,
     val toggleWand: () -> Unit,
-    /** Arms a sticky note; null where the document has none (a canvas). */
+    /** Arms a sticky note, or sets one down on a canvas. */
     val armSticky: (() -> Unit)?,
     val stickyOn: Boolean,
+    /** Sets a table down; null on a note, whose tables are its typed text's. */
+    val insertTable: (() -> Unit)? = null,
     /** The text tool; null where the document has none (a canvas). */
     val textTool: Tool?,
     val rulerOn: Boolean?,
@@ -300,7 +302,7 @@ internal fun FocusToolbar(t: FocusTools) {
                 FocusWidthPresets(t.host, t.tool)
             }
             ToolGroup {
-                // A board has no sticky or text tool: they are left out rather than shown dead.
+                // A board has no text tool: it is left out rather than shown dead.
                 t.armSticky?.let { sticky ->
                     FocusToolButton(
                         stringResource(R.string.focus_tool_sticky), t.stickyOn && !t.laserOn,
@@ -555,9 +557,10 @@ private fun MorePanel(t: FocusTools, onArm: (Tool) -> Unit, onClose: () -> Unit)
                 add(Triple(stringResource(Tool.DASHED.labelRes), ImageVector.vectorResource(R.drawable.ic_stroke_dashed), { onArm(Tool.DASHED) }))
                 add(Triple(stringResource(Tool.SPEED.labelRes), ImageVector.vectorResource(R.drawable.ic_stroke_speed), { onArm(Tool.SPEED) }))
                 add(Triple(stringResource(R.string.tool_laser), FocusIcons.laser, { if (!t.laserOn) t.toggleLaser(); onClose() }))
+                if (t.rulerOn != null) add(Triple(stringResource(R.string.tool_ruler), FocusIcons.ruler, { t.toggleRuler(); onClose() }))
                 add(Triple(stringResource(Tool.TAPE.labelRes), FocusIcons.tape, { onArm(Tool.TAPE) }))
                 add(Triple(stringResource(R.string.tool_wand), FocusIcons.spark, { t.toggleWand(); onClose() }))
-                if (t.rulerOn != null) add(Triple(stringResource(R.string.tool_ruler), FocusIcons.ruler, { t.toggleRuler(); onClose() }))
+                t.insertTable?.let { table -> add(Triple(stringResource(R.string.insert_table), FocusIcons.table, { onClose(); if (t.laserOn) t.toggleLaser(); table() })) }
                 add(Triple(stringResource(R.string.focus_insert_image), FocusIcons.image, { onClose(); t.insertImage() }))
                 add(Triple(stringResource(R.string.take_photo), XnotesIcons.camera, { onClose(); t.takePhoto() }))
                 add(Triple(stringResource(R.string.focus_insert_audio), XnotesIcons.music, { onClose(); t.insertAudio() }))
@@ -565,6 +568,8 @@ private fun MorePanel(t: FocusTools, onArm: (Tool) -> Unit, onClose: () -> Unit)
                 t.noteTools.forEach { tool -> add(Triple(stringResource(tool.labelRes), toolGlyph(tool), { onArm(tool) })) }
             }
             ProfilesSection(t, onClose)
+            Spacer(Modifier.height(10.dp))
+            FeelSection(t)
             Spacer(Modifier.height(10.dp))
             entries.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -627,6 +632,33 @@ private fun ProfilesSection(t: FocusTools, onClose: () -> Unit) {
                     if (own) MenuItem(stringResource(R.string.profile_reset), XnotesIcons.undo, onClick = { FocusKit.saved.remove(id); saving = null })
                 }
             }
+        }
+    }
+}
+
+/** The writing feels; none is marked while the pens were set by hand. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FeelSection(t: FocusTools) {
+    val palette = LocalPalette.current
+    var now by remember { mutableStateOf(WritingFeel.of(t.host::toolConfig)) }
+    Text(
+        stringResource(R.string.writing_feel) + (if (now == null) " · " + stringResource(R.string.feel_custom) else ""),
+        color = palette.textDim.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        WritingFeel.entries.forEach { feel ->
+            val on = feel == now
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .background((if (on) palette.materialColors.primaryContainer else palette.surfaceHi).toComposeColor())
+                    .border(if (on) 1.5.dp else 1.dp, (if (on) palette.accent else palette.border).toComposeColor(), RoundedCornerShape(50))
+                    .clickable(role = Role.RadioButton) { feel.applyTo(t.host); now = feel }
+                    .semantics { selected = on }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(feel.label), color = (if (on) palette.accent else palette.text).toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

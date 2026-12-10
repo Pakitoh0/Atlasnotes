@@ -1376,4 +1376,14 @@
     <string name="focus_system_language">Sistema</string>
     <string name="focus_side_button">Botón lateral del lápiz</string>
     <string name="focus_side_button_sub">Herramienta mientras lo mantienes pulsado</string>
+    <string name="writing_feel">Escritura</string>
+    <string name="feel_natural">Natural</string>
+    <string name="feel_smooth">Suavizado</string>
+    <string name="feel_precise">Precisión</string>
+    <string name="feel_technical">Técnico</string>
+    <string name="feel_custom">Personalizado</string>
+    <string name="table_add_last_row">Añadir fila al final</string>
+    <string name="table_add_last_column">Añadir columna al final</string>
+    <string name="table_remove_last_row">Quitar la última fila</string>
+    <string name="table_remove_last_column">Quitar la última columna</string>
 </resources>

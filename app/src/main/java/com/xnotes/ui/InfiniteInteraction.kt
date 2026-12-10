@@ -943,7 +943,7 @@ class InfiniteInteraction(
         val passes = Scribble.passes(path, dpPerUnit) ?: return false
         val radius = stroke.config.baseWidth / 2.0 + Scribble.TOUCH_DP / dpPerUnit
         // Images, text and anything locked are spared, as the eraser spares them; a scribble is ink, so it takes only lines.
-        val candidates = itemsIn(Rect.bounding(path).outset(radius)).filter { EraseRule.erasable(it) }
+        val candidates = itemsIn(Rect.bounding(path).outset(radius)).filter { EraseRule.erasable(it) && !CanvasCards.isCard(it) }
         val taken = Scribble.taken(passes, radius, candidates) { c, x, y, r -> EraseRule.touchesLine(c, x, y, r) }
         if (taken.isEmpty()) return false
         onWetStroke(null)
@@ -1896,7 +1896,15 @@ class InfiniteInteraction(
         val session = eraseSession ?: return
         onEraserCursor(Pt(vx, vy), eraserRadius() * viewport.zoom)
         val content = viewport.viewportToContent(Pt(vx, vy))
-        session.erase(content.x, content.y, eraserRadius(), areaErase())
+        val r = eraserRadius()
+        // AtlasNotes: rubbing out ink on a sticky or a table leaves the card, so it counts as locked while this step runs.
+        val cards = itemsIn(Rect(content.x - r, content.y - r, r * 2, r * 2)).filter { CanvasCards.isCard(it) && !it.locked }
+        cards.forEach { it.locked = true }
+        try {
+            session.erase(content.x, content.y, r, areaErase())
+        } finally {
+            cards.forEach { it.locked = false }
+        }
         requestRender()
     }
 

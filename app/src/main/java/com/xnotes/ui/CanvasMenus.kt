@@ -52,6 +52,7 @@ import com.xnotes.R
 import com.xnotes.core.model.DrawStyle
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.ToolConversions
+import com.xnotes.ui.icons.FocusIcons
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -159,6 +160,12 @@ interface SelectionMenuHost : SwatchHost {
 
     /** That picture as a PNG ready for the share sheet, or null (with a message) when it could not be made. */
     fun selectionImageForShare(): java.io.File?
+
+    /** The table edits the selection allows, none unless it is a canvas table. */
+    fun tableEdits(): List<TableEdit> = emptyList()
+
+    /** Make [edit] at the table's end, as one undo step. */
+    fun editTable(edit: TableEdit) {}
 
     /** True when the selection is two or more items not already one group. */
     fun canGroupSelection(): Boolean
@@ -284,6 +291,9 @@ fun SelectionMenu(
                     if (host.canRerouteSelection()) {
                         MenuItem(stringResource(R.string.connector_reroute), XnotesIcons.magicWand) { overflowOpen = false; host.rerouteSelection() }
                     }
+                    for (edit in host.tableEdits()) {
+                        MenuItem(stringResource(tableEditLabel(edit)), FocusIcons.table) { overflowOpen = false; host.editTable(edit) }
+                    }
                     val mirrors = host.canMirrorSelection()
                     MenuItem(stringResource(R.string.mirror_left_right), XnotesIcons.flipHorizontal, enabled = mirrors) {
                         overflowOpen = false; host.mirrorSelection(upsideDown = false)
@@ -314,6 +324,13 @@ fun SelectionMenu(
             }
         }
     }
+}
+
+private fun tableEditLabel(edit: TableEdit): Int = when (edit) {
+    TableEdit.ADD_ROW -> R.string.table_add_last_row
+    TableEdit.ADD_COLUMN -> R.string.table_add_last_column
+    TableEdit.REMOVE_ROW -> R.string.table_remove_last_row
+    TableEdit.REMOVE_COLUMN -> R.string.table_remove_last_column
 }
 
 /** The Arrange menu's rows, top of the stack first. */
