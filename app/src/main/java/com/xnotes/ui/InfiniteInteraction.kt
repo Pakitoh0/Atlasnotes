@@ -132,8 +132,6 @@ class InfiniteInteraction(
     private val onPeelTape: (TapeItem) -> Unit = {},
     /** The view was panned or pinched by hand, as distinct from moved by the app. */
     private val onUserMovedView: () -> Unit = {},
-    /** The straightedge, which holds a stroke's ink to its edge. */
-    private val ruler: InfiniteRuler? = null,
 ) {
 
     private val choreographer = Choreographer.getInstance()
@@ -822,15 +820,14 @@ class InfiniteInteraction(
         // left running keeps the buffer queue full and puts a frame of lag under the pen.
         setInteractive(false, false)
         strokeStartTimeMs = e.eventTime
-        ruler?.beginStroke()
-        val p = viewport.viewportToContent(ruled(Pt(vx, vy)))
+        val p = viewport.viewportToContent(Pt(vx, vy))
         stroke.addSample(Sample(p.x, p.y, pressureOf(e, 0)))
         steadier = Stabilizer.forStroke(config.stabilize && !straight, config.stabilizeTrail, config.stabilizeCrossover, speedScale)
         steadier?.start(p.x, p.y, 0.0)
         liveStroke = stroke
         mode = CanvasPointerMode.DRAW
         // Pens and the highlighter arm the snap; a straight-line drag never becomes a shape.
-        dwellEligible = detectShapes() && drawTool.isStroke && ruler?.ruledStroke != true &&
+        dwellEligible = detectShapes() && drawTool.isStroke &&
             !straight && !wandEnabled
         if (dwellEligible) armDwell(Pt(vx, vy))
         onWetStroke(stroke)
@@ -856,11 +853,6 @@ class InfiniteInteraction(
             pressureOf(e, idx), e.eventTime, force = false,
         )
         onWetStroke(liveStroke)
-        // A stroke the ruler took is already a line, so holding still must not make a shape of it.
-        if (dwellEligible && ruler?.ruledStroke == true) {
-            cancelDwell()
-            dwellEligible = false
-        }
         // Real movement restarts the clock; holding within the slop lets it mature, so the snap
         // fires only once the pen has actually come to rest.
         if (dwellEligible) {
@@ -870,11 +862,9 @@ class InfiniteInteraction(
         requestRender()
     }
 
-    private fun ruled(v: Pt): Pt = ruler?.magnetize(v) ?: v
-
     private fun addStrokePoint(vx: Double, vy: Double, pressure: Double, timeMs: Long, force: Boolean) {
         val stroke = liveStroke ?: return
-        val nib = viewport.viewportToContent(ruled(Pt(vx, vy)))
+        val nib = viewport.viewportToContent(Pt(vx, vy))
         var t = (timeMs - strokeStartTimeMs).toDouble()
         if (stroke.straight) {
             stroke.setStraightEnd(Sample(nib.x, nib.y, pressure.coerceIn(0.0, 1.0), t))
@@ -930,7 +920,7 @@ class InfiniteInteraction(
         // frame can land between the two and blink.
         stroke.finished = true
         simplifyForCommit(stroke)
-        if (ruler?.ruledStroke != true && scribbleErase(stroke)) return
+        if (scribbleErase(stroke)) return
         onCommitStroke(stroke)
     }
 

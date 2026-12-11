@@ -19,6 +19,12 @@ object SystemClipboard {
     /** Whether the clip declares text, asked as cheaply as [hasImage]. */
     fun hasText(context: Context): Boolean = manager(context)?.primaryClipDescription?.hasMimeType("text/*") == true
 
+    /** The clipboard's text, or null when it holds none. */
+    fun text(context: Context): String? {
+        val clip = manager(context)?.primaryClip?.takeIf { it.itemCount > 0 } ?: return null
+        return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+    }
+
     /** SVG markup sitting on the clipboard as plain text (copied source), as insertable bytes. */
     private fun svgBytes(clip: android.content.ClipData): ByteArray? {
         val text = clip.getItemAt(0).text?.toString() ?: return null

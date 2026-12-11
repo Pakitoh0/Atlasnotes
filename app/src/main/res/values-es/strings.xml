@@ -925,6 +925,7 @@
     <string name="change_style_hint">Se aplica a los trazos y formas seleccionados.</string>
     <string name="copy_as_image">Copiar como imagen</string>
     <string name="unlock">Desbloquear</string>
+    <string name="paste_text_note">Pegar como nota</string>
     <string name="paste_here">Pegar aquí</string>
     <string name="paste_markdown">Pegar como Markdown</string>
     <string name="paste_code">Pegar como código</string>

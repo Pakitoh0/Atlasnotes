@@ -108,15 +108,6 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     val viewport: CanvasViewport get() = view.viewport
 
-    /** The on-screen straightedge; how the view stands, never part of the document. */
-    val ruler = InfiniteRuler(appContext.resources.displayMetrics.density.toDouble())
-
-    fun toggleRuler() = ruler.toggle(view.width, view.height)
-
-    /** Pixels an inch of this canvas measures, and the zoom as it stands, for the ruler's marks. */
-    internal val dpi: Int get() = document.dpi
-    internal val liveZoom: Double get() = viewport.zoom
-
     val interaction = InfiniteInteraction(
         viewport = view.viewport,
         requestRender = { view.publish() },
@@ -144,7 +135,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         devicePxPerDp = { devicePxPerDp },
         onMinimapPress = { vx, vy -> minimapTap(vx, vy) },
         onContextMenu = { vp, content, locked -> contextMenu = ContextMenuTarget(vp.x, vp.y, content, locked) },
-        hasPasteContent = { hasClipboardItems || clipboardHasImage },
+        hasPasteContent = { hasClipboardItems || clipboardHasImage || clipboardHasText },
         onToolChanged = { adoptTool(it) },
         onDoubleTap = { vp, toolType, selectedBefore -> onDoubleTap(vp, toolType, selectedBefore) },
         isEditingText = { editingLabel != null },
@@ -152,7 +143,6 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onAudioTap = { tapAudio(it) },
         onPeelTape = { peelTape(it) },
         onUserMovedView = { AudioPlayback.userMoved(this) },
-        ruler = ruler,
     )
 
     private val devicePxPerDp = appContext.resources.displayMetrics.density.toDouble()
@@ -318,7 +308,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     init {
-        view.input = { ruler.onTouch(it) || interaction.onTouch(it) }
+        view.input = { interaction.onTouch(it) }
         view.genericMotion = { interaction.onGenericMotion(it) }
         view.hover = { interaction.onHover(it) }
         view.afterLayout = { applyInitialView() }
@@ -657,6 +647,23 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     override val clipboardHasImage: Boolean
         get() = com.xnotes.platform.SystemClipboard.hasImage(appContext)
+
+    override val clipboardHasText: Boolean
+        get() = com.xnotes.platform.SystemClipboard.hasText(appContext)
+
+    /** The clipboard's text becomes a sticky note centred on the press: the canvas has no text box, and a note's words are saved and undone like any item. */
+    override fun pasteClipboardTextAt(content: Pt) {
+        val text = com.xnotes.platform.SystemClipboard.text(appContext)?.trim()?.take(PASTE_TEXT_MAX) ?: return
+        commitText()
+        interaction.clearSelection()
+        // Longer text gets a bigger note so it is not left spilling over the edge.
+        val side = STICKY_DP * kotlin.math.sqrt(text.length / 60.0).coerceIn(1.0, 3.0) * devicePxPerDp / viewport.zoom
+        val card = CanvasCards.sticky(content, side)
+        card.label = ShapeLabel(text, ShapeLabel.styleFor(card, textPointSize, textFace), textMeasurer)
+        commitItem(card)
+        selection.select(listOf(card))
+        publishOverlay()
+    }
 
     override fun dismissContextMenu() {
         contextMenu = null
@@ -2528,6 +2535,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
         /** A new sticky's side and a new cell's sides, on screen. */
         private const val STICKY_DP = 180.0
+        private const val PASTE_TEXT_MAX = 4000
         private const val CELL_W_DP = 130.0
         private const val CELL_H_DP = 48.0
 

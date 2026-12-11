@@ -187,9 +187,6 @@ fun InfiniteToolbar(
                         ToolbarItem.LASER ->
                             ToolbarIcon(XnotesIcons.laser, stringResource(R.string.tool_laser), active = laserOn) { onToggleLaser() }
 
-                        ToolbarItem.RULER ->
-                            ToolbarIcon(XnotesIcons.ruler, stringResource(R.string.tool_ruler), active = editor.ruler.visible) { editor.toggleRuler() }
-
                         ToolbarItem.STICKY_NOTE ->
                             ToolbarIcon(XnotesIcons.stickyNote, stringResource(R.string.tool_sticky_note)) { if (laserOn) onToggleLaser(); editor.insertSticky() }
 

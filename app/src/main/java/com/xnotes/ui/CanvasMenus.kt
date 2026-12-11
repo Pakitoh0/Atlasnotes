@@ -601,6 +601,10 @@ interface LongPressMenuHost {
     val hasClipboardItems: Boolean
     val clipboardHasImage: Boolean
 
+    /** Text on the system clipboard; only the canvas, which has no text box, offers it as a note. */
+    val clipboardHasText: Boolean get() = false
+    fun pasteClipboardTextAt(content: com.xnotes.core.geometry.Pt) {}
+
     fun pasteItemsAt(content: com.xnotes.core.geometry.Pt)
     fun pasteClipboardImageAt(content: com.xnotes.core.geometry.Pt)
     fun dismissContextMenu()
@@ -633,6 +637,9 @@ fun LongPressMenu(host: LongPressMenuHost, onInsertImageAt: (com.xnotes.core.geo
             }
             if (host.clipboardHasImage) {
                 MenuItem(stringResource(R.string.paste_image), XnotesIcons.image) { host.pasteClipboardImageAt(target.content); host.dismissContextMenu() }
+            }
+            if (host.clipboardHasText) {
+                MenuItem(stringResource(R.string.paste_text_note), XnotesIcons.paste) { host.pasteClipboardTextAt(target.content); host.dismissContextMenu() }
             }
             MenuItem(stringResource(R.string.insert_image_ellipsis), XnotesIcons.plus) { onInsertImageAt(target.content); host.dismissContextMenu() }
         }

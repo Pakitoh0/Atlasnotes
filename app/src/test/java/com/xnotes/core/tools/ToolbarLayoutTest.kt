@@ -56,14 +56,15 @@ class ToolbarLayoutTest {
         assertTrue(ToolbarItem.COLORS !in visible)
         // The finger pans and the lasso selects by rectangle too (owner, AN2-04).
         assertTrue(ToolbarItem.PAN !in visible && ToolbarItem.SELECT !in visible && ToolbarItem.LASSO in visible)
-        // The ruler sits by the laser (owner, AN5-06).
-        assertEquals(listOf(ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER), visible.dropWhile { it != ToolbarItem.SHAPE }.take(4))
+        // The canvas has no ruler (owner, 2026-12-11): the laser is the last tool of the group.
+        assertTrue(ToolbarItem.RULER !in visible)
+        assertEquals(listOf(ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER), visible.dropWhile { it != ToolbarItem.SHAPE }.take(3))
     }
 
     @Test fun storedCanvasBarGetsTheLaserAfterShapeAndKeepsItsColours() {
         val raw = listOf(listOf("pen" to true, "shape" to true, "colors" to true, "undo" to true))
         val items = ToolbarLayout.fromRaw(raw, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT).sections[0].entries
-        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.RULER, ToolbarItem.COLORS), items.take(6).map { it.item })
+        assertEquals(listOf(ToolbarItem.PEN, ToolbarItem.SHAPE, ToolbarItem.STICKY_NOTE, ToolbarItem.LASER, ToolbarItem.COLORS), items.take(5).map { it.item })
         assertTrue(items.first { it.item == ToolbarItem.COLORS }.visible)
     }
 
