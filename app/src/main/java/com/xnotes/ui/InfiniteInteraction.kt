@@ -1758,6 +1758,7 @@ class InfiniteInteraction(
 
     /** A hovering pen lights the connection point under it while a connector is armed. */
     fun onHover(e: MotionEvent): Boolean {
+        if (hoverEraser(e)) return true
         val hovering = connecting && mode == CanvasPointerMode.IDLE && e.actionMasked != MotionEvent.ACTION_HOVER_EXIT
         val hot = if (hovering) listOfNotNull(glueHitAt(viewport.viewportToContent(Pt(e.x.toDouble(), e.y.toDouble())))?.point?.at) else emptyList()
         if (hot != connectHot) {
@@ -1866,6 +1867,27 @@ class InfiniteInteraction(
     }
 
     // --- erasing ---
+
+    /** The eraser ring is up from a hover, so a tool change or the pen leaving has to take it down. */
+    private var eraserHovering = false
+
+    /**
+     * A hovering eraser shows its ring before it touches, sized by the zoom of this moment (the same
+     * radius the erase itself uses), as the paged editor does. True while it handles the event.
+     */
+    private fun hoverEraser(e: MotionEvent): Boolean {
+        val eraser = (tool == Tool.ERASER || e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) && mode == CanvasPointerMode.IDLE
+        if (!eraser || e.actionMasked == MotionEvent.ACTION_HOVER_EXIT) {
+            if (eraserHovering) {
+                eraserHovering = false
+                onEraserCursor(null, 0.0)
+            }
+            return false
+        }
+        eraserHovering = true
+        onEraserCursor(Pt(e.x.toDouble(), e.y.toDouble()), eraserRadius() * viewport.zoom)
+        return true
+    }
 
     /** Eraser radius in content pixels: the tool's width, or a constant on-screen size when off. */
     fun eraserRadius(): Double {
