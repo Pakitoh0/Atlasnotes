@@ -649,6 +649,12 @@
     <string name="create">Crear</string>
     <string name="err_save_that_note">No se pudo guardar esa nota.</string>
     <string name="err_pdf_password">Ese PDF está protegido con contraseña y AtlasNotes no puede abrirlo.</string>
+    <string name="err_pdf_damaged">Ese archivo está dañado o no es un PDF.</string>
+    <plurals name="pdfs_not_imported">
+        <item quantity="one">%d PDF no se pudo importar</item>
+        <item quantity="many">%d PDF no se pudieron importar</item>
+        <item quantity="other">%d PDF no se pudieron importar</item>
+    </plurals>
     <string name="err_create_folder">No se pudo crear esa carpeta.</string>
     <string name="err_create_canvas">No se pudo crear el lienzo.</string>
     <string name="err_create_note">No se pudo crear la nota.</string>

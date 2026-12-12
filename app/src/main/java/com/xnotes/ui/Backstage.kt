@@ -121,7 +121,6 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
-import com.xnotes.platform.PdfOpenError
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.ui.platform.LocalContext
@@ -2019,7 +2018,7 @@ private fun ExplorerSection(
             scope.launch {
                 val n = editor.commitImportsAsync(root, currentDocId, asPdf)
                 refreshKey++
-                if (n > 0) editor.message = context.resources.getQuantityString(R.plurals.imported_pdfs, n, n)
+                editor.importsSummary(n)?.let { editor.message = it }
             }
         }
         // The Preferences answer stands in for the question when one is set.
@@ -2105,7 +2104,7 @@ private fun ExplorerSection(
                     when {
                         uri != null -> refreshKey++
                         editor.pendingImport != null -> fieldError = context.getString(
-                            if (editor.lastImportError == PdfOpenError.PASSWORD) R.string.err_pdf_password else R.string.err_save_that_note,
+                            editor.pdfErrorRes(editor.lastImportError, R.string.err_save_that_note),
                         )
                     }
                 }
@@ -2122,7 +2121,7 @@ private fun ExplorerSection(
                         when {
                             uri != null -> refreshKey++
                             editor.pendingImport != null -> fieldError = context.getString( // genuine failure; keep the prompt
-                                if (editor.lastImportError == PdfOpenError.PASSWORD) R.string.err_pdf_password else R.string.err_save_that_note,
+                                editor.pdfErrorRes(editor.lastImportError, R.string.err_save_that_note),
                             )
                             // else: cancelled — the prompt already dismissed (pendingImport cleared)
                         }

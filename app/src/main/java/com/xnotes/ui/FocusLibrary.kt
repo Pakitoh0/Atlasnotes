@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.util.DocumentKind
-import com.xnotes.platform.PdfOpenError
 import com.xnotes.ui.icons.FocusIcons
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -478,7 +477,7 @@ private fun ImportDialogs(editor: Editor, root: String, docId: String, importPdf
             scope.launch {
                 val n = editor.commitImportsAsync(root, docId, asPdf)
                 onLanded()
-                if (n > 0) editor.message = res.getQuantityString(R.plurals.imported_pdfs, n, n)
+                editor.importsSummary(n)?.let { editor.message = it }
             }
         }
         if (importPdfAs != "ask") {
@@ -498,8 +497,9 @@ private fun ImportDialogs(editor: Editor, root: String, docId: String, importPdf
         }
     }
     val one = editor.pendingImport ?: return
-    if (editor.importing) return
+    // Above the early return: the dialog leaves while the import runs, and the error it sets must outlive that.
     var error by remember(one) { mutableStateOf<String?>(null) }
+    if (editor.importing) return
     val pdfIn = !one.markdown
     val keepPdf = pdfIn && importPdfAs == "pdf"
     fun commit(n: String, asPdf: Boolean) {
@@ -508,7 +508,7 @@ private fun ImportDialogs(editor: Editor, root: String, docId: String, importPdf
             when {
                 uri != null -> onLanded()
                 editor.pendingImport != null -> error = res.getString(
-                    if (editor.lastImportError == PdfOpenError.PASSWORD) R.string.err_pdf_password else R.string.err_save_that_note,
+                    editor.pdfErrorRes(editor.lastImportError, R.string.err_save_that_note),
                 )
             }
         }

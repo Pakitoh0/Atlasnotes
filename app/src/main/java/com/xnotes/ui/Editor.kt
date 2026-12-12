@@ -4130,8 +4130,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         } catch (e: XNoteFormatException) {
             message = appContext.getString(R.string.err_not_xnotes)
         } catch (e: PdfUnreadable) {
-            val locked = e.error == com.xnotes.platform.PdfOpenError.PASSWORD
-            message = appContext.getString(if (locked) R.string.err_pdf_password else R.string.err_open_note)
+            message = appContext.getString(pdfErrorRes(e.error, R.string.err_open_note))
         } catch (e: Exception) {
             message = appContext.getString(R.string.err_open_note)
         } finally {
@@ -5408,6 +5407,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var lastImportError: com.xnotes.platform.PdfOpenError? = null
         private set
 
+    /** The message for a PDF that would not open because of [error]; [fallback] when PDFium gave no reason. */
+    fun pdfErrorRes(error: com.xnotes.platform.PdfOpenError?, fallback: Int): Int = when (error) {
+        com.xnotes.platform.PdfOpenError.PASSWORD, com.xnotes.platform.PdfOpenError.SECURITY -> R.string.err_pdf_password
+        com.xnotes.platform.PdfOpenError.FORMAT, com.xnotes.platform.PdfOpenError.FILE -> R.string.err_pdf_damaged
+        else -> fallback
+    }
+
     /** Streams [input] to a private temp file for a pending import; returns it, or null. The caller
      *  owns the file (it's handed to [requestImport]). Copies in small buffers so a large pick never
      *  loads into RAM. IO — call off the main thread. */
@@ -5528,6 +5534,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     }
                     importProgress = ImportProgress(done, items.size)
                 }
+                importsFailed = if (importCancelled.get()) 0 else items.size - done
                 done
             }
         } finally {
@@ -5535,6 +5542,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             importProgress = null
             importing = false
         }
+    }
+
+    /** How many files of the last [commitImportsAsync] did not land, none counted when it was cancelled. */
+    private var importsFailed = 0
+
+    /** What to tell the user after [commitImportsAsync] landed [done] files: how many did, and how many did not. */
+    fun importsSummary(done: Int): String? {
+        val res = appContext.resources
+        return listOfNotNull(
+            done.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.imported_pdfs, it, it) },
+            importsFailed.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.pdfs_not_imported, it, it) },
+        ).joinToString(" · ").ifEmpty { null }
     }
 
     /** Aborts an in-flight import (the dialog's Cancel) so its stream-copy stops at the next buffer. */
@@ -8451,8 +8470,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (joined == null || importCancelled.get() || state.document !== doc || doc.pdfFile != base) {
             joined?.file?.delete()
             if (joined == null && !importCancelled.get()) {
-                val password = lastImportError == com.xnotes.platform.PdfOpenError.PASSWORD
-                message = appContext.getString(if (password) R.string.err_pdf_password else R.string.err_insert_pdf)
+                message = appContext.getString(pdfErrorRes(lastImportError, R.string.err_insert_pdf))
             }
             return
         }
