@@ -623,6 +623,20 @@
     <string name="search_position">%1$s / %2$s</string>
     <string name="share">Share</string>
     <string name="save_copy_ellipsis">Save a copy…</string>
+    <string name="export_ellipsis">Export…</string>
+    <string name="export_board_title">Export board</string>
+    <string name="export_board_pdf">PDF, one page</string>
+    <string name="export_board_pdf_detail">The whole drawing on a page cut to its size. Ink stays vector.</string>
+    <string name="export_board_pdf_a4">PDF, A4 pages</string>
+    <string name="export_board_pdf_a4_detail">The drawing split across A4 pages, ready to print.</string>
+    <string name="export_board_png_detail">One lossless image of the whole drawing.</string>
+    <string name="export_board_jpeg_detail">One smaller image of the whole drawing, on its paper colour.</string>
+    <string name="export_note_title">Export note</string>
+    <string name="export_note_pdf_detail">Every page, and it reopens editable in AtlasNotes.</string>
+    <string name="export_note_png_detail">One lossless image per page. Several pages come in a ZIP.</string>
+    <string name="export_note_jpeg_detail">One smaller image per page. Several pages come in a ZIP.</string>
+    <string name="exported_image">Image exported.</string>
+    <string name="err_export_image">Could not export the image.</string>
     <string name="export_pdf">Export to PDF</string>
     <string name="export_pdf_action">Export PDF</string>
     <string name="sort_descending">Descending</string>
@@ -1364,4 +1378,20 @@
     <string name="table_add_last_column">Add column at end</string>
     <string name="table_remove_last_row">Remove last row</string>
     <string name="table_remove_last_column">Remove last column</string>
+    <!-- AN6-06: copia de seguridad de carpetas -->
+    <string name="backup_ellipsis">Back up…</string>
+    <string name="restore_backup_ellipsis">Restore backup…</string>
+    <string name="making_backup">Making backup…</string>
+    <string name="restoring_backup">Restoring backup…</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backed up %d document.</item>
+        <item quantity="other">Backed up %d documents.</item>
+    </plurals>
+    <string name="err_backup">Could not make the backup.</string>
+    <string name="nothing_to_back_up">Nothing to back up.</string>
+    <string name="restored_backup">Restored %1$d documents into “%2$s”.</string>
+    <string name="restored_backup_skipped">Restored %1$d documents into “%2$s”; %3$d could not be read and were left out.</string>
+    <string name="err_restore_backup">Could not restore the backup. Check the file, available space and folder permissions.</string>
+    <string name="restore_backup_empty">The backup holds no documents that can be read. Nothing was changed.</string>
+    <string name="restore_folder_name">Restored %s</string>
 </resources>

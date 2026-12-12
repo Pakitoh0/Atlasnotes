@@ -14,6 +14,8 @@ import com.xnotes.core.infinite.CanvasPdfLayout
 import com.xnotes.core.infinite.InfiniteDocument
 import com.xnotes.core.infinite.isFinite
 import com.xnotes.core.model.CanvasItem
+import com.xnotes.core.model.Orientation
+import com.xnotes.core.util.CanvasPaging
 import com.xnotes.core.model.ConnectorItem
 import com.xnotes.core.model.PagePattern
 import com.xnotes.core.model.Rgba
@@ -59,12 +61,8 @@ object CanvasPdfExporter {
         title: String = doc.title,
     ) {
         PDFBoxResourceLoader.init(context.applicationContext)
-        // A non-finite item is outside the page by construction (contentBounds skips it too), and
-        // drawn anyway it would put a NaN coordinate into the content stream and corrupt the file.
-        // Recordings are left out, and the page fits what is left.
-        val items = doc.items.filter { it.paintBounds().isFinite() }.forExport()
-        val bounds = if (items.size == doc.itemCount) doc.contentBounds() else items.fold(null as Rect?) { acc, it -> acc?.union(it.paintBounds()) ?: it.paintBounds() }
-        val layout = CanvasPdfLayout.of(bounds, doc.dpi)
+        val items = exportItems(doc)
+        val layout = layoutOf(doc, items)
         onProgress(0, items.size)
         val mem = MemoryUsageSetting.setupMixed(SCRATCH_MAIN_MEM_BYTES).setTempDir(context.cacheDir)
         val outDoc = PDDocument(mem)
@@ -85,6 +83,72 @@ object CanvasPdfExporter {
             }
             ctx.finish()
             // PdfBox writes a file token by token; buffered, that is a few large writes, not many tiny ones.
+            val sink = BufferedOutputStream(out, 1 shl 16)
+            outDoc.save(sink)
+            sink.flush()
+        } finally {
+            outDoc.runCatching { close() }
+        }
+    }
+
+    /**
+     * What an export draws. A non-finite item is outside the page by construction (contentBounds
+     * skips it too), and drawn anyway it would put a NaN coordinate into the output and corrupt it.
+     * Recordings are left out.
+     */
+    internal fun exportItems(doc: InfiniteDocument): List<CanvasItem> =
+        doc.items.filter { it.paintBounds().isFinite() }.forExport()
+
+    /** The content-space area an export covers: what is left of [items], plus the margin. */
+    internal fun layoutOf(doc: InfiniteDocument, items: List<CanvasItem>): CanvasPdfLayout.Layout {
+        val bounds = if (items.size == doc.itemCount) doc.contentBounds() else items.fold(null as Rect?) { acc, it -> acc?.union(it.paintBounds()) ?: it.paintBounds() }
+        return CanvasPdfLayout.of(bounds, doc.dpi)
+    }
+
+    /**
+     * The same canvas cut into A4 pages ([CanvasPaging]) instead of one page sized to the drawing,
+     * for printing. Each page draws only the items that reach it; an item crossing a page edge is
+     * written on every page it touches and the page box clips it. Progress counts pages.
+     */
+    fun exportPaged(
+        context: Context,
+        doc: InfiniteDocument,
+        out: OutputStream,
+        paperColor: Rgba,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+        title: String = doc.title,
+    ) {
+        PDFBoxResourceLoader.init(context.applicationContext)
+        val items = exportItems(doc)
+        val paging = CanvasPaging.of(layoutOf(doc, items).cover, doc.dpi)
+        val box = if (paging.orientation == Orientation.LANDSCAPE) PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width) else PDRectangle.A4
+        onProgress(0, paging.pages.size)
+        val mem = MemoryUsageSetting.setupMixed(SCRATCH_MAIN_MEM_BYTES).setTempDir(context.cacheDir)
+        val outDoc = PDDocument(mem)
+        val ctx = PdfExportContext(outDoc)
+        ctx.tags = PdfTags(outDoc, PdfExporter.tagSetup(context, title))
+        try {
+            paging.pages.forEachIndexed { index, tile ->
+                if (isCancelled()) return
+                val page = PDPage(box)
+                outDoc.addPage(page)
+                val hPts = box.height
+                // The page's own scale, from its tile: the paged pages are A4 whatever the tile's size.
+                val s = box.width / tile.w
+                PDPageContentStream(outDoc, page).use { cs ->
+                    cs.appendRawCommands("/Artifact BMC\n")
+                    cs.setNonStrokingColor(paperColor.r / 255f, paperColor.g / 255f, paperColor.b / 255f)
+                    cs.addRect(0f, 0f, box.width, hPts)
+                    cs.fill()
+                    cs.appendRawCommands("EMC\n")
+                    val tileLayout = CanvasPdfLayout.Layout(tile, s)
+                    val onPage = items.filter { it.paintBounds().intersects(tile) }
+                    if (!paintContent(cs, ctx, page, doc, onPage, tileLayout, hPts, { _, _ -> }, isCancelled)) return
+                }
+                onProgress(index + 1, paging.pages.size)
+            }
+            ctx.finish()
             val sink = BufferedOutputStream(out, 1 shl 16)
             outDoc.save(sink)
             sink.flush()
@@ -143,7 +207,7 @@ object CanvasPdfExporter {
      * a mesh too fine for any reader to resolve. Line weight comes from the paged ruling, so a grid
      * looks the same whichever kind of document it was exported from.
      */
-    private fun paintRuling(doc: InfiniteDocument, r: Renderer, layout: CanvasPdfLayout.Layout) {
+    internal fun paintRuling(doc: InfiniteDocument, r: Renderer, layout: CanvasPdfLayout.Layout) {
         val bg = doc.background
         if (bg.pattern == PagePattern.NONE) return
         val spacing = bg.clampedSpacing

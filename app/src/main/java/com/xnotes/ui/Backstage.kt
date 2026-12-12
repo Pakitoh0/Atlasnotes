@@ -205,6 +205,10 @@ fun Backstage(
     onOpenBeside: (String) -> (() -> Unit)? = { null },
     /** Picked items are to be exported as PDFs, zipped under the given name; the callback runs once a destination is chosen. */
     onExportPdfs: (List<BrowseEntry>, String, () -> Unit) -> Unit = { _, _, _ -> },
+    /** Picked items are to be saved as a folder backup; the callback runs once a destination is chosen. */
+    onBackupPicked: (List<BrowseEntry>, () -> Unit) -> Unit = { _, _ -> },
+    /** A folder backup is to be picked and restored into a new folder. */
+    onRestoreBackup: () -> Unit = {},
     /** The New note screen asked to import a template file. */
     onImportTemplate: () -> Unit = {},
     /** The New note screen asked to make a cover or page template from a picture. */
@@ -224,6 +228,8 @@ fun Backstage(
         openSplit = onOpenSplit,
         openBeside = onOpenBeside,
         exportPdfs = onExportPdfs,
+        backup = onBackupPicked,
+        restoreBackup = { if (editor.browseRoot != null) onRestoreBackup() else onPickRoot() },
         importTemplate = onImportTemplate,
         templateFromImage = onTemplateFromImage,
     )
@@ -956,6 +962,10 @@ internal class ExplorerCalls(
     val openBeside: (String) -> (() -> Unit)?,
     /** Exports picked items as PDFs, zipped under the given name; the callback runs once a destination is chosen. */
     val exportPdfs: (List<BrowseEntry>, String, () -> Unit) -> Unit,
+    /** Saves picked items as a folder backup; the callback runs once a destination is chosen. */
+    val backup: (List<BrowseEntry>, () -> Unit) -> Unit,
+    /** Picks a folder backup and restores it into a new folder. */
+    val restoreBackup: () -> Unit,
     val importTemplate: () -> Unit,
     val templateFromImage: (com.xnotes.core.template.TemplateKind) -> Unit,
 )
@@ -1972,7 +1982,7 @@ private fun ExplorerSection(
                                 })
                                 if (one != null && !one.isDir) {
                                     MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { moreOpen = false; selection.clear(); calls.saveCopyFile(one.documentUri) })
-                                    MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { moreOpen = false; selection.clear(); calls.exportFilePdf(one.documentUri) })
+                                    MenuItem(stringResource(R.string.export_ellipsis), XnotesIcons.pdfFile, onClick = { moreOpen = false; selection.clear(); calls.exportFilePdf(one.documentUri) })
                                     convertLabel(one)?.let { label ->
                                         MenuItem(stringResource(label), XnotesIcons.exportDoc, onClick = {
                                             moreOpen = false
@@ -2403,7 +2413,7 @@ internal fun EntryMenu(
                 MenuDivider()
                 MenuItem(stringResource(R.string.share), XnotesIcons.share, onClick = { onDismiss(); onShare() })
                 MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { onDismiss(); onSaveCopy?.invoke() })
-                MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { onDismiss(); onExportPdf?.invoke() })
+                MenuItem(stringResource(R.string.export_ellipsis), XnotesIcons.pdfFile, onClick = { onDismiss(); onExportPdf?.invoke() })
                 if (convertLabel != null) MenuItem(stringResource(convertLabel), XnotesIcons.exportDoc, onClick = { onDismiss(); onConvert?.invoke() })
             }
         }

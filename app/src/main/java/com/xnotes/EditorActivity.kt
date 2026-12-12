@@ -91,6 +91,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.boundsInWindow
@@ -390,6 +391,7 @@ private fun EditorScreen(
     onImportConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val actionResources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     // The LaTeX renderer resolves its fonts through the composition, so this is the
     // only place it can be built; the flow reaches it through MathRendering after.
@@ -493,6 +495,25 @@ private fun EditorScreen(
         }
     }
 
+    // A board export as an image: the same temp-then-picker flow as a PDF, with an image's type and messages.
+    val exportedImage = stringResource(R.string.exported_image)
+    val errExportImage = stringResource(R.string.err_export_image)
+    fun saveImageTemp(uri: Uri?) {
+        val temp = pendingExportTemp; pendingExportTemp = null
+        if (temp != null) {
+            if (uri != null) {
+                val ok = runCatching { resolver.openOutputStream(uri)?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
+                editor.message = if (ok) exportedImage else errExportImage
+            }
+            temp.delete()
+        }
+    }
+    val savePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { saveImageTemp(it) }
+    val saveJpegLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { saveImageTemp(it) }
+    val saveImagesZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { saveImageTemp(it) }
+    // The document whose export form is being chosen; null hides the chooser.
+    var pendingExportUri by remember { mutableStateOf<String?>(null) }
+
     // Explorer picks waiting on their destination, chosen first so a big zip streams straight to it rather than through the cache.
     var pendingPdfs by remember { mutableStateOf<PendingPdfs?>(null) }
     fun exportPicked(uri: Uri?) {
@@ -514,6 +535,39 @@ private fun EditorScreen(
     }
     val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { exportPicked(it) }
     val exportZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { exportPicked(it) }
+
+    // AN6-06: a folder backup of explorer picks, its destination chosen first like a PDF zip, and its restore.
+    var pendingFolderBackup by remember { mutableStateOf<PendingPdfs?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pending = pendingFolderBackup; pendingFolderBackup = null
+        val root = editor.browseRoot
+        if (uri == null || pending == null || root == null) return@rememberLauncherForActivityResult
+        pending.onStarted()
+        scope.launch {
+            val r = editor.backupAsync(root, pending.picked, uri.toString())
+            when {
+                r.cancelled -> null
+                r.found == 0 -> actionResources.getString(R.string.nothing_to_back_up)
+                !r.kept -> actionResources.getString(R.string.err_backup)
+                else -> actionResources.getQuantityString(R.plurals.backup_saved, r.written, r.written)
+            }?.let { editor.message = it }
+        }
+    }
+    val restoreBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val root = editor.browseRoot
+        if (uri == null || root == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val name = actionResources.getString(R.string.restore_folder_name, java.time.LocalDate.now().toString())
+            val r = editor.restoreBackupAsync(root, uri.toString(), name)
+            when {
+                r.cancelled -> null
+                r.rejected -> actionResources.getString(R.string.err_restore_backup)
+                r.folder == null -> actionResources.getString(R.string.restore_backup_empty)
+                r.skipped > 0 -> actionResources.getString(R.string.restored_backup_skipped, r.restored, r.folder, r.skipped)
+                else -> actionResources.getString(R.string.restored_backup, r.restored, r.folder)
+            }?.let { editor.message = it }
+        }
+    }
 
     // Save a copy of an explorer file (a note or a canvas) elsewhere.
     val saveCopyLauncher = rememberLauncherForActivityResult(
@@ -847,6 +901,8 @@ private fun EditorScreen(
         stem: String,
         shareDir: Boolean,
         counting: String = "page",
+        extension: String = "pdf",
+        errorRes: Int = R.string.err_export_pdf,
         render: (java.io.OutputStream, (Int, Int) -> Unit, () -> Boolean) -> Unit,
         onReady: (java.io.File) -> Unit,
     ) {
@@ -862,7 +918,7 @@ private fun EditorScreen(
             prevJob?.join()
             val dir = java.io.File(context.cacheDir, if (shareDir) "share" else "export").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() } // keep only the file this export produces
-            val temp = java.io.File(dir, "$stem.pdf")
+            val temp = java.io.File(dir, "$stem.$extension")
             val ok = runCatching {
                 java.io.FileOutputStream(temp).use { fo ->
                     // Abort the (otherwise uninterruptible) PdfBox save the moment Cancel is tapped.
@@ -875,7 +931,7 @@ private fun EditorScreen(
                 when {
                     cancel.get() -> temp.delete()
                     ok -> onReady(temp)
-                    else -> { temp.delete(); if (exportCancel === cancel) editor.message = context.getString(R.string.err_export_pdf) }
+                    else -> { temp.delete(); if (exportCancel === cancel) editor.message = context.getString(errorRes) }
                 }
             }
         }
@@ -990,7 +1046,7 @@ private fun EditorScreen(
                 }
             }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (intent != null) context.startActivity(Intent.createChooser(intent, context.resources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = context.getString(R.string.err_share_notes)
+                if (intent != null) context.startActivity(Intent.createChooser(intent, actionResources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = actionResources.getString(R.string.err_share_notes)
             }
         }
     }
@@ -1002,7 +1058,7 @@ private fun EditorScreen(
         if (asPdf) {
             runPdfExport(stem, shareDir = true,
                 render = { o, prog, cancel -> from.exportPagesToPdf(pages, o, prog, cancel) },
-                onReady = { temp -> runCatching { launchShare(temp, stem, "application/pdf") }.onFailure { editor.message = context.getString(R.string.err_share_pages) } })
+                onReady = { temp -> runCatching { launchShare(temp, stem, "application/pdf") }.onFailure { editor.message = actionResources.getString(R.string.err_share_pages) } })
             return
         }
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -1024,7 +1080,7 @@ private fun EditorScreen(
                 }
             }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (intent != null) context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_named, stem))) else editor.message = context.getString(R.string.err_share_pages)
+                if (intent != null) context.startActivity(Intent.createChooser(intent, actionResources.getString(R.string.share_named, stem))) else editor.message = actionResources.getString(R.string.err_share_pages)
             }
         }
     }
@@ -1134,11 +1190,7 @@ private fun EditorScreen(
                     }
                 },
                 onSaveCopyFile = { uri -> pendingSaveCopyUri = uri; saveCopyLauncher.launch("${stemOf(uri)}${kindOf(uri).suffix}") },
-                onExportFilePdf = { uri ->
-                    runPdfExport(stemOf(uri), shareDir = false, counting = countingOf(uri),
-                        render = { o, prog, cancel -> editor.exportFileToPdf(uri, o, prog, cancel) },
-                        onReady = { temp -> pendingExportTemp = temp; savePdfLauncher.launch("${stemOf(uri)}.pdf") })
-                },
+                onExportFilePdf = { uri -> pendingExportUri = uri }, // the chooser below picks the form
                 onOpenSplit = { first, second -> guardedAll { openSplit(first, second) } },
                 onShareFiles = { uris -> shareFiles(uris) },
                 onOpenBeside = { uri ->
@@ -1155,6 +1207,11 @@ private fun EditorScreen(
                     if (lone != null) exportPdfLauncher.launch("${com.xnotes.core.util.DocumentKind.stripSuffix(lone.name)}.pdf")
                     else exportZipLauncher.launch("$name.zip")
                 },
+                onBackupPicked = { picked, onStarted ->
+                    pendingFolderBackup = PendingPdfs(picked, onStarted)
+                    backupLauncher.launch("AtlasNotes-${java.time.LocalDate.now()}.${com.xnotes.platform.FolderBackup.EXTENSION}")
+                },
+                onRestoreBackup = { restoreBackupLauncher.launch(arrayOf("*/*")) },
                 onImportTemplate = { importTemplateLauncher.launch(arrayOf("*/*")) },
                 onTemplateFromImage = { kind ->
                     pendingTemplateKind = kind
@@ -1200,7 +1257,7 @@ private fun EditorScreen(
                 onTakePhoto = { pane -> takePhoto(pane) },
                 onShareImage = { file ->
                     runCatching { launchShare(file, file.nameWithoutExtension, "image/png") }
-                        .onFailure { editor.message = context.getString(R.string.err_share_image) }
+                        .onFailure { editor.message = actionResources.getString(R.string.err_share_image) }
                 },
                 onOpenFile = { _, uri -> openTreeFile(uri) },
                 onAddStickers = { addStickersLauncher.launch(arrayOf("image/*")) },
@@ -1220,8 +1277,8 @@ private fun EditorScreen(
                                 java.io.File(dir, audioFileName(item)).also { item.audio.file.copyTo(it, overwrite = true) }
                             }.getOrNull()
                         }
-                        if (shared == null) pane.say(context.getString(R.string.err_share_audio))
-                        else runCatching { launchShare(shared, item.name, audioMime(item.audio.ext)) }.onFailure { pane.say(context.getString(R.string.err_share_audio)) }
+                        if (shared == null) pane.say(actionResources.getString(R.string.err_share_audio))
+                        else runCatching { launchShare(shared, item.name, audioMime(item.audio.ext)) }.onFailure { pane.say(actionResources.getString(R.string.err_share_audio)) }
                     }
                 },
                 onRecordAudio = { pane ->
@@ -1348,6 +1405,56 @@ private fun EditorScreen(
             },
         )
     }
+    pendingExportUri?.let { uri ->
+        val close = { pendingExportUri = null }
+        val board = remember(uri) { kindOf(uri) == com.xnotes.core.util.DocumentKind.CANVAS }
+        val start = { kind: com.xnotes.ui.ExportForm ->
+            close()
+            val stem = stemOf(uri)
+            val image = kind == com.xnotes.ui.ExportForm.PNG || kind == com.xnotes.ui.ExportForm.JPEG
+            val format = if (kind == com.xnotes.ui.ExportForm.JPEG) com.xnotes.platform.CanvasImageExporter.Format.JPEG else com.xnotes.platform.CanvasImageExporter.Format.PNG
+            runPdfExport(stem, shareDir = false,
+                counting = if (kind == com.xnotes.ui.ExportForm.PDF_A4 || (image && !board)) "page" else countingOf(uri),
+                extension = kind.extension,
+                errorRes = if (image) R.string.err_export_image else R.string.err_export_pdf,
+                render = { o, prog, cancel ->
+                    when {
+                        board -> editor.exportCanvasFile(uri, o, kind, prog, cancel)
+                        image -> editor.exportFileAsImages(uri, o, format, prog, cancel)
+                        else -> editor.exportFileToPdf(uri, o, prog, cancel)
+                    }
+                },
+                onReady = { temp ->
+                    pendingExportTemp = temp
+                    when {
+                        // A note of several pages comes back as a ZIP of one image per page.
+                        image && !board && com.xnotes.platform.PdfImages.isZip(temp) -> saveImagesZipLauncher.launch("$stem.zip")
+                        kind == com.xnotes.ui.ExportForm.PNG -> savePngLauncher.launch("$stem.png")
+                        kind == com.xnotes.ui.ExportForm.JPEG -> saveJpegLauncher.launch("$stem.jpg")
+                        else -> savePdfLauncher.launch("$stem.pdf")
+                    }
+                })
+        }
+        com.xnotes.ui.SheetDialog(
+            title = stringResource(if (board) R.string.export_board_title else R.string.export_note_title),
+            onDismiss = close,
+            width = 360.dp,
+            text = stemOf(uri),
+            gap = 8.dp,
+            foot = { com.xnotes.ui.SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { close() } },
+        ) {
+            if (board) {
+                com.xnotes.ui.DialogChoice(stringResource(R.string.export_board_pdf), stringResource(R.string.export_board_pdf_detail)) { start(com.xnotes.ui.ExportForm.PDF) }
+                com.xnotes.ui.DialogChoice(stringResource(R.string.export_board_pdf_a4), stringResource(R.string.export_board_pdf_a4_detail)) { start(com.xnotes.ui.ExportForm.PDF_A4) }
+                com.xnotes.ui.DialogChoice("PNG", stringResource(R.string.export_board_png_detail)) { start(com.xnotes.ui.ExportForm.PNG) }
+                com.xnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_board_jpeg_detail)) { start(com.xnotes.ui.ExportForm.JPEG) }
+            } else {
+                com.xnotes.ui.DialogChoice("PDF", stringResource(R.string.export_note_pdf_detail)) { start(com.xnotes.ui.ExportForm.PDF) }
+                com.xnotes.ui.DialogChoice("PNG", stringResource(R.string.export_note_png_detail)) { start(com.xnotes.ui.ExportForm.PNG) }
+                com.xnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_note_jpeg_detail)) { start(com.xnotes.ui.ExportForm.JPEG) }
+            }
+        }
+    }
     pendingBackup?.let { backup ->
         com.xnotes.ui.SheetDialog(
             title = stringResource(R.string.import_settings_title),
@@ -1410,7 +1517,7 @@ private fun EditorScreen(
             exportProgress = null   // hide at once; the job then discards the half-written temp
         })
     }
-    editor.batchExport?.let { p -> PdfBatchExportDialog(p) { editor.cancelBatchExport() } }
+    editor.batchExport?.let { p -> PdfBatchExportDialog(p, editor.batchKind) { editor.cancelBatchExport() } }
     // Either pane may be importing: a PDF inserted into its note.
     val importer = editor.takeIf { it.importing } ?: editor.secondary?.takeIf { it.importing }
     // Not while it waits on which version of a changed PDF to take: that dialog stands alone.
@@ -2127,7 +2234,7 @@ private fun PdfImportBatchDialog(done: Int, total: Int, onCancel: () -> Unit) {
  * long batch, and ignores taps beside it, so a stray one can't throw the export away.
  */
 @Composable
-private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, onCancel: () -> Unit) {
+private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, kind: com.xnotes.ui.BatchKind, onCancel: () -> Unit) {
     val canvas = com.xnotes.core.util.DocumentKind.ofName(p.name) == com.xnotes.core.util.DocumentKind.CANVAS
     val step = when {
         p.total < 0 || (p.total > 0 && p.done >= p.total) -> stringResource(R.string.export_writing_short)
@@ -2135,7 +2242,14 @@ private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, onCan
         else -> null
     }
     com.xnotes.ui.ProgressDialog(
-        title = stringResource(if (p.count == 1) R.string.exporting_pdf else R.string.exporting_pdfs),
+        title = stringResource(
+            when {
+                kind == com.xnotes.ui.BatchKind.BACKUP -> R.string.making_backup
+                kind == com.xnotes.ui.BatchKind.RESTORE -> R.string.restoring_backup
+                p.count == 1 -> R.string.exporting_pdf
+                else -> R.string.exporting_pdfs
+            },
+        ),
         detail = if (p.count == 0) stringResource(R.string.preparing)
         else listOfNotNull(com.xnotes.core.util.DocumentKind.stripSuffix(p.name), step).joinToString(" · "),
         fraction = p.fraction.takeIf { p.count != 0 },

@@ -68,14 +68,18 @@ class PdfBatch(
     /** How a batch ended: of the [found] documents, [written] made it into the destination, and [kept] says whether it was kept. */
     class Result(val found: Int, val written: Int, val cancelled: Boolean, val kept: Boolean)
 
-    /** Every document of [entries] as a PDF in a zip written to [dest], with the folders between them. */
-    fun zip(entries: List<ExportZip.Entry>, dest: Destination): Result {
+    /** Every document of [entries] as rendered into a zip written to [dest], with the folders between them; [header], when given, is the zip's first entry. */
+    fun zip(entries: List<ExportZip.Entry>, dest: Destination, header: Pair<String, ByteArray>? = null): Result {
         val count = entries.count { it.source != null }
         var written = 0
         var kept = false
         var scratch: File? = null
         var raw: OutputStream? = null
         try {
+            if (header != null) {
+                require(entries.size < FolderBackup.MAX_ENTRIES)
+                require(entries.all { FolderBackup.safePath(it.path) != null })
+            }
             if (count > 0) {
                 scratchDir.mkdirs()
                 val tmp = File.createTempFile("batch", ".pdf", scratchDir).also { scratch = it }
@@ -91,7 +95,9 @@ class PdfBatch(
                         continue
                     }
                     val crc = renderTo(tmp, source, index++, count, e.name) ?: continue
-                    val z = zip ?: ZipOutputStream(BufferedOutputStream(dest.open().also { raw = it }, BUFFER)).also { zip = it }
+                    val z = zip ?: ZipOutputStream(BufferedOutputStream(dest.open().also { raw = it }, BUFFER)).also { zip = it }.also { z0 ->
+                        header?.let { (name, bytes) -> z0.putNextEntry(ZipEntry(name)); z0.write(bytes); z0.closeEntry() }
+                    }
                     folders.forEach { z.putNextEntry(stored(it, 0, 0)); z.closeEntry() }
                     folders.clear()
                     // Not cancellable part-way: a zip can only be closed between entries, and one copy is quick.
@@ -104,7 +110,7 @@ class PdfBatch(
                     folders.forEach { z.putNextEntry(stored(it, 0, 0)); z.closeEntry() }
                     z.close()
                 }
-                kept = written > 0 && !isCancelled()
+                kept = written > 0 && (header == null || written == count) && !isCancelled()
             }
         } catch (_: Throwable) {
             // The destination failed, so nothing in it can be trusted; whatever it holds goes.

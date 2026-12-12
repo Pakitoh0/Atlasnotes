@@ -1,5 +1,7 @@
 # Memoria del proyecto (hechos estables y decisiones)
 
+El contenedor de copias de carpetas es `.atlasnotes` v1. Conserva los bytes y extensiones de los documentos. El contrato se mantiene en [FORMAT.md](../FORMAT.md).
+
 ## Hechos
 - Base: XNotes `f2110141` (0.9.13). Un solo módulo `:app`, `namespace`/`applicationId` `com.xnotes`. Detalle en `docs/phase-1/SOURCE_MAP.md`.
 - El checkout de trabajo es `~/Projects/Atlasnotes`; ya tiene `origin` (GitHub del propietario) y `upstream` (shardulvs). No existe otro checkout de XNotes en la máquina.

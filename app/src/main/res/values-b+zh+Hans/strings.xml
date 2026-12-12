@@ -419,6 +419,20 @@
     <string name="search_position">%1$s / %2$s</string>
     <string name="share">分享</string>
     <string name="save_copy_ellipsis">保存副本…</string>
+    <string name="export_ellipsis">导出…</string>
+    <string name="export_board_title">导出画板</string>
+    <string name="export_board_pdf">PDF，单页</string>
+    <string name="export_board_pdf_detail">整幅绘图放在一页上，页面按内容裁切。笔迹保持矢量。</string>
+    <string name="export_board_pdf_a4">PDF，A4 分页</string>
+    <string name="export_board_pdf_a4_detail">绘图分布在多张 A4 页面上，便于打印。</string>
+    <string name="export_board_png_detail">整幅绘图的一张无损图片。</string>
+    <string name="export_board_jpeg_detail">整幅绘图的一张较小图片，带纸张底色。</string>
+    <string name="export_note_title">导出笔记</string>
+    <string name="export_note_pdf_detail">包含所有页面，可在 AtlasNotes 中重新编辑。</string>
+    <string name="export_note_png_detail">每页一张无损图片。多页时打包为 ZIP。</string>
+    <string name="export_note_jpeg_detail">每页一张较小图片。多页时打包为 ZIP。</string>
+    <string name="exported_image">图片已导出。</string>
+    <string name="err_export_image">无法导出图片。</string>
     <string name="export_pdf">导出为 PDF</string>
     <string name="export_pdf_action">导出 PDF</string>
     <string name="sort_descending">降序</string>
@@ -1031,4 +1045,19 @@
     <string name="table_add_last_column">在末尾添加列</string>
     <string name="table_remove_last_row">删除最后一行</string>
     <string name="table_remove_last_column">删除最后一列</string>
+    <!-- AN6-06: copia de seguridad de carpetas -->
+    <string name="backup_ellipsis">备份…</string>
+    <string name="restore_backup_ellipsis">恢复备份…</string>
+    <string name="making_backup">正在创建备份…</string>
+    <string name="restoring_backup">正在恢复备份…</string>
+    <plurals name="backup_saved">
+        <item quantity="other">已备份 %d 个文档。</item>
+    </plurals>
+    <string name="err_backup">无法创建备份。</string>
+    <string name="nothing_to_back_up">没有可备份的内容。</string>
+    <string name="restored_backup">已将 %1$d 个文档恢复到“%2$s”。</string>
+    <string name="restored_backup_skipped">已将 %1$d 个文档恢复到“%2$s”；%3$d 个无法读取，已跳过。</string>
+    <string name="err_restore_backup">无法恢复备份。请检查文件、可用空间和文件夹权限。</string>
+    <string name="restore_backup_empty">备份中没有可读取的文档。未做任何更改。</string>
+    <string name="restore_folder_name">已恢复 %s</string>
 </resources>

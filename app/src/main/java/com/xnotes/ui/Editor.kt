@@ -189,6 +189,12 @@ data class BrowseEntry(
 class TreeFiles(val files: List<BrowseEntry>, val folderNames: Map<String, String>)
 
 /** The document an export of [picked] writes as a plain PDF; null when it takes a zip, for several items or any folder. */
+/** What the batch progress dialog is running. */
+enum class BatchKind { PDF, BACKUP, RESTORE }
+
+/** Bytes a restore leaves free on the device beyond what it stages. */
+private const val RESTORE_RESERVE = 64L shl 20
+
 fun lonePdf(picked: List<BrowseEntry>): BrowseEntry? = picked.singleOrNull()?.takeIf { !it.isDir }
 
 /**
@@ -688,6 +694,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val importCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     /** How far an export of explorer picks has got; drives its dialog, null while none runs. */
     var batchExport by mutableStateOf<com.xnotes.platform.PdfBatch.Progress?>(null)
+        private set
+    /** What the batch dialog is doing: PDF export, or making or restoring a folder backup. */
+    var batchKind by mutableStateOf(BatchKind.PDF)
         private set
     /** The running batch export's own cancel flag, so a later batch never un-cancels an earlier one. */
     private var batchCancel: java.util.concurrent.atomic.AtomicBoolean? = null
@@ -5189,7 +5198,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             android.provider.DocumentsContract.createDocument(appContext.contentResolver, parent, mime, name)
         }.getOrNull() ?: return null
         return runCatching {
-            appContext.contentResolver.openOutputStream(uri, "wt")?.use { write(it) }
+            checkNotNull(appContext.contentResolver.openOutputStream(uri, "wt")).use { write(it) }
             uri.toString()
         }.getOrElse {
             runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, uri) }
@@ -7012,7 +7021,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(documentUri))
 
     /** Lists folders and `.xnote` files under [parentDocId] within tree [treeUri]; IO, call off-thread. */
-    fun browseChildren(treeUri: String, parentDocId: String): List<BrowseEntry> {
+    fun browseChildren(treeUri: String, parentDocId: String, strict: Boolean = false): List<BrowseEntry> {
         val tree = android.net.Uri.parse(treeUri)
         val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentDocId)
         val out = ArrayList<BrowseEntry>()
@@ -7046,8 +7055,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val modified = if (!c.isNull(4)) c.getLong(4) else 0L
                     out.add(BrowseEntry(name, docUri, isDir, size, modified, parentDocId = parentDocId))
                 }
-            }
-        }
+            } ?: check(!strict)
+        }.onFailure { if (strict) throw it }
         val colors = sidecarDocId?.let { readSidecarColors(tree, it) }.orEmpty()
         // SAF reports no creation time, so an item seen for the first time is stamped with the earlier of
         // now and its modified time: nothing was created after its last edit, and a fresh item gets now.
@@ -7753,15 +7762,63 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         isCancelled: () -> Boolean,
         title: String,
     ) {
-        val doc = appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))
-            ?.use { canvasCodec.read(it, imageDir) } ?: return
+        exportCanvasFile(srcUri, out, ExportForm.PDF, onProgress, isCancelled, title)
+    }
+
+    /**
+     * Writes the note or PDF stored at [srcUri] to [out] as images, one per page (a ZIP when there
+     * are several). The PDF export is made first, in a temp file, and its pages rendered from there,
+     * so the images match the PDF. Progress runs twice: the PDF's pages, then the images'.
+     */
+    fun exportFileAsImages(
+        srcUri: String,
+        out: OutputStream,
+        format: com.xnotes.platform.CanvasImageExporter.Format,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+    ) {
+        val stem = com.xnotes.core.util.Paths.stem(queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()).ifEmpty { "page" }
+        val dir = java.io.File(appContext.cacheDir, "export-images").apply { mkdirs() }
+        val pdf = java.io.File.createTempFile("pages", ".pdf", dir)
         try {
-            com.xnotes.platform.CanvasPdfExporter.export(
-                appContext, doc, out,
-                doc.background.paperColor ?: state.palette.paper,
-                onProgress, isCancelled,
-                title = title.ifEmpty { doc.title },
-            )
+            java.io.FileOutputStream(pdf).use { exportFileToPdf(srcUri, it, onProgress, isCancelled) }
+            if (isCancelled()) return
+            com.xnotes.platform.PdfImages.write(pdf, out, format, stem, onProgress, isCancelled)
+        } finally {
+            pdf.delete()
+        }
+    }
+
+    /**
+     * Writes the board stored at [srcUri] to [out] as [kind]: the one-page PDF, A4 pages, or one
+     * image. Each covers the drawing plus a margin, never the infinite plane, on the board's paper.
+     */
+    fun exportCanvasFile(
+        srcUri: String,
+        out: OutputStream,
+        kind: ExportForm,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+        title: String = com.xnotes.core.util.Paths.stem(queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()),
+    ) {
+        val doc = appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))
+            ?.use { canvasCodec.read(it, imageDir) } ?: error("unreadable board")
+        val paper = doc.background.paperColor ?: state.palette.paper
+        try {
+            when (kind) {
+                ExportForm.PDF -> com.xnotes.platform.CanvasPdfExporter.export(
+                    appContext, doc, out, paper, onProgress, isCancelled, title = title.ifEmpty { doc.title },
+                )
+                ExportForm.PDF_A4 -> com.xnotes.platform.CanvasPdfExporter.exportPaged(
+                    appContext, doc, out, paper, onProgress, isCancelled, title = title.ifEmpty { doc.title },
+                )
+                ExportForm.PNG -> com.xnotes.platform.CanvasImageExporter.export(
+                    doc, out, paper, com.xnotes.platform.CanvasImageExporter.Format.PNG, onProgress, isCancelled,
+                )
+                ExportForm.JPEG -> com.xnotes.platform.CanvasImageExporter.export(
+                    doc, out, paper, com.xnotes.platform.CanvasImageExporter.Format.JPEG, onProgress, isCancelled,
+                )
+            }
         } finally {
             deleteCanvasImageTemps(doc) // transient doc loaded just for export; drop its extracts
         }
@@ -7809,12 +7866,165 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
+    /**
+     * Writes explorer picks under [treeUri] into [dest] as a folder backup (`.atlasnotes`, docs/FORMAT.md §9): folders and
+     * documents copied byte for byte. Behind the batch dialog and cancellable like a PDF batch; a cancel discards [dest].
+     */
+    suspend fun backupAsync(treeUri: String, picked: List<BrowseEntry>, dest: String): com.xnotes.platform.PdfBatch.Result {
+        val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+        batchCancel = cancel
+        batchKind = BatchKind.BACKUP
+        batchExport = com.xnotes.platform.PdfBatch.Progress.GATHERING
+        try {
+            return batchLock.withLock {
+                withContext(Dispatchers.IO) {
+                    val job = coroutineContext[kotlinx.coroutines.Job]
+                    val stop = { cancel.get() || job?.isActive == false }
+                    val copy = { source: String, out: OutputStream, _: (Int, Int) -> Unit, _: () -> Boolean -> copyFileTo(source, out) }
+                    val batch = com.xnotes.platform.PdfBatch(batchDir, copy, stop) { p -> synchronized(cancel) { if (!cancel.get()) batchExport = p } }
+                    // Only folders and documents: anything else in the tree is not the app's to restore.
+                    fun docs(n: com.xnotes.core.util.ExportZip.Node): com.xnotes.core.util.ExportZip.Node? = when {
+                        n.isDir -> com.xnotes.core.util.ExportZip.Node(n.name, n.key, n.source, true, n.children.mapNotNull(::docs))
+                        com.xnotes.core.util.DocumentKind.isDocument(n.name) -> n
+                        else -> null
+                    }
+                    val nodes = try {
+                        picked.map { exportNode(treeUri, it, stop, strict = true) }.mapNotNull(::docs)
+                    } catch (_: Exception) {
+                        runCatching { exportDestination(dest).discard() }
+                        return@withContext com.xnotes.platform.PdfBatch.Result(picked.size, 0, stop(), false)
+                    }
+                    val entries = com.xnotes.core.util.ExportZip.plan(nodes, keepNames = true)
+                    val header = com.xnotes.platform.FolderBackup.INDEX to com.xnotes.platform.FolderBackup.index(java.time.Instant.now().toString(), entries.size)
+                    batch.zip(entries, exportDestination(dest), header)
+                }
+            }
+        } finally {
+            if (batchCancel === cancel) {
+                batchCancel = null
+                batchExport = null
+                batchKind = BatchKind.PDF
+            }
+        }
+    }
+
+    /** How a restore ended: [restored] documents now in the folder [folder] (null when none was made), [skipped] left out. */
+    class RestoreResult(val folder: String?, val restored: Int, val skipped: Int, val cancelled: Boolean, val rejected: Boolean)
+
+    /**
+     * Restores the backup at [srcUri] into a new folder at the top of [treeUri], never over anything there. The zip is
+     * unpacked and every document checked in a staging folder first ([com.xnotes.platform.FolderBackup.stage]); only
+     * then is the folder made and filled. A cancel or failure before that publishes nothing; one during the copy removes
+     * the half-made folder.
+     */
+    suspend fun restoreBackupAsync(treeUri: String, srcUri: String, folderName: String): RestoreResult {
+        val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+        batchCancel = cancel
+        batchKind = BatchKind.RESTORE
+        batchExport = com.xnotes.platform.PdfBatch.Progress.GATHERING
+        val staging = java.io.File(batchDir, "restore-${java.util.UUID.randomUUID()}")
+        try {
+            val result = batchLock.withLock {
+                withContext(Dispatchers.IO) {
+                    val job = coroutineContext[kotlinx.coroutines.Job]
+                    val stop = { cancel.get() || job?.isActive == false }
+                    fun progress(p: com.xnotes.platform.PdfBatch.Progress) = synchronized(cancel) { if (!cancel.get()) batchExport = p }
+                    // Leave room for the copy into the library, which lands on the same storage.
+                    val budget = (staging.parentFile!!.usableSpace / 2 - RESTORE_RESERVE).coerceAtLeast(0L)
+                    val staged = try {
+                        appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))?.use { input ->
+                            com.xnotes.platform.FolderBackup.stage(input, staging, budget, ::isRestorable, stop) { name ->
+                                progress(com.xnotes.platform.PdfBatch.Progress(0, 0, name, 0, 0))
+                            }
+                        } ?: return@withContext RestoreResult(null, 0, 0, cancelled = false, rejected = true)
+                    } catch (_: InterruptedException) {
+                        return@withContext RestoreResult(null, 0, 0, cancelled = true, rejected = false)
+                    } catch (_: Exception) {
+                        return@withContext RestoreResult(null, 0, 0, cancelled = stop(), rejected = !stop())
+                    }
+                    if (staged.documents.isEmpty()) return@withContext RestoreResult(null, 0, staged.skipped, stop(), rejected = false)
+                    publishRestore(treeUri, staged, folderName, stop, ::progress)
+                }
+            }
+            if (result.folder != null) treeVersion++ // the library lists the new folder
+            return result
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { staging.deleteRecursively() }
+            if (batchCancel === cancel) {
+                batchCancel = null
+                batchExport = null
+                batchKind = BatchKind.PDF
+            }
+        }
+    }
+
+    /** Whether a staged backup file opens as the document its name says: a note or board's manifest, or a PDF's header. */
+    private fun isRestorable(f: java.io.File, kind: com.xnotes.core.util.DocumentKind): Boolean = when (kind) {
+        com.xnotes.core.util.DocumentKind.NOTE -> java.io.RandomAccessFile(f, "r").use { codec.peek(it.channel) != null }
+        com.xnotes.core.util.DocumentKind.CANVAS -> java.io.RandomAccessFile(f, "r").use { canvasCodec.peek(it.channel) != null }
+        com.xnotes.core.util.DocumentKind.PDF -> com.xnotes.platform.FolderBackup.looksLikePdf(f)
+    }
+
+    /** Copies [staged] into a new folder [name] (numbered if taken) at the top of [treeUri]. IO. */
+    private fun publishRestore(
+        treeUri: String,
+        staged: com.xnotes.platform.FolderBackup.Staged,
+        name: String,
+        stop: () -> Boolean,
+        progress: (com.xnotes.platform.PdfBatch.Progress) -> Unit,
+    ): RestoreResult {
+        val resolver = appContext.contentResolver
+        val tree = android.net.Uri.parse(treeUri)
+        val rootId = browseRootDocId(treeUri)
+        val taken = browseChildren(treeUri, rootId).map { it.name.lowercase() }.toSet()
+        var folderName = name
+        var n = 2
+        while (folderName.lowercase() in taken) folderName = "$name (${n++})"
+        fun mkdir(parentId: String, dirName: String): String? = runCatching {
+            val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
+            android.provider.DocumentsContract.createDocument(resolver, parent, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, dirName)
+                ?.let { android.provider.DocumentsContract.getDocumentId(it) }
+        }.getOrNull()
+        val topId = mkdir(rootId, folderName) ?: return RestoreResult(null, 0, staged.skipped, false, rejected = true)
+        val ids = HashMap<String, String>().apply { put("", topId) }
+        var restored = 0
+        val skipped = staged.skipped
+        try {
+            for (path in staged.folders) {
+                if (stop()) throw InterruptedException()
+                val parentId = ids.getValue(path.substringBeforeLast('/', ""))
+                ids[path] = checkNotNull(mkdir(parentId, path.substringAfterLast('/')))
+            }
+            for ((i, path) in staged.documents.withIndex()) {
+                if (stop()) throw InterruptedException()
+                val fileName = path.substringAfterLast('/')
+                progress(com.xnotes.platform.PdfBatch.Progress(i, staged.documents.size, fileName, 0, 0))
+                val parentId = ids[path.substringBeforeLast('/', "")]
+                val mime = if (fileName.endsWith(".pdf", ignoreCase = true)) "application/pdf" else "application/octet-stream"
+                val made = createNoteFile(treeUri, checkNotNull(parentId), fileName, mime) { out ->
+                    java.io.File(staged.root, path).inputStream().use { input ->
+                        input.copyTo(com.xnotes.platform.CancellableOutputStream(out, stop))
+                    }
+                }
+                if (stop()) throw InterruptedException()
+                checkNotNull(made)
+                restored++
+            }
+        } catch (_: Exception) {
+            // Half a restore is worse than none: the new folder goes; nothing outside it was touched.
+            runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, topId)) }
+            return RestoreResult(null, 0, staged.skipped, cancelled = stop(), rejected = !stop())
+        }
+        return RestoreResult(folderName, restored, skipped, cancelled = false, rejected = false)
+    }
+
     /** [e] as a batch export sees it: a folder carries everything under it, as the explorer lists it. IO. */
-    private fun exportNode(treeUri: String, e: BrowseEntry, stop: () -> Boolean, seen: MutableSet<String> = HashSet()): com.xnotes.core.util.ExportZip.Node {
+    private fun exportNode(treeUri: String, e: BrowseEntry, stop: () -> Boolean, seen: MutableSet<String> = HashSet(), strict: Boolean = false, depth: Int = 0): com.xnotes.core.util.ExportZip.Node {
         val key = documentKey(e.documentUri)
         val children = if (e.isDir && seen.add(key) && !stop()) {
-            runCatching { browseChildren(treeUri, browseDocId(e.documentUri)) }.getOrDefault(emptyList())
-                .map { exportNode(treeUri, it, stop, seen) }
+            if (strict) require(depth < 64)
+            browseChildren(treeUri, browseDocId(e.documentUri), strict)
+                .map { exportNode(treeUri, it, stop, seen, strict, depth + 1) }
         } else {
             emptyList()
         }
@@ -11282,4 +11492,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             com.xnotes.platform.PdfExports.kick()
         }
     }
+}
+
+/** The forms a document exports to; [PDF_A4] is a board's only. [extension] names the file, [mime] the save picker's type. */
+enum class ExportForm(val extension: String, val mime: String) {
+    PDF("pdf", "application/pdf"),
+    PDF_A4("pdf", "application/pdf"),
+    PNG("png", "image/png"),
+    JPEG("jpg", "image/jpeg"),
 }
