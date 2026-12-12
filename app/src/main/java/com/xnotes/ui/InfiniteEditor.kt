@@ -118,6 +118,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onWetStroke = { publishWetStroke(it) },
         onCommitStroke = { commitStroke(it) },
         onScribbleErase = { stroke, taken -> commitScribbleErase(stroke, taken) },
+        publishTogether = { scene.batch(it) },
         onEraseBegin = { EraseSession(document) },
         onEraseEnd = { commitErase(it) },
         onEraseLifted = { maybeSwitchBackAfterErase() },

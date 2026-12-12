@@ -1,5 +1,8 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.xnotes.core.model.PagePattern
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -308,6 +311,7 @@ internal fun FocusLibrary(
     when (creating) {
         CreateKind.BOARD, CreateKind.FOLDER -> {
             val isFolder = creating == CreateKind.FOLDER
+            var paper by remember { mutableStateOf(editor.newCanvasBackground?.pattern ?: PagePattern.GRID) }
             NameDialog(
                 title = stringResource(if (isFolder) R.string.new_folder else R.string.focus_new_board),
                 initial = if (isFolder) "" else remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) },
@@ -322,12 +326,17 @@ internal fun FocusLibrary(
                             if (ok) { creating = null; refresh++ } else fieldError = res.getString(R.string.err_create_folder)
                         } else {
                             // As in the prototype, a new board opens straight away.
-                            val uri = withContext(Dispatchers.IO) { editor.createBlankCanvasFile(root, currentDocId, n) }
+                            val uri = withContext(Dispatchers.IO) { editor.createBlankCanvasFile(root, currentDocId, n, paper) }
                             if (uri != null) { creating = null; refresh++; calls.openFile(uri) } else fieldError = res.getString(R.string.err_create_canvas)
                         }
                     }
                 },
                 onDismiss = { creating = null },
+                extra = {
+                    if (!isFolder) @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PagePattern.entries.forEach { p -> PanelChip(stringResource(patternLabel(p)), selected = p == paper) { paper = p } }
+                    }
+                },
             )
         }
         CreateKind.NOTE -> if (editor.pendingImport == null && !editor.importing) {

@@ -80,6 +80,8 @@ class InfiniteInteraction(
     private val onCommitStroke: (Stroke) -> Unit = {},
     /** Pen up on a scribble over ink: take what it touched off, the scribble with it. */
     private val onScribbleErase: (Stroke, List<CanvasItem>) -> Unit = { _, _ -> },
+    /** Run edits so the screen gets them all at once, never a stroke gone with its pieces still to come. */
+    private val publishTogether: (() -> Unit) -> Unit = { it() },
     /** Begin an eraser drag; the host owns the document and the undo stack. */
     private val onEraseBegin: () -> EraseSession? = { null },
     /** The eraser drag ended: push its single undo command. */
@@ -1913,7 +1915,7 @@ class InfiniteInteraction(
         val cards = itemsIn(Rect(content.x - r, content.y - r, r * 2, r * 2)).filter { CanvasCards.isCard(it) && !it.locked }
         cards.forEach { it.locked = true }
         try {
-            session.erase(content.x, content.y, r, areaErase())
+            publishTogether { session.erase(content.x, content.y, r, areaErase()) }
         } finally {
             cards.forEach { it.locked = false }
         }

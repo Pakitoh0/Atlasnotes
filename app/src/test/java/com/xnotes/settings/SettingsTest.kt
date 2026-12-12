@@ -19,7 +19,7 @@ class SettingsTest {
         val s = Settings.fromJson(JSONObject())
         assertEquals(InkPalette.dark, s.toolbarColorsDark)
         assertEquals(InkPalette.light, s.toolbarColorsLight)
-        assertEquals(5, s.toolbarColorCount)
+        assertEquals(6, s.toolbarColorCount)
         assertEquals(0, s.activeColor)
         assertEquals(1.0, s.renderScale, 1e-9)
         assertFalse(s.sidebarVisible)
@@ -323,8 +323,8 @@ class SettingsTest {
         assertEquals(InkPalette.dark.size, InkPalette.light.size)
     }
 
-    @Test fun toolbarColorCountDefaultsToFive() {
-        assertEquals(5, Settings.fromJson(JSONObject()).toolbarColorCount)
+    @Test fun toolbarColorCountDefaultsToSix() {
+        assertEquals(6, Settings.fromJson(JSONObject()).toolbarColorCount)
     }
 
     @Test fun toolbarColorCountRoundTripsAndClamps() {

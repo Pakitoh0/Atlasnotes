@@ -33,4 +33,7 @@ object InkPalette {
 
     /** Most swatches the toolbar can show; one per preset. */
     val MAX_SWATCHES = dark.size
+
+    /** AtlasNotes (owner): the bar never shows more than this many; the settings file may still hold more. */
+    const val BAR_SWATCHES = 6
 }

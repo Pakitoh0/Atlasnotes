@@ -2496,6 +2496,8 @@ internal fun NameDialog(
     /** A second way to confirm, beside [confirmLabel], for a name that can be put to two uses. */
     secondLabel: String? = null,
     onSecond: (String) -> Unit = {},
+    /** Choices that go with the name, under the field. */
+    extra: @Composable () -> Unit = {},
 ) {
     var text by remember { mutableStateOf(TextFieldValue(initial, selection = TextRange(0, initial.length))) }
     val confirm = {
@@ -2524,6 +2526,7 @@ internal fun NameDialog(
         },
     ) {
         DialogField(text, { text = it }, placeholder = placeholder, error = error, autoFocus = true, onDone = confirm, onEscape = onDismiss)
+        extra()
     }
 }
 

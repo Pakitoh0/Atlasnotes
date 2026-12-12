@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -261,18 +262,17 @@ internal fun FocusToolbar(t: FocusTools) {
                 // The toolbar's own swatches: a tap arms one, a tap on the armed one opens the picker to change it.
                 var editing by remember { mutableStateOf<Int?>(null) }
                 val change = stringResource(R.string.focus_change_color)
-                // A pick recolours only the armed pen: the other pens are pinned at the colour they draw in now.
+                // With the eraser or the lasso in hand a colour is meant for the pen last used, never for no pen at all.
+                var lastInk by remember { mutableStateOf(Tool.PEN) }
+                if (t.tool in INK_TOOLS && t.tool != lastInk) SideEffect { lastInk = t.tool }
+                val target = if (t.tool in INK_TOOLS) t.tool else lastInk
+                // A pick recolours only that pen: the other pens are pinned at the colour they draw in now.
                 fun isolate() {
                     val now = t.colors.getOrNull(t.activeColor) ?: return
-                    for (o in INK_TOOLS) {
-                        val cfg = t.host.toolConfig(o)
-                        when {
-                            o == t.tool -> if (cfg.colorOverride != null) t.host.updateToolConfig(o, cfg.copy(colorOverride = null))
-                            cfg.colorOverride == null -> t.host.updateToolConfig(o, cfg.copy(colorOverride = now))
-                        }
-                    }
+                    val pins = INK_TOOLS.associateWith { t.host.toolConfig(it).colorOverride }
+                    for ((o, pin) in pinChanges(target, pins, now)) t.host.updateToolConfig(o, t.host.toolConfig(o).copy(colorOverride = pin))
                 }
-                val own = if (t.tool in INK_TOOLS) t.host.toolConfig(t.tool).colorOverride else null
+                val own = t.host.toolConfig(target).colorOverride
                 val shownOn = if (own == null) t.activeColor else t.host.shownSwatches.indexOf(own)
                 t.host.shownSwatches.forEachIndexed { i, c ->
                     val on = i == shownOn
@@ -365,6 +365,14 @@ private val SELECTIONS = setOf(Tool.LASSO, Tool.SELECT)
 
 /** The tools that leave ink, each with its own colour. */
 private val INK_TOOLS = PEN_TOOLS + Tool.HIGHLIGHTER
+
+/** The pins a swatch tap for [target] changes: it follows the bar again, every other free pen keeps [now]. */
+internal fun pinChanges(target: Tool, pins: Map<Tool, Rgba?>, now: Rgba): Map<Tool, Rgba?> = buildMap {
+    for ((tool, pin) in pins) {
+        if (tool == target && pin != null) put(tool, null)
+        if (tool != target && pin == null) put(tool, now)
+    }
+}
 
 /** The lasso's menu: freehand or rectangle, the two selections behind the one button, then the engine's own option. */
 @Composable

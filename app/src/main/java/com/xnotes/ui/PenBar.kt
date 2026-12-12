@@ -174,7 +174,7 @@ private fun PenBar(
             ToolbarIcon(
                 XnotesIcons.plus,
                 stringResource(R.string.add_colour),
-                enabled = host.hostToolbarColorCount < InkPalette.MAX_SWATCHES,
+                enabled = host.hostToolbarColorCount < InkPalette.BAR_SWATCHES,
             ) { onAddColour() }
         }
     }

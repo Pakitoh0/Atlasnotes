@@ -55,7 +55,7 @@ data class Settings(
     /** The toolbar swatches while the app is dark, and while it is light; slot for slot partners. */
     val toolbarColorsDark: List<Rgba> = InkPalette.dark,
     val toolbarColorsLight: List<Rgba> = InkPalette.light,
-    val toolbarColorCount: Int = 5,
+    val toolbarColorCount: Int = 6,
     val toolbarLayout: ToolbarLayout = ToolbarLayout.DEFAULT,
     /** The infinite canvas's own bar. A separate layout because the two hold different items. */
     val canvasToolbarLayout: ToolbarLayout = ToolbarLayout.CANVAS_DEFAULT,
@@ -197,7 +197,7 @@ data class Settings(
                 shapeConfig = shape,
                 toolbarColorsDark = darkColors,
                 toolbarColorsLight = lightColors,
-                toolbarColorCount = o.optInt("toolbar_color_count", 5).coerceIn(1, InkPalette.MAX_SWATCHES),
+                toolbarColorCount = o.optInt("toolbar_color_count", 6).coerceIn(1, InkPalette.MAX_SWATCHES),
                 toolbarLayout = toolbarLayout(o.optJSONObject("toolbar_layout")),
                 canvasToolbarLayout = toolbarLayout(
                     o.optJSONObject("canvas_toolbar_layout"),

@@ -2975,7 +2975,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         swatchesDark = resolvedAppearance(settings.prefs) != "light"
         toolbarColors = settings.toolbarColors(swatchesDark)
         otherSwatches = settings.toolbarColors(!swatchesDark)
-        toolbarColorCount = settings.toolbarColorCount
+        toolbarColorCount = settings.toolbarColorCount.coerceAtMost(InkPalette.BAR_SWATCHES)
         toolbarLayout = settings.toolbarLayout
         canvasToolbarLayout = settings.canvasToolbarLayout
         activeColorIndex = settings.activeColor.coerceIn(0, toolbarColorCount - 1)
@@ -3232,7 +3232,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Set how many colour swatches the toolbar shows (1-15) and persist. */
     fun applyToolbarColorCount(count: Int) {
-        val c = count.coerceIn(1, InkPalette.MAX_SWATCHES)
+        val c = count.coerceIn(1, InkPalette.BAR_SWATCHES)
         toolbarColorCount = c
         infiniteOrNull?.toolbarColorCount = c
         if (activeColorIndex >= c) pickColor(c - 1)
@@ -5198,11 +5198,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** Creates a blank `.xcanvas` under [parentDocId]; returns its URI, or null. IO — call off-thread. */
-    fun createBlankCanvasFile(treeUri: String, parentDocId: String, rawName: String): String? {
+    fun createBlankCanvasFile(treeUri: String, parentDocId: String, rawName: String, pattern: PagePattern? = null): String? {
         val name = uniqueDocumentName(treeUri, parentDocId, rawName, com.xnotes.core.util.DocumentKind.CANVAS)
         return createNoteFile(treeUri, parentDocId, name) {
             val doc = com.xnotes.core.infinite.InfiniteDocument(created = System.currentTimeMillis())
             settings.newCanvasBackground?.let { bg -> doc.background = bg }
+            pattern?.let { doc.background = doc.background.copy(pattern = it) }
             canvasCodec.write(doc, it)
         }
     }

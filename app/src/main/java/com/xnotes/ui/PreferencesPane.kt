@@ -603,8 +603,8 @@ fun PreferencesPane(
                 Slider(
                     value = editor.toolbarColorCount.toFloat(),
                     onValueChange = { editor.applyToolbarColorCount(Math.round(it)) },
-                    valueRange = 1f..InkPalette.MAX_SWATCHES.toFloat(),
-                    steps = InkPalette.MAX_SWATCHES - 2,
+                    valueRange = 1f..InkPalette.BAR_SWATCHES.toFloat(),
+                    steps = InkPalette.BAR_SWATCHES - 2,
                     modifier = Modifier.width(280.dp),
                 )
                 Row(

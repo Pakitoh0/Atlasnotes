@@ -122,7 +122,7 @@ private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFull
     }
 }
 
-private fun patternLabel(p: PagePattern) = when (p) {
+internal fun patternLabel(p: PagePattern) = when (p) {
     PagePattern.NONE -> R.string.none
     PagePattern.LINES -> R.string.pattern_lines
     PagePattern.DOTS -> R.string.pattern_dots
