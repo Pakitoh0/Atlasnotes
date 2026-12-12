@@ -38,6 +38,8 @@
     "com.google.android.gms.permission.AD_ID"
   ],
   "exceptions": [
+    {"path": "app/src/main/java/com/xnotes/core/util/CanvasPaging.kt", "reason": "AN6-05: cálculo de páginas A4 al exportar pizarras", "approved": "propietario, 2026-12-12"},
+    {"path": "app/src/main/java/com/xnotes/core/util/ExportZip.kt", "reason": "AN6-06: conservar las extensiones editables y sanear nombres de la copia", "approved": "propietario, 2026-12-12"},
     {"path": "app/src/main/java/com/xnotes/gl/GeometryStore.kt", "reason": "AN4-06: clear() devuelve los búferes de un lienzo grande al cerrarlo; formato de vértices y dibujo sin cambios", "approved": "propietario, 2026-12-10"},
     {"path": "app/src/main/java/com/xnotes/core/infinite/CanvasViewport.kt", "reason": "AN4-02: el setter de zoom ignora NaN (coerceIn lo deja pasar y envenena zoom y scroll); sin cambios de formato ni de coordenadas", "approved": "propietario, 2026-12-10"},
     {

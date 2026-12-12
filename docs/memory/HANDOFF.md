@@ -1,4 +1,9 @@
 # Handoff
+
+**2026-12-12 · Fase 6 · rama `codex/fase-6`**. Revisar la PR y su CI. Con permiso para la tablet, seleccionar una carpeta sintética con nota, pizarra y PDF, crear una copia, restaurarla dos veces desde «Nuevo» y comprobar los nombres, la edición y la conservación de los originales. Cancelar otra restauración y verificar la limpieza en el proveedor. PENDIENTE. Los cambios locales de otras fases continúan en el checkout principal.
+
+## Histórico
+
 - Fecha / sesión: 2026-12-03, sesión 2
 - Rama y commit: `main` @ `efc7952` (en GitHub). AN1-04 (iconos) y la CI van en el commit de esta sesión. `plan.md` y `CLAUDE.md` fuera de git por `.gitignore`.
 - Tarea y estado: AN1-04 DONE salvo pruebas con S Pen real (propietario). CI en verde en GitHub (run 47104316822). Cambio de accesibilidad en `ui/Toolbar.kt` (estado de herramienta para TalkBack) probado en la tablet, **sin commit**.

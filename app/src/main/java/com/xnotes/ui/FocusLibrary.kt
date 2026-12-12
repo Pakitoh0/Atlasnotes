@@ -259,6 +259,7 @@ internal fun FocusLibrary(
             onNewBoard = { creating = CreateKind.BOARD },
             onNewNote = { creating = CreateKind.NOTE },
             onImportPdf = calls.importPdf,
+            onRestore = calls.restoreBackup,
         )
         Row(Modifier.weight(1f).fillMaxWidth()) {
             if (!compact) {
@@ -302,6 +303,8 @@ internal fun FocusLibrary(
                 onNewBoard = { creating = CreateKind.BOARD },
                 onNewNote = { creating = CreateKind.NOTE },
                 onImportPdf = calls.importPdf,
+                onRestore = calls.restoreBackup,
+                onBackupSelected = { calls.backup(selection.toList()) { selection.clear() } },
                 actions = actions,
             )
         }
@@ -533,7 +536,7 @@ private fun ImportDialogs(editor: Editor, root: String, docId: String, importPdf
 // --- top bar ---
 
 @Composable
-private fun TopBar(onSettings: () -> Unit, onNewBoard: () -> Unit, onNewNote: () -> Unit, onImportPdf: () -> Unit) {
+private fun TopBar(onSettings: () -> Unit, onNewBoard: () -> Unit, onNewNote: () -> Unit, onImportPdf: () -> Unit, onRestore: () -> Unit) {
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().height(TOP_BAR_HEIGHT)
@@ -552,19 +555,20 @@ private fun TopBar(onSettings: () -> Unit, onNewBoard: () -> Unit, onNewNote: ()
         var menu by remember { mutableStateOf(false) }
         Box {
             FocusButton(FocusIcons.plus, stringResource(R.string.focus_new), primary = true) { menu = true }
-            NewMenu(menu, { menu = false }, onNewNote, onNewBoard, onImportPdf)
+            NewMenu(menu, { menu = false }, onNewNote, onNewBoard, onImportPdf, onRestore)
         }
     }
 }
 
 /** What "New" makes: a note or a board, or a PDF brought in. */
 @Composable
-private fun NewMenu(expanded: Boolean, onDismiss: () -> Unit, onNote: () -> Unit, onBoard: () -> Unit, onImportPdf: () -> Unit) {
+private fun NewMenu(expanded: Boolean, onDismiss: () -> Unit, onNote: () -> Unit, onBoard: () -> Unit, onImportPdf: () -> Unit, onRestore: () -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         MenuItem(stringResource(R.string.focus_new_kind_note), XnotesIcons.note, onClick = { onDismiss(); onNote() })
         MenuItem(stringResource(R.string.focus_new_kind_board), XnotesIcons.canvas, onClick = { onDismiss(); onBoard() })
         MenuDivider()
         MenuItem(stringResource(R.string.import_pdf), XnotesIcons.importDoc, onClick = { onDismiss(); onImportPdf() })
+        MenuItem(stringResource(R.string.restore_backup_ellipsis), XnotesIcons.restore, onClick = { onDismiss(); onRestore() })
     }
 }
 
@@ -777,6 +781,8 @@ private fun LibraryBody(
     onNewBoard: () -> Unit,
     onNewNote: () -> Unit,
     onImportPdf: () -> Unit,
+    onRestore: () -> Unit,
+    onBackupSelected: () -> Unit,
     actions: BoardActions,
 ) {
     val palette = LocalPalette.current
@@ -795,6 +801,7 @@ private fun LibraryBody(
                     SelectionBar(selection.size, onClear = { actions.clearSelection() }, onSelectAll = onSelectAll) {
                         ExplorerIcon(XnotesIcons.moveToFolder, stringResource(R.string.move_to_folder), fg, onClick = onMove)
                         ExplorerIcon(XnotesIcons.share, stringResource(R.string.share), fg, enabled = selection.none { it.isDir }, onClick = onShareSelected)
+                        ExplorerIcon(XnotesIcons.database, stringResource(R.string.backup_ellipsis), fg, onClick = onBackupSelected)
                         SelectionDivider()
                         ExplorerIcon(XnotesIcons.trash, stringResource(R.string.move_to_trash), fg, onClick = onTrashSelected)
                         // What the card's old long-press menu offered, for one item at a time.
@@ -862,7 +869,7 @@ private fun LibraryBody(
             var menu by remember { mutableStateOf(false) }
             Box {
                 CreateCard { menu = true }
-                NewMenu(menu, { menu = false }, onNewNote, onNewBoard, onImportPdf)
+                NewMenu(menu, { menu = false }, onNewNote, onNewBoard, onImportPdf, onRestore)
             }
         }
     }

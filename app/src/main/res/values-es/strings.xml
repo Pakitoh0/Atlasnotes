@@ -1401,4 +1401,21 @@
     <string name="table_add_last_column">Añadir columna al final</string>
     <string name="table_remove_last_row">Quitar la última fila</string>
     <string name="table_remove_last_column">Quitar la última columna</string>
+    <!-- AN6-06: copia de seguridad de carpetas -->
+    <string name="backup_ellipsis">Copia de seguridad…</string>
+    <string name="restore_backup_ellipsis">Restaurar copia de seguridad…</string>
+    <string name="making_backup">Creando copia de seguridad…</string>
+    <string name="restoring_backup">Restaurando copia de seguridad…</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Copia guardada con %d documento.</item>
+        <item quantity="many">Copia guardada con %d documentos.</item>
+        <item quantity="other">Copia guardada con %d documentos.</item>
+    </plurals>
+    <string name="err_backup">No se pudo crear la copia de seguridad.</string>
+    <string name="nothing_to_back_up">No hay nada que copiar.</string>
+    <string name="restored_backup">Se restauraron %1$d documentos en «%2$s».</string>
+    <string name="restored_backup_skipped">Se restauraron %1$d documentos en «%2$s»; %3$d no se podían leer y se omitieron.</string>
+    <string name="err_restore_backup">No se pudo restaurar la copia. Comprueba el archivo, el espacio disponible y los permisos de la carpeta.</string>
+    <string name="restore_backup_empty">La copia no contiene documentos legibles. No se ha cambiado nada.</string>
+    <string name="restore_folder_name">Restaurado %s</string>
 </resources>

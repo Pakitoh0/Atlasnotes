@@ -91,6 +91,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.boundsInWindow
@@ -390,6 +391,7 @@ private fun EditorScreen(
     onImportConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val actionResources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     // The LaTeX renderer resolves its fonts through the composition, so this is the
     // only place it can be built; the flow reaches it through MathRendering after.
@@ -533,6 +535,39 @@ private fun EditorScreen(
     }
     val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { exportPicked(it) }
     val exportZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { exportPicked(it) }
+
+    // AN6-06: a folder backup of explorer picks, its destination chosen first like a PDF zip, and its restore.
+    var pendingFolderBackup by remember { mutableStateOf<PendingPdfs?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pending = pendingFolderBackup; pendingFolderBackup = null
+        val root = editor.browseRoot
+        if (uri == null || pending == null || root == null) return@rememberLauncherForActivityResult
+        pending.onStarted()
+        scope.launch {
+            val r = editor.backupAsync(root, pending.picked, uri.toString())
+            when {
+                r.cancelled -> null
+                r.found == 0 -> actionResources.getString(R.string.nothing_to_back_up)
+                !r.kept -> actionResources.getString(R.string.err_backup)
+                else -> actionResources.getQuantityString(R.plurals.backup_saved, r.written, r.written)
+            }?.let { editor.message = it }
+        }
+    }
+    val restoreBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val root = editor.browseRoot
+        if (uri == null || root == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val name = actionResources.getString(R.string.restore_folder_name, java.time.LocalDate.now().toString())
+            val r = editor.restoreBackupAsync(root, uri.toString(), name)
+            when {
+                r.cancelled -> null
+                r.rejected -> actionResources.getString(R.string.err_restore_backup)
+                r.folder == null -> actionResources.getString(R.string.restore_backup_empty)
+                r.skipped > 0 -> actionResources.getString(R.string.restored_backup_skipped, r.restored, r.folder, r.skipped)
+                else -> actionResources.getString(R.string.restored_backup, r.restored, r.folder)
+            }?.let { editor.message = it }
+        }
+    }
 
     // Save a copy of an explorer file (a note or a canvas) elsewhere.
     val saveCopyLauncher = rememberLauncherForActivityResult(
@@ -1011,7 +1046,7 @@ private fun EditorScreen(
                 }
             }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (intent != null) context.startActivity(Intent.createChooser(intent, context.resources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = context.getString(R.string.err_share_notes)
+                if (intent != null) context.startActivity(Intent.createChooser(intent, actionResources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = actionResources.getString(R.string.err_share_notes)
             }
         }
     }
@@ -1023,7 +1058,7 @@ private fun EditorScreen(
         if (asPdf) {
             runPdfExport(stem, shareDir = true,
                 render = { o, prog, cancel -> from.exportPagesToPdf(pages, o, prog, cancel) },
-                onReady = { temp -> runCatching { launchShare(temp, stem, "application/pdf") }.onFailure { editor.message = context.getString(R.string.err_share_pages) } })
+                onReady = { temp -> runCatching { launchShare(temp, stem, "application/pdf") }.onFailure { editor.message = actionResources.getString(R.string.err_share_pages) } })
             return
         }
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -1045,7 +1080,7 @@ private fun EditorScreen(
                 }
             }.getOrNull()
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (intent != null) context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_named, stem))) else editor.message = context.getString(R.string.err_share_pages)
+                if (intent != null) context.startActivity(Intent.createChooser(intent, actionResources.getString(R.string.share_named, stem))) else editor.message = actionResources.getString(R.string.err_share_pages)
             }
         }
     }
@@ -1172,6 +1207,11 @@ private fun EditorScreen(
                     if (lone != null) exportPdfLauncher.launch("${com.xnotes.core.util.DocumentKind.stripSuffix(lone.name)}.pdf")
                     else exportZipLauncher.launch("$name.zip")
                 },
+                onBackupPicked = { picked, onStarted ->
+                    pendingFolderBackup = PendingPdfs(picked, onStarted)
+                    backupLauncher.launch("AtlasNotes-${java.time.LocalDate.now()}.${com.xnotes.platform.FolderBackup.EXTENSION}")
+                },
+                onRestoreBackup = { restoreBackupLauncher.launch(arrayOf("*/*")) },
                 onImportTemplate = { importTemplateLauncher.launch(arrayOf("*/*")) },
                 onTemplateFromImage = { kind ->
                     pendingTemplateKind = kind
@@ -1217,7 +1257,7 @@ private fun EditorScreen(
                 onTakePhoto = { pane -> takePhoto(pane) },
                 onShareImage = { file ->
                     runCatching { launchShare(file, file.nameWithoutExtension, "image/png") }
-                        .onFailure { editor.message = context.getString(R.string.err_share_image) }
+                        .onFailure { editor.message = actionResources.getString(R.string.err_share_image) }
                 },
                 onOpenFile = { _, uri -> openTreeFile(uri) },
                 onAddStickers = { addStickersLauncher.launch(arrayOf("image/*")) },
@@ -1237,8 +1277,8 @@ private fun EditorScreen(
                                 java.io.File(dir, audioFileName(item)).also { item.audio.file.copyTo(it, overwrite = true) }
                             }.getOrNull()
                         }
-                        if (shared == null) pane.say(context.getString(R.string.err_share_audio))
-                        else runCatching { launchShare(shared, item.name, audioMime(item.audio.ext)) }.onFailure { pane.say(context.getString(R.string.err_share_audio)) }
+                        if (shared == null) pane.say(actionResources.getString(R.string.err_share_audio))
+                        else runCatching { launchShare(shared, item.name, audioMime(item.audio.ext)) }.onFailure { pane.say(actionResources.getString(R.string.err_share_audio)) }
                     }
                 },
                 onRecordAudio = { pane ->
@@ -1477,7 +1517,7 @@ private fun EditorScreen(
             exportProgress = null   // hide at once; the job then discards the half-written temp
         })
     }
-    editor.batchExport?.let { p -> PdfBatchExportDialog(p) { editor.cancelBatchExport() } }
+    editor.batchExport?.let { p -> PdfBatchExportDialog(p, editor.batchKind) { editor.cancelBatchExport() } }
     // Either pane may be importing: a PDF inserted into its note.
     val importer = editor.takeIf { it.importing } ?: editor.secondary?.takeIf { it.importing }
     // Not while it waits on which version of a changed PDF to take: that dialog stands alone.
@@ -2194,7 +2234,7 @@ private fun PdfImportBatchDialog(done: Int, total: Int, onCancel: () -> Unit) {
  * long batch, and ignores taps beside it, so a stray one can't throw the export away.
  */
 @Composable
-private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, onCancel: () -> Unit) {
+private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, kind: com.xnotes.ui.BatchKind, onCancel: () -> Unit) {
     val canvas = com.xnotes.core.util.DocumentKind.ofName(p.name) == com.xnotes.core.util.DocumentKind.CANVAS
     val step = when {
         p.total < 0 || (p.total > 0 && p.done >= p.total) -> stringResource(R.string.export_writing_short)
@@ -2202,7 +2242,14 @@ private fun PdfBatchExportDialog(p: com.xnotes.platform.PdfBatch.Progress, onCan
         else -> null
     }
     com.xnotes.ui.ProgressDialog(
-        title = stringResource(if (p.count == 1) R.string.exporting_pdf else R.string.exporting_pdfs),
+        title = stringResource(
+            when {
+                kind == com.xnotes.ui.BatchKind.BACKUP -> R.string.making_backup
+                kind == com.xnotes.ui.BatchKind.RESTORE -> R.string.restoring_backup
+                p.count == 1 -> R.string.exporting_pdf
+                else -> R.string.exporting_pdfs
+            },
+        ),
         detail = if (p.count == 0) stringResource(R.string.preparing)
         else listOfNotNull(com.xnotes.core.util.DocumentKind.stripSuffix(p.name), step).joinToString(" · "),
         fraction = p.fraction.takeIf { p.count != 0 },

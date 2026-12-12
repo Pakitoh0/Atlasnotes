@@ -1378,4 +1378,20 @@
     <string name="table_add_last_column">Add column at end</string>
     <string name="table_remove_last_row">Remove last row</string>
     <string name="table_remove_last_column">Remove last column</string>
+    <!-- AN6-06: copia de seguridad de carpetas -->
+    <string name="backup_ellipsis">Back up…</string>
+    <string name="restore_backup_ellipsis">Restore backup…</string>
+    <string name="making_backup">Making backup…</string>
+    <string name="restoring_backup">Restoring backup…</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backed up %d document.</item>
+        <item quantity="other">Backed up %d documents.</item>
+    </plurals>
+    <string name="err_backup">Could not make the backup.</string>
+    <string name="nothing_to_back_up">Nothing to back up.</string>
+    <string name="restored_backup">Restored %1$d documents into “%2$s”.</string>
+    <string name="restored_backup_skipped">Restored %1$d documents into “%2$s”; %3$d could not be read and were left out.</string>
+    <string name="err_restore_backup">Could not restore the backup. Check the file, available space and folder permissions.</string>
+    <string name="restore_backup_empty">The backup holds no documents that can be read. Nothing was changed.</string>
+    <string name="restore_folder_name">Restored %s</string>
 </resources>

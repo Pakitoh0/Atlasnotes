@@ -1045,4 +1045,19 @@
     <string name="table_add_last_column">在末尾添加列</string>
     <string name="table_remove_last_row">删除最后一行</string>
     <string name="table_remove_last_column">删除最后一列</string>
+    <!-- AN6-06: copia de seguridad de carpetas -->
+    <string name="backup_ellipsis">备份…</string>
+    <string name="restore_backup_ellipsis">恢复备份…</string>
+    <string name="making_backup">正在创建备份…</string>
+    <string name="restoring_backup">正在恢复备份…</string>
+    <plurals name="backup_saved">
+        <item quantity="other">已备份 %d 个文档。</item>
+    </plurals>
+    <string name="err_backup">无法创建备份。</string>
+    <string name="nothing_to_back_up">没有可备份的内容。</string>
+    <string name="restored_backup">已将 %1$d 个文档恢复到“%2$s”。</string>
+    <string name="restored_backup_skipped">已将 %1$d 个文档恢复到“%2$s”；%3$d 个无法读取，已跳过。</string>
+    <string name="err_restore_backup">无法恢复备份。请检查文件、可用空间和文件夹权限。</string>
+    <string name="restore_backup_empty">备份中没有可读取的文档。未做任何更改。</string>
+    <string name="restore_folder_name">已恢复 %s</string>
 </resources>
