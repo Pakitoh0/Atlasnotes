@@ -845,7 +845,12 @@ class InfiniteInteraction(
             addStrokePoint(
                 e.getHistoricalX(idx, h).toDouble(),
                 e.getHistoricalY(idx, h).toDouble(),
-                if (drawingIsStylus) e.getHistoricalPressure(idx, h).toDouble() else 1.0,
+                if (drawingIsStylus) {
+                    PenTilt.pressure(
+                        e.getHistoricalPressure(idx, h).toDouble(),
+                        e.getHistoricalAxisValue(MotionEvent.AXIS_TILT, idx, h).toDouble(),
+                    )
+                } else 1.0,
                 e.getHistoricalEventTime(h),
                 force = false,
             )
@@ -1957,7 +1962,9 @@ class InfiniteInteraction(
     }
 
     private fun pressureOf(e: MotionEvent, index: Int): Double =
-        if (drawingIsStylus) e.getPressure(index).toDouble() else 1.0
+        if (drawingIsStylus) {
+            PenTilt.pressure(e.getPressure(index).toDouble(), e.getAxisValue(MotionEvent.AXIS_TILT, index).toDouble())
+        } else 1.0
 
     // --- pan ---
 
