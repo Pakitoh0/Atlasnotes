@@ -103,7 +103,7 @@ internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, action
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ExplorerIcon(XnotesIcons.share, stringResource(R.string.share), palette.accent.toComposeColor(), onClick = actions.share)
-                        ExplorerIcon(XnotesIcons.pdfFile, stringResource(R.string.export_pdf), palette.accent.toComposeColor(), onClick = actions.exportPdf)
+                        ExplorerIcon(XnotesIcons.pdfFile, stringResource(R.string.export_ellipsis), palette.accent.toComposeColor(), onClick = actions.exportPdf)
                         var colors by remember { mutableStateOf(false) }
                         Box {
                             ExplorerIcon(XnotesIcons.palette, stringResource(R.string.colour_code), palette.accent.toComposeColor()) { colors = true }

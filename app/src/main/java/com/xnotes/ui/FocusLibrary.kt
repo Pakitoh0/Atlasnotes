@@ -814,7 +814,7 @@ private fun LibraryBody(
                                         MenuItem(stringResource(if (fav) R.string.focus_unfavorite else R.string.focus_favorite), XnotesIcons.pin, onClick = { done { actions.favorite(one) } })
                                         MenuDivider()
                                         MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { done { actions.saveCopy(one) } })
-                                        MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { done { actions.exportPdf(one) } })
+                                        MenuItem(stringResource(R.string.export_ellipsis), XnotesIcons.pdfFile, onClick = { done { actions.exportPdf(one) } })
                                     }
                                 }
                             }

@@ -493,6 +493,25 @@ private fun EditorScreen(
         }
     }
 
+    // A board export as an image: the same temp-then-picker flow as a PDF, with an image's type and messages.
+    val exportedImage = stringResource(R.string.exported_image)
+    val errExportImage = stringResource(R.string.err_export_image)
+    fun saveImageTemp(uri: Uri?) {
+        val temp = pendingExportTemp; pendingExportTemp = null
+        if (temp != null) {
+            if (uri != null) {
+                val ok = runCatching { resolver.openOutputStream(uri)?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
+                editor.message = if (ok) exportedImage else errExportImage
+            }
+            temp.delete()
+        }
+    }
+    val savePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { saveImageTemp(it) }
+    val saveJpegLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { saveImageTemp(it) }
+    val saveImagesZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { saveImageTemp(it) }
+    // The document whose export form is being chosen; null hides the chooser.
+    var pendingExportUri by remember { mutableStateOf<String?>(null) }
+
     // Explorer picks waiting on their destination, chosen first so a big zip streams straight to it rather than through the cache.
     var pendingPdfs by remember { mutableStateOf<PendingPdfs?>(null) }
     fun exportPicked(uri: Uri?) {
@@ -847,6 +866,8 @@ private fun EditorScreen(
         stem: String,
         shareDir: Boolean,
         counting: String = "page",
+        extension: String = "pdf",
+        errorRes: Int = R.string.err_export_pdf,
         render: (java.io.OutputStream, (Int, Int) -> Unit, () -> Boolean) -> Unit,
         onReady: (java.io.File) -> Unit,
     ) {
@@ -862,7 +883,7 @@ private fun EditorScreen(
             prevJob?.join()
             val dir = java.io.File(context.cacheDir, if (shareDir) "share" else "export").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() } // keep only the file this export produces
-            val temp = java.io.File(dir, "$stem.pdf")
+            val temp = java.io.File(dir, "$stem.$extension")
             val ok = runCatching {
                 java.io.FileOutputStream(temp).use { fo ->
                     // Abort the (otherwise uninterruptible) PdfBox save the moment Cancel is tapped.
@@ -875,7 +896,7 @@ private fun EditorScreen(
                 when {
                     cancel.get() -> temp.delete()
                     ok -> onReady(temp)
-                    else -> { temp.delete(); if (exportCancel === cancel) editor.message = context.getString(R.string.err_export_pdf) }
+                    else -> { temp.delete(); if (exportCancel === cancel) editor.message = context.getString(errorRes) }
                 }
             }
         }
@@ -1134,11 +1155,7 @@ private fun EditorScreen(
                     }
                 },
                 onSaveCopyFile = { uri -> pendingSaveCopyUri = uri; saveCopyLauncher.launch("${stemOf(uri)}${kindOf(uri).suffix}") },
-                onExportFilePdf = { uri ->
-                    runPdfExport(stemOf(uri), shareDir = false, counting = countingOf(uri),
-                        render = { o, prog, cancel -> editor.exportFileToPdf(uri, o, prog, cancel) },
-                        onReady = { temp -> pendingExportTemp = temp; savePdfLauncher.launch("${stemOf(uri)}.pdf") })
-                },
+                onExportFilePdf = { uri -> pendingExportUri = uri }, // the chooser below picks the form
                 onOpenSplit = { first, second -> guardedAll { openSplit(first, second) } },
                 onShareFiles = { uris -> shareFiles(uris) },
                 onOpenBeside = { uri ->
@@ -1347,6 +1364,56 @@ private fun EditorScreen(
                 com.xnotes.ui.SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { showShareChooser = false; pendingShareUri = null }
             },
         )
+    }
+    pendingExportUri?.let { uri ->
+        val close = { pendingExportUri = null }
+        val board = remember(uri) { kindOf(uri) == com.xnotes.core.util.DocumentKind.CANVAS }
+        val start = { kind: com.xnotes.ui.ExportForm ->
+            close()
+            val stem = stemOf(uri)
+            val image = kind == com.xnotes.ui.ExportForm.PNG || kind == com.xnotes.ui.ExportForm.JPEG
+            val format = if (kind == com.xnotes.ui.ExportForm.JPEG) com.xnotes.platform.CanvasImageExporter.Format.JPEG else com.xnotes.platform.CanvasImageExporter.Format.PNG
+            runPdfExport(stem, shareDir = false,
+                counting = if (kind == com.xnotes.ui.ExportForm.PDF_A4 || (image && !board)) "page" else countingOf(uri),
+                extension = kind.extension,
+                errorRes = if (image) R.string.err_export_image else R.string.err_export_pdf,
+                render = { o, prog, cancel ->
+                    when {
+                        board -> editor.exportCanvasFile(uri, o, kind, prog, cancel)
+                        image -> editor.exportFileAsImages(uri, o, format, prog, cancel)
+                        else -> editor.exportFileToPdf(uri, o, prog, cancel)
+                    }
+                },
+                onReady = { temp ->
+                    pendingExportTemp = temp
+                    when {
+                        // A note of several pages comes back as a ZIP of one image per page.
+                        image && !board && com.xnotes.platform.PdfImages.isZip(temp) -> saveImagesZipLauncher.launch("$stem.zip")
+                        kind == com.xnotes.ui.ExportForm.PNG -> savePngLauncher.launch("$stem.png")
+                        kind == com.xnotes.ui.ExportForm.JPEG -> saveJpegLauncher.launch("$stem.jpg")
+                        else -> savePdfLauncher.launch("$stem.pdf")
+                    }
+                })
+        }
+        com.xnotes.ui.SheetDialog(
+            title = stringResource(if (board) R.string.export_board_title else R.string.export_note_title),
+            onDismiss = close,
+            width = 360.dp,
+            text = stemOf(uri),
+            gap = 8.dp,
+            foot = { com.xnotes.ui.SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { close() } },
+        ) {
+            if (board) {
+                com.xnotes.ui.DialogChoice(stringResource(R.string.export_board_pdf), stringResource(R.string.export_board_pdf_detail)) { start(com.xnotes.ui.ExportForm.PDF) }
+                com.xnotes.ui.DialogChoice(stringResource(R.string.export_board_pdf_a4), stringResource(R.string.export_board_pdf_a4_detail)) { start(com.xnotes.ui.ExportForm.PDF_A4) }
+                com.xnotes.ui.DialogChoice("PNG", stringResource(R.string.export_board_png_detail)) { start(com.xnotes.ui.ExportForm.PNG) }
+                com.xnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_board_jpeg_detail)) { start(com.xnotes.ui.ExportForm.JPEG) }
+            } else {
+                com.xnotes.ui.DialogChoice("PDF", stringResource(R.string.export_note_pdf_detail)) { start(com.xnotes.ui.ExportForm.PDF) }
+                com.xnotes.ui.DialogChoice("PNG", stringResource(R.string.export_note_png_detail)) { start(com.xnotes.ui.ExportForm.PNG) }
+                com.xnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_note_jpeg_detail)) { start(com.xnotes.ui.ExportForm.JPEG) }
+            }
+        }
     }
     pendingBackup?.let { backup ->
         com.xnotes.ui.SheetDialog(

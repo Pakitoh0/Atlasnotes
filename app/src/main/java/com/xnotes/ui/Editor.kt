@@ -7753,15 +7753,63 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         isCancelled: () -> Boolean,
         title: String,
     ) {
-        val doc = appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))
-            ?.use { canvasCodec.read(it, imageDir) } ?: return
+        exportCanvasFile(srcUri, out, ExportForm.PDF, onProgress, isCancelled, title)
+    }
+
+    /**
+     * Writes the note or PDF stored at [srcUri] to [out] as images, one per page (a ZIP when there
+     * are several). The PDF export is made first, in a temp file, and its pages rendered from there,
+     * so the images match the PDF. Progress runs twice: the PDF's pages, then the images'.
+     */
+    fun exportFileAsImages(
+        srcUri: String,
+        out: OutputStream,
+        format: com.xnotes.platform.CanvasImageExporter.Format,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+    ) {
+        val stem = com.xnotes.core.util.Paths.stem(queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()).ifEmpty { "page" }
+        val dir = java.io.File(appContext.cacheDir, "export-images").apply { mkdirs() }
+        val pdf = java.io.File.createTempFile("pages", ".pdf", dir)
         try {
-            com.xnotes.platform.CanvasPdfExporter.export(
-                appContext, doc, out,
-                doc.background.paperColor ?: state.palette.paper,
-                onProgress, isCancelled,
-                title = title.ifEmpty { doc.title },
-            )
+            java.io.FileOutputStream(pdf).use { exportFileToPdf(srcUri, it, onProgress, isCancelled) }
+            if (isCancelled()) return
+            com.xnotes.platform.PdfImages.write(pdf, out, format, stem, onProgress, isCancelled)
+        } finally {
+            pdf.delete()
+        }
+    }
+
+    /**
+     * Writes the board stored at [srcUri] to [out] as [kind]: the one-page PDF, A4 pages, or one
+     * image. Each covers the drawing plus a margin, never the infinite plane, on the board's paper.
+     */
+    fun exportCanvasFile(
+        srcUri: String,
+        out: OutputStream,
+        kind: ExportForm,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false },
+        title: String = com.xnotes.core.util.Paths.stem(queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()),
+    ) {
+        val doc = appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))
+            ?.use { canvasCodec.read(it, imageDir) } ?: error("unreadable board")
+        val paper = doc.background.paperColor ?: state.palette.paper
+        try {
+            when (kind) {
+                ExportForm.PDF -> com.xnotes.platform.CanvasPdfExporter.export(
+                    appContext, doc, out, paper, onProgress, isCancelled, title = title.ifEmpty { doc.title },
+                )
+                ExportForm.PDF_A4 -> com.xnotes.platform.CanvasPdfExporter.exportPaged(
+                    appContext, doc, out, paper, onProgress, isCancelled, title = title.ifEmpty { doc.title },
+                )
+                ExportForm.PNG -> com.xnotes.platform.CanvasImageExporter.export(
+                    doc, out, paper, com.xnotes.platform.CanvasImageExporter.Format.PNG, onProgress, isCancelled,
+                )
+                ExportForm.JPEG -> com.xnotes.platform.CanvasImageExporter.export(
+                    doc, out, paper, com.xnotes.platform.CanvasImageExporter.Format.JPEG, onProgress, isCancelled,
+                )
+            }
         } finally {
             deleteCanvasImageTemps(doc) // transient doc loaded just for export; drop its extracts
         }
@@ -11282,4 +11330,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             com.xnotes.platform.PdfExports.kick()
         }
     }
+}
+
+/** The forms a document exports to; [PDF_A4] is a board's only. [extension] names the file, [mime] the save picker's type. */
+enum class ExportForm(val extension: String, val mime: String) {
+    PDF("pdf", "application/pdf"),
+    PDF_A4("pdf", "application/pdf"),
+    PNG("png", "image/png"),
+    JPEG("jpg", "image/jpeg"),
 }
