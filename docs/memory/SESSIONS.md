@@ -1,5 +1,12 @@
 # Sesiones
 
+## 2026-12-13 · Reconocimiento local y rendimiento
+
+- Se aislaron las fases 8 y 9 sobre la base de main. Se preservó el trabajo local ajeno y se excluyó la fase 7.
+- Revisión de pizarra y ajustes con Impeccable, Android Profiler y Android Gradle Build Test. Las acciones de reconocimiento usan la selección existente, ofrecen revisión y cancelación y mantienen la tinta salvo sustitución explícita. Los perfiles de rendimiento son automáticos. No se añaden controles permanentes al editor.
+- La medición inicial reveló que el último lote de trazos podía quedar sin publicar. El ensayo exige ahora contar todos los trazos y ver tinta durante el desplazamiento. Resultados y limitaciones en [AN9](../phase-9/AN9_RENDIMIENTO.md). Pendientes S Pen real, TalkBack, temas y orientaciones.
+- Dual se incorporó a la misma PR por decisión del propietario. La cabecera de pizarra ofrece un diálogo de prueba con clave, aviso de límites y lectura por defecto. El navegador mantiene cámara propia y distingue aceptación en memoria de guardado local. Revisión de interfaz con Impeccable. [Resultados](../dual/TEST_REPORT.md).
+
 ### 2026-12-12 · AN6-06 · objetivo 0.6
 
 - Biblioteca (`FocusLibrary`, `Backstage`, `EditorActivity`) y lote en `Editor`. Revisión con `impeccable` y `android-gradle-build-test`. Crear copia desde la selección y restaurar desde «Nuevo» reutiliza menús, etiquetas y progreso cancelable sin ocupar el editor. La restauración avisa de omisiones. Se descartan copias parciales.

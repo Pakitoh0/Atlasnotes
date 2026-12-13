@@ -71,6 +71,9 @@ class InfiniteDocument(
          */
         fun onOrderChanged() {}
 
+        /** El elemento queda al final. No cambia la posición de los anteriores. */
+        fun onAppended() = onOrderChanged()
+
         /** The whole list was replaced; rebuild everything. */
         fun onReset() {}
     }
@@ -86,6 +89,7 @@ class InfiniteDocument(
 
     /** Lazily rebuilt map from item to z position, used to sort a culled query back into order. */
     private var order: IdentityHashMap<CanvasItem, Int>? = null
+    private var sharedOrder = false
 
     private var cachedContentBounds: Rect? = null
     private var contentBoundsValid = false
@@ -121,9 +125,14 @@ class InfiniteDocument(
     fun add(item: CanvasItem) {
         backing.add(item)
         index.insert(item)
-        invalidateDerived()
+        // Una sesión de borrado puede conservar el orden anterior para deshacer.
+        if (sharedOrder) order = null else order?.put(item, backing.lastIndex)
+        if (contentBoundsValid) {
+            val bounds = item.paintBounds()
+            if (bounds.isFinite()) cachedContentBounds = cachedContentBounds?.union(bounds) ?: bounds
+        }
         listener?.onItemAdded(item)
-        listener?.onOrderChanged()
+        listener?.onAppended()
     }
 
     /** Insert at a z position, clamped into range. Used by undo to restore an exact slot. */
@@ -192,8 +201,12 @@ class InfiniteDocument(
      * absent. An empty [replacements] simply removes the item.
      */
     fun replaceItem(item: CanvasItem, replacements: List<CanvasItem>): Int {
-        val at = indexOfRef(item)
-        if (at < 0) return -1
+        return replaceAt(indexOfRef(item), item, replacements)
+    }
+
+    /** Posición ya resuelta por el índice de orden antes del primer corte del evento. */
+    internal fun replaceAt(at: Int, item: CanvasItem, replacements: List<CanvasItem>): Int {
+        if (at < 0 || backing.getOrNull(at) !== item) return -1
         backing.removeAt(at)
         index.remove(item)
         listener?.onItemRemoved(item)
@@ -206,6 +219,65 @@ class InfiniteDocument(
         invalidateDerived()
         listener?.onOrderChanged()
         return at
+    }
+
+    /**
+     * Sustituye cortes ordenados por su posición antes del gesto. Se comprueba cada referencia
+     * antes de editar. En un corte denso se mueve la cola de la lista una sola vez.
+     */
+    internal fun applySplits(ascending: List<SplitCanvasItems.Split>, undo: Boolean): Boolean {
+        if (ascending.isEmpty()) return true
+        var shift = 0
+        var previous = -1
+        for (split in ascending) {
+            if (split.at <= previous) return false
+            previous = split.at
+            val start = split.at + shift
+            if (start !in 0..backing.size) return false
+            if (undo) {
+                for (i in split.fragments.indices) {
+                    if (backing.getOrNull(start + i) !== split.fragments[i]) return false
+                }
+                shift += split.fragments.size - 1
+            } else if (backing.getOrNull(start) !== split.original) return false
+        }
+        val first = ascending.first().at
+        val tail = ArrayList<CanvasItem>(backing.size - first)
+        var cursor = first
+        for (split in ascending) {
+            while (first + tail.size < split.at && undo) tail.add(backing[cursor++])
+            while (cursor < split.at && !undo) tail.add(backing[cursor++])
+            if (undo) {
+                cursor += split.fragments.size
+                tail.add(split.original)
+            } else {
+                cursor++
+                tail.addAll(split.fragments)
+            }
+        }
+        while (cursor < backing.size) tail.add(backing[cursor++])
+        backing.subList(first, backing.size).clear()
+        backing.addAll(tail)
+        invalidateDerived()
+        for (split in ascending) {
+            if (undo) {
+                for (part in split.fragments) {
+                    index.remove(part)
+                    listener?.onItemRemoved(part)
+                }
+                index.insert(split.original)
+                listener?.onItemAdded(split.original)
+            } else {
+                index.remove(split.original)
+                listener?.onItemRemoved(split.original)
+                for (part in split.fragments) {
+                    index.insert(part)
+                    listener?.onItemAdded(part)
+                }
+            }
+        }
+        listener?.onOrderChanged()
+        return true
     }
 
     /**
@@ -231,7 +303,7 @@ class InfiniteDocument(
     fun containsRef(item: CanvasItem): Boolean = backing.any { it === item }
 
     /** [containsRef] in constant time, off the order map the culling already keeps. */
-    fun holds(item: CanvasItem): Boolean = orderMap().containsKey(item)
+    fun holds(item: CanvasItem): Boolean = backing.lastOrNull() === item || orderMap().containsKey(item)
 
     fun indexOfRef(item: CanvasItem): Int = backing.indexOfFirst { it === item }
 
@@ -292,10 +364,14 @@ class InfiniteDocument(
         return acc
     }
 
+    /** El mapa se sustituye, nunca se muta, al cambiar la lista. */
+    internal fun positions(): Map<CanvasItem, Int> = orderMap().also { sharedOrder = true }
+
     private fun orderMap(): IdentityHashMap<CanvasItem, Int> {
         order?.let { return it }
-        val map = IdentityHashMap<CanvasItem, Int>(backing.size * 2 + 1)
+        val map = IdentityHashMap<CanvasItem, Int>(backing.size + 1)
         for (i in backing.indices) map[backing[i]] = i
+        sharedOrder = false
         order = map
         return map
     }

@@ -36,8 +36,6 @@ import com.xnotes.core.model.TapeMode
 import com.xnotes.core.shapes.ShapeKind
 import com.xnotes.core.stroke.Sample
 import com.xnotes.core.stroke.Scribble
-import com.xnotes.core.stroke.HighlighterShape
-import com.xnotes.core.stroke.ShapeRecognizer
 import com.xnotes.core.stroke.Stabilizer
 import com.xnotes.core.stroke.StrokeSimplify
 import com.xnotes.core.tape.TapeGeometry
@@ -47,6 +45,16 @@ import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import kotlin.math.exp
+
+// La publicación puede cambiar de capa durante el trazo. Consultarla después de cada movimiento.
+internal inline fun publishWetMove(
+    publish: () -> Unit,
+    wetOnFront: () -> Boolean,
+    requestRender: () -> Unit,
+) {
+    publish()
+    if (!wetOnFront()) requestRender()
+}
 
 /** What the current gesture is doing. */
 enum class CanvasPointerMode { IDLE, PAN, PINCH, DRAW, ERASE, SHAPE, BAND, LASSO, MOVE, RESIZE, ROTATE, VERTEX, POLYGON, CONNECT, JOINT, SLIDE, TAPE }
@@ -76,6 +84,8 @@ class InfiniteInteraction(
     private val configFor: (Tool) -> ToolConfig = { ToolConfig() },
     /** The wet stroke changed: re-tessellate it into the dynamic buffer, or clear it when null. */
     private val onWetStroke: (Stroke?) -> Unit = {},
+    /** Whether the wet stroke is on the front buffer, where the canvas has nothing new to draw for it. */
+    private val wetOnFront: () -> Boolean = { false },
     /** Pen up on a finished stroke: add it to the document and push the undo command. */
     private val onCommitStroke: (Stroke) -> Unit = {},
     /** Pen up on a scribble over ink: take what it touched off, the scribble with it. */
@@ -187,6 +197,19 @@ class InfiniteInteraction(
     private val stylusButtons = StylusButtonLatch()
 
     private var eraseSession: EraseSession? = null
+    private var lastErasePoint: Pt? = null
+    private val pendingErase = ArrayList<Pt>()
+    private var pendingRadius = 0.0
+    private var pendingArea = false
+    private val eraseFrame = Choreographer.FrameCallback { flushErase() }
+
+    private fun flushErase() {
+        val session = eraseSession ?: return
+        if (pendingErase.isEmpty()) return
+        choreographer.removeFrameCallback(eraseFrame)
+        publishTogether { session.sweep(pendingErase, pendingRadius, pendingArea, CanvasCards::isCard) }
+        pendingErase.clear()
+    }
 
     // The shape being dragged out with the shape tool.
     private var pendingShape: ShapeItem? = null
@@ -459,6 +482,10 @@ class InfiniteInteraction(
 
     /** Drop any in-flight gesture and stop a glide, so a document swap cannot bleed into the next. */
     fun resetGestureState() {
+        choreographer.removeFrameCallback(eraseFrame)
+        pendingErase.clear()
+        eraseSession = null
+        lastErasePoint = null
         stopFling()
         cancelLongPress()
         longPressPrevTool = null
@@ -695,6 +722,11 @@ class InfiniteInteraction(
     }
 
     private fun handlePointerUp(e: MotionEvent) {
+        if (mode == CanvasPointerMode.ERASE && e.getPointerId(e.actionIndex) == drawingPointerId) {
+            finishErase(e)
+            mode = CanvasPointerMode.IDLE
+            return
+        }
         if (mode != CanvasPointerMode.PINCH) return
         // Dropping to one finger continues as a pan from wherever that finger is, so a pinch that
         // relaxes into a drag does not jump.
@@ -726,10 +758,7 @@ class InfiniteInteraction(
         if (mode == CanvasPointerMode.PAN && panMayCommit && panWasTap(e.getX(0).toDouble(), e.getY(0).toDouble())) onCommitText()
         panMayCommit = false
         if (mode == CanvasPointerMode.DRAW) endDraw(e)
-        if (mode == CanvasPointerMode.ERASE) {
-            endErase()
-            onEraseLifted()
-        }
+        if (mode == CanvasPointerMode.ERASE) finishErase(e)
         if (mode == CanvasPointerMode.SHAPE) endShape()
         if (mode == CanvasPointerMode.TAPE) endTape()
         if (mode == CanvasPointerMode.CONNECT) endConnector()
@@ -859,14 +888,13 @@ class InfiniteInteraction(
             e.getX(idx).toDouble(), e.getY(idx).toDouble(),
             pressureOf(e, idx), e.eventTime, force = false,
         )
-        onWetStroke(liveStroke)
+        publishWetMove({ onWetStroke(liveStroke) }, wetOnFront, requestRender)
         // Real movement restarts the clock; holding within the slop lets it mature, so the snap
         // fires only once the pen has actually come to rest.
         if (dwellEligible) {
             val here = Pt(e.getX(idx).toDouble(), e.getY(idx).toDouble())
             if (here.distanceTo(dwellAnchor) > InteractionController.SHAPE_DWELL_SLOP) armDwell(here)
         }
-        requestRender()
     }
 
     private fun addStrokePoint(vx: Double, vy: Double, pressure: Double, timeMs: Long, force: Boolean) {
@@ -1838,16 +1866,7 @@ class InfiniteInteraction(
         val stroke = liveStroke ?: return
         // A steadied stroke is judged as lifting it now would leave it, out to the nib.
         val path = stroke.tip?.let { stroke.samples + it } ?: stroke.samples
-        if (path.size < InteractionController.SHAPE_MIN_SAMPLES) return
-        val rec = ShapeRecognizer.recognize(path) ?: return
-        val width = InteractionController.snappedShapeWidth(stroke)
-        val color = stroke.config.rgba // the as-drawn colour, not the alpha-scaled render one
-        val dashed = stroke.tool == Tool.DASHED // a dashed pen snaps to a dashed shape
-        val shape: CanvasItem = if (stroke.tool == Tool.HIGHLIGHTER) HighlighterShape.trace(stroke, rec) ?: return
-        else rec.toShape(
-            color, width, shapeConfig().fillFor(rec.kind, color), stroke.config.neon, stroke.config.neonStrength,
-            dashed, stroke.config.dashLength, stroke.config.dashGap,
-        )
+        val shape = snapShapeFor(stroke, path, shapeConfig()) ?: return
         // The stroke was never committed, so dropping it makes the wet ink vanish the moment it
         // snaps; the eventual pen up then commits nothing.
         liveStroke = null
@@ -1895,41 +1914,63 @@ class InfiniteInteraction(
     private fun areaErase(): Boolean = configFor(Tool.ERASER).eraseMode == EraseMode.AREA
 
     private fun beginErase(vx: Double, vy: Double) {
-        eraseSession = onEraseBegin() ?: return
+        val session = onEraseBegin() ?: return
+        eraseSession = session
         mode = CanvasPointerMode.ERASE
-        eraseAt(vx, vy)
+        val radius = eraserRadius()
+        val point = viewport.viewportToContent(Pt(vx, vy))
+        lastErasePoint = point
+        publishTogether { session.sweep(listOf(point), radius, areaErase(), CanvasCards::isCard) }
+        onEraserCursor(Pt(vx, vy), radius * viewport.zoom)
     }
 
     private fun extendErase(e: MotionEvent) {
+        val session = eraseSession ?: return
         val idx = e.findPointerIndex(drawingPointerId)
         if (idx < 0) return
-        // The historical points matter here as much as when drawing: a fast sweep that only sampled
-        // the newest event would skip over strokes between one frame and the next.
-        for (h in 0 until e.historySize) {
-            eraseAt(e.getHistoricalX(idx, h).toDouble(), e.getHistoricalY(idx, h).toDouble())
+        val radius = eraserRadius()
+        val area = areaErase()
+        val x = e.getX(idx).toDouble()
+        val y = e.getY(idx).toDouble()
+        val points = ArrayList<Pt>(e.historySize + 2)
+        lastErasePoint?.let { points.add(it) }
+        fun append(px: Double, py: Double) {
+            val point = viewport.viewportToContent(Pt(px, py))
+            if (point != points.lastOrNull()) points.add(point)
         }
-        eraseAt(e.getX(idx).toDouble(), e.getY(idx).toDouble())
+        for (h in 0 until e.historySize) {
+            append(e.getHistoricalX(idx, h).toDouble(), e.getHistoricalY(idx, h).toDouble())
+        }
+        append(x, y)
+        if (points.size < 2) return
+        // Después del primer corte denso, reconstruir como máximo una vez por fotograma.
+        if (session.denseGesture) {
+            if (radius != pendingRadius || area != pendingArea) flushErase()
+            if (pendingErase.isEmpty()) {
+                pendingRadius = radius
+                pendingArea = area
+                pendingErase.add(points.first())
+                choreographer.postFrameCallback(eraseFrame)
+            }
+            for (i in 1 until points.size) pendingErase.add(points[i])
+        } else {
+            publishTogether { session.sweep(points, radius, area, CanvasCards::isCard) }
+        }
+        lastErasePoint = points.last()
+        if (e.actionMasked == MotionEvent.ACTION_MOVE) onEraserCursor(Pt(x, y), radius * viewport.zoom)
     }
 
-    private fun eraseAt(vx: Double, vy: Double) {
-        val session = eraseSession ?: return
-        onEraserCursor(Pt(vx, vy), eraserRadius() * viewport.zoom)
-        val content = viewport.viewportToContent(Pt(vx, vy))
-        val r = eraserRadius()
-        // AtlasNotes: rubbing out ink on a sticky or a table leaves the card, so it counts as locked while this step runs.
-        val cards = itemsIn(Rect(content.x - r, content.y - r, r * 2, r * 2)).filter { CanvasCards.isCard(it) && !it.locked }
-        cards.forEach { it.locked = true }
-        try {
-            publishTogether { session.erase(content.x, content.y, r, areaErase()) }
-        } finally {
-            cards.forEach { it.locked = false }
-        }
-        requestRender()
+    private fun finishErase(e: MotionEvent) {
+        if (!InteractionController.isCancelledLift(e)) extendErase(e)
+        endErase()
+        onEraseLifted()
     }
 
     private fun endErase() {
         val session = eraseSession ?: return
+        flushErase()
         eraseSession = null
+        lastErasePoint = null
         onEraserCursor(null, 0.0)
         onEraseEnd(session)
         requestRender()

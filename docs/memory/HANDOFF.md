@@ -1,6 +1,8 @@
 # Handoff
 
-**2026-12-12 · Fase 6 · rama `codex/fase-6`**. Revisar la PR y su CI. Con permiso para la tablet, seleccionar una carpeta sintética con nota, pizarra y PDF, crear una copia, restaurarla dos veces desde «Nuevo» y comprobar los nombres, la edición y la conservación de los originales. Cancelar otra restauración y verificar la limpieza en el proveedor. PENDIENTE. Los cambios locales de otras fases continúan en el checkout principal.
+**2026-12-13 · Rama `codex/fases-8-9`**. Consultar el [informe de rendimiento](../phase-9/AN9_RENDIMIENTO.md). Antes de aceptar 0.9, resolver el coste de construir la escena completa, medir en condiciones comparables la latencia física, los plazos de presentación y el consumo, y repetir con documentos mixtos y PDF. Mantener el reconocimiento sin red. La fase 6 ya se integró. La verificación física de restauración sigue pendiente.
+
+Dual se incluye en esta misma rama. Ver [pruebas y próximos pasos](../dual/TEST_REPORT.md). No usar documentos personales hasta validar persistencia, recuperación y revocación bajo fallos.
 
 ## Histórico
 

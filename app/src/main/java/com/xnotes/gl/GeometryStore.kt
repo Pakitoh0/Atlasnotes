@@ -19,6 +19,8 @@ class BufferSlice(
     val vertexCount: Int,
     val indexOffset: Int,
     val indexCount: Int,
+    /** Cota inferior de las espinas no nulas, tras la cuantización usada por el shader. */
+    val minReach: Double = 0.0,
 )
 
 /**
@@ -100,6 +102,7 @@ class GeometryStore {
         val b = color.b.toByte()
         val a = color.a.toByte()
         val perVertex = mesh.colors?.takeIf { it.size >= vCount }
+        var minReach = Int.MAX_VALUE
         var p = vOffset * VERTEX_STRIDE
         for (i in 0 until vCount) {
             val x = mesh.positions[2 * i]
@@ -124,8 +127,12 @@ class GeometryStore {
             }
             // How far this vertex sits from its own line, quantized; the shader uses it to keep a
             // sub-pixel stroke a line rather than a shimmer.
-            vertexMirror.putShort(p + 16, quantizeOffset(mesh.offsets[2 * i]))
-            vertexMirror.putShort(p + 18, quantizeOffset(mesh.offsets[2 * i + 1]))
+            val dx = quantizeOffset(mesh.offsets[2 * i])
+            val dy = quantizeOffset(mesh.offsets[2 * i + 1])
+            vertexMirror.putShort(p + 16, dx)
+            vertexMirror.putShort(p + 18, dy)
+            val reach = maxOf(kotlin.math.abs(dx.toInt()), kotlin.math.abs(dy.toInt()))
+            if (reach != 0 && reach < minReach) minReach = reach
             p += VERTEX_STRIDE
         }
         markVertexDirty(vOffset, vCount)
@@ -138,7 +145,8 @@ class GeometryStore {
         }
         markIndexDirty(iOffset, iCount)
 
-        return BufferSlice(vOffset, vCount, iOffset, iCount)
+        val reach = if (perVertex == null && color.a == 255) minReach / OFFSET_SCALE else 0.0
+        return BufferSlice(vOffset, vCount, iOffset, iCount, reach)
     }
 
     /** Recolour a slice in place, without re-tessellating. */
@@ -181,11 +189,11 @@ class GeometryStore {
     /** Room for [vertices] and [indices] more in one step, so a bulk load does not double its way up. */
     fun reserve(vertices: Long, indices: Long) {
         // A reservation that cannot be had is not a failure: the puts behind it grow as they need to.
-        val vertexCap = vertexAllocator.reservedCapacity(vertices)
+        val vertexCap = vertexAllocator.growthForBatch(vertices)
         if (vertexCap != null && vertexCap > vertexAllocator.capacity) {
             resize(vertexMirror, vertexAllocator, vertexCap, VERTEX_STRIDE)?.let { vertexMirror = it }
         }
-        val indexCap = indexAllocator.reservedCapacity(indices)
+        val indexCap = indexAllocator.growthForBatch(indices)
         if (indexCap != null && indexCap > indexAllocator.capacity) {
             resize(indexMirror, indexAllocator, indexCap, INDEX_STRIDE)?.let { indexMirror = it }
         }
@@ -386,3 +394,7 @@ class GeometryStore {
         fun chunkIndex(v: Double): Double = CanvasProjection.chunkIndex(v)
     }
 }
+
+/** La reserva ya incluye margen. No copiar ambos espejos al consumir parte de ese margen. */
+internal fun SlotAllocator.growthForBatch(count: Long): Int? =
+    if (count <= capacity - end) null else reservedCapacity(count)

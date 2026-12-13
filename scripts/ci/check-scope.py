@@ -12,7 +12,7 @@ Salida: 0 PASS, 1 FAIL, 2 error (base inexistente, política ilegible).
 """
 import argparse
 import json
-import re
+import xml.etree.ElementTree as ET
 import subprocess
 import sys
 
@@ -39,6 +39,19 @@ def matches(path, prefixes):
     return any(path == p or (p.endswith("/") and path.startswith(p)) for p in prefixes)
 
 
+def permissions(repo, revision):
+    root = ET.fromstring(git(repo, "show", f"{revision}:{MANIFEST}"))
+    active, removed = set(), set()
+    for node in root:
+        if node.tag not in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m"):
+            continue
+        name = node.get("{http://schemas.android.com/apk/res/android}name")
+        if name:
+            removing = node.get("{http://schemas.android.com/tools}node") == "remove"
+            (removed if removing else active).add(name)
+    return active, removed
+
+
 def check(repo, base, head, policy):
     """Devuelve (fallos, revisiones)."""
     exceptions = {e["path"] for e in policy.get("exceptions", [])}
@@ -53,9 +66,21 @@ def check(repo, base, head, policy):
                 review.append(f"{status} {p}")
         if status in "DR" and matches(paths[0], policy["no_delete"]):
             fail.append(f"{status} {paths[0]}: no se puede borrar ni renombrar")
-    diff = git(repo, "diff", f"{base}...{head}", "--", MANIFEST).decode()
-    for perm in re.findall(r'^\+.*<uses-permission[^>]*android:name="([^"]+)"', diff, re.M):
-        (fail if perm in policy["forbidden_permissions"] else review).append(f"permiso nuevo {perm}")
+    if git(repo, "diff", "--name-only", f"{base}...{head}", "--", MANIFEST):
+        try:
+            ancestor = git(repo, "merge-base", base, head).decode().strip()
+            previous, old_removals = permissions(repo, ancestor)
+            current, removals = permissions(repo, head)
+        except (ET.ParseError, subprocess.CalledProcessError):
+            fail.append("No se pudo verificar el manifiesto")
+        else:
+            for perm in sorted(current - previous):
+                (fail if perm in policy["forbidden_permissions"] else review).append(f"permiso nuevo {perm}")
+            for perm in sorted(removals - old_removals):
+                review.append(f"permiso retirado {perm}")
+            for perm in sorted(old_removals - removals):
+                if perm in policy["forbidden_permissions"]:
+                    fail.append(f"se retiró la exclusión de {perm}")
     return fail, review
 
 

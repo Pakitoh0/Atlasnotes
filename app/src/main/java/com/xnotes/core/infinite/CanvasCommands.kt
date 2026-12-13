@@ -129,11 +129,15 @@ class SplitCanvasItems(
 
     class Split(val at: Int, val original: CanvasItem, val fragments: List<CanvasItem>)
 
+    private val batch = if (splits.size >= 16) splits.asReversed() else null
+
     override fun redo() {
+        if (batch != null && doc.applySplits(batch, undo = false)) return
         for (split in splits) doc.replaceItem(split.original, split.fragments)
     }
 
     override fun undo() {
+        if (batch != null && doc.applySplits(batch, undo = true)) return
         // Reverse order, so each recorded slot is read against the state it was captured in.
         for (split in splits.asReversed()) doc.restoreItem(split.original, split.fragments, split.at)
     }

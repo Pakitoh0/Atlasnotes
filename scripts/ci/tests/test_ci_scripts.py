@@ -35,7 +35,7 @@ class ScopeGuard(unittest.TestCase):
             "app/src/main/java/com/xnotes/format/Serializer.kt": "class Serializer\n",
             "app/src/main/res/drawable/ic_stroke_regular.xml": "<vector/>\n",
             "ci/policy.json": "{}\n",
-            MANIFEST: '<manifest>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>\n',
+            MANIFEST: '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>\n',
         }
         for path, text in files.items():
             self.write(path, text)
@@ -81,11 +81,31 @@ class ScopeGuard(unittest.TestCase):
         self.assertIn("format/Serializer.kt", r.stdout)
 
     def test_internet_permission_fails(self):
-        self.write(MANIFEST, '<manifest>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
+        self.write(MANIFEST, '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
                              '    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>\n')
         r = self.commit_and_check()
         self.assertEqual(r.returncode, 1)
         self.assertIn("INTERNET", r.stdout)
+
+    def test_permission_removal_is_reviewed(self):
+        self.write(MANIFEST, """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+            xmlns:tools="http://schemas.android.com/tools">
+            <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+            </manifest>""")
+        result = self.commit_and_check()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("permiso retirado android.permission.INTERNET", result.stdout)
+
+    def test_removal_cannot_hide_active_permission(self):
+        self.write(MANIFEST, """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+            xmlns:tools="http://schemas.android.com/tools">
+            <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+            <uses-permission-sdk-23
+                android:name="android.permission.INTERNET" />
+            </manifest>""")
+        result = self.commit_and_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("permiso nuevo android.permission.INTERNET", result.stdout)
 
     def test_guard_change_needs_review_but_passes(self):
         self.write("ci/policy.json", '{"block": []}\n')
