@@ -333,11 +333,13 @@ class EditorActivity : ComponentActivity() {
     // Playback never goes on with xnotes off screen; a split window that only lost focus is still on it.
     override fun onStart() {
         super.onStart()
+        com.xnotes.performance.Workload.sample(applicationContext)
         editor?.returnedToApp()
     }
 
     override fun onStop() {
         super.onStop()
+        com.xnotes.formula.FormulaRuntime.trim()
         com.xnotes.ui.AudioPlayback.pause()
         // The last moment Android lets a foreground service start, which a PDF's export runs under.
         editor?.leftApp()
@@ -351,9 +353,11 @@ class EditorActivity : ComponentActivity() {
         if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
             com.xnotes.platform.PdfiumDocument.trimAll()
             com.xnotes.platform.ImageDecoder.trim()
+            com.xnotes.formula.FormulaRuntime.trim()
         }
         // Hiding the UI is no reason to unload a tab; only memory running low is.
         if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
+            com.xnotes.performance.Workload.pressure()
             editor?.tabs?.trim()
         }
     }

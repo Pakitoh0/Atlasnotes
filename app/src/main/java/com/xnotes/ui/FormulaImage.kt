@@ -1,0 +1,39 @@
+package com.xnotes.ui
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.util.Log
+import com.xnotes.core.geometry.Rect
+import com.xnotes.core.model.Rgba
+import com.xnotes.platform.MathRendering
+import java.io.ByteArrayOutputStream
+
+/** La vista previa y la imagen insertada proceden del mismo renderizado. */
+internal class FormulaImage(val bitmap: Bitmap, val png: ByteArray) {
+    companion object {
+        fun render(latex: String, darkPaper: Boolean): FormulaImage? {
+            val color = if (darkPaper) Rgba(255, 255, 255) else Rgba(0, 0, 0)
+            val start = SystemClock.elapsedRealtime()
+            val (bitmap, _) = MathRendering.formulaBitmap(latex, 40.0, color, true) ?: return null
+            val painted = SystemClock.elapsedRealtime()
+            val output = ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) return null
+            Log.i("AtlasNotes", "F19 renderMs=${painted - start} pngMs=${SystemClock.elapsedRealtime() - painted}")
+            return FormulaImage(bitmap, output.toByteArray())
+        }
+    }
+}
+
+internal fun formulaRect(ink: Rect, visible: Rect, aspect: Double, gap: Double): Rect {
+    val h = minOf(ink.h.coerceAtLeast(gap * 3), visible.h * 0.4, visible.w * 0.75 / aspect)
+    val w = h * aspect
+    val right = ink.right + gap
+    val below = ink.bottom + gap
+    val x = if (right + w <= visible.right) right else ink.centerX - w / 2
+    val y = when {
+        right + w <= visible.right -> ink.centerY - h / 2
+        below + h <= visible.bottom -> below
+        else -> ink.top - gap - h
+    }
+    return Rect(x.coerceIn(visible.left, visible.right - w), y.coerceIn(visible.top, visible.bottom - h), w, h)
+}

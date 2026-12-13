@@ -59,7 +59,10 @@ class SpeedWidthsTest {
         for (piece in pieces) {
             assertTrue(piece.keepsSpeedWidths)
             val pg = piece.geometry()
-            for (k in 0 until piece.sampleCount) assertEquals(g.hw(sameMoment(s, piece, k)), pg.hw(k), 1e-6)
+            // The points made at the cut itself are not samples of the original.
+            val kept = (0 until piece.sampleCount).filter { k -> (0 until s.sampleCount).any { s.tAt(it) == piece.tAt(k) } }
+            assertTrue(kept.size >= piece.sampleCount - 2)
+            for (k in kept) assertEquals(g.hw(sameMoment(s, piece, k)), pg.hw(k), 1e-6)
         }
     }
 

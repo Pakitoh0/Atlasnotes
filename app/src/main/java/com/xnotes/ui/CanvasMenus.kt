@@ -184,6 +184,38 @@ interface SelectionMenuHost : SwatchHost {
 
     /** Put that picture in crop mode, the frame standing over it. */
     fun startCrop()
+
+    /** True when some selected stroke reads as a shape that "Correct shapes" could propose. */
+    fun canFixShapes(): Boolean = false
+
+    /** True while a shape correction is shown for the user to apply or cancel. */
+    val fixingShapes: Boolean get() = false
+
+    /** Show the shapes the selected strokes read as, over them, without changing anything yet. */
+    fun proposeShapeFix() {}
+
+    /** Swap the strokes for the proposed shapes as one undo step, or drop the proposal unchanged. */
+    fun settleShapeFix(apply: Boolean) {}
+
+    val handwriting: HandwritingState? get() = null
+    fun canReadHandwriting(): Boolean = false
+    fun readHandwriting() {}
+    fun closeHandwriting() {}
+    fun applyHandwriting(text: String, replace: Boolean) {}
+
+    /** F19: whether the selection holds ink to read as a formula, with the model in place. */
+    fun canReadFormula(): Boolean = false
+
+    /** The formula being read or just read, shown in its own dialog; null when none. */
+    val formulaReading: FormulaReading? get() = null
+
+    fun readFormula() {}
+
+    /** Closes the dialog, stopping a reading still under way. */
+    fun closeFormula() {}
+
+    val formulaDarkPaper: Boolean get() = false
+    fun insertFormula(png: ByteArray, width: Int, height: Int): Boolean = false
 }
 
 /**
@@ -199,6 +231,8 @@ fun SelectionMenu(
     onShareAudio: ((com.xnotes.core.model.AudioItem) -> Unit)? = null,
     onShareImage: ((java.io.File) -> Unit)? = null,
 ) {
+    HandwritingDialog(host)
+    FormulaDialog(host)
     val rect = host.selectionMenuRect ?: return
     val palette = LocalPalette.current
     val density = LocalDensity.current
@@ -226,6 +260,19 @@ fun SelectionMenu(
     val yDp = with(density) { yPx.toDp() }
 
     CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+        // A shape correction on show asks for an answer before anything else.
+        if (host.fixingShapes) {
+            Row(
+                modifier = Modifier
+                    .offset(xDp, yDp)
+                    .floatingBar()
+                    .padding(horizontal = BAR_END),
+            ) {
+                ActionIcon(XnotesIcons.close, stringResource(R.string.shape_fix_cancel)) { host.settleShapeFix(apply = false) }
+                ActionIcon(XnotesIcons.check, stringResource(R.string.shape_fix_apply)) { host.settleShapeFix(apply = true) }
+            }
+            return@CompositionLocalProvider
+        }
         Row(
             modifier = Modifier
                 .offset(xDp, yDp)
@@ -287,6 +334,15 @@ fun SelectionMenu(
                     }
                     if (host.canLabelSelection()) {
                         MenuItem(stringResource(R.string.shape_label), XnotesIcons.text) { overflowOpen = false; host.labelSelection() }
+                    }
+                    if (host.canFixShapes()) {
+                        MenuItem(stringResource(R.string.shape_fix), XnotesIcons.magicWand) { overflowOpen = false; host.proposeShapeFix() }
+                    }
+                    if (host.canReadHandwriting()) {
+                        MenuItem(stringResource(R.string.ink_title), XnotesIcons.text) { overflowOpen = false; host.readHandwriting() }
+                    }
+                    if (host.canReadFormula()) {
+                        MenuItem(stringResource(R.string.formula_read), XnotesIcons.textBox) { overflowOpen = false; host.readFormula() }
                     }
                     if (host.canRerouteSelection()) {
                         MenuItem(stringResource(R.string.connector_reroute), XnotesIcons.magicWand) { overflowOpen = false; host.rerouteSelection() }

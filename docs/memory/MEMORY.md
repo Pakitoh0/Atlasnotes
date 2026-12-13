@@ -1,5 +1,9 @@
 # Memoria del proyecto (hechos estables y decisiones)
 
+## Fases 8 y 9
+
+El reconocimiento usa modelos locales importados fuera del APK. No se permite telemetría ni acceso a red. La variante debug con `-PatlasLab` usa el paquete separado `local.atlasnotes.app.lab`. La prueba de rendimiento solo debe utilizar pizarras sintéticas con permiso del propietario.
+
 El contenedor de copias de carpetas es `.atlasnotes` v1. Conserva los bytes y extensiones de los documentos. El contrato se mantiene en [FORMAT.md](../FORMAT.md).
 
 ## Hechos

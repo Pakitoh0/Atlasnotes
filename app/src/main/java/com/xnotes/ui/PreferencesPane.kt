@@ -694,6 +694,8 @@ fun PreferencesPane(
                     TextButton(onClick = { onBackup(true) }) { Text(stringResource(R.string.export_settings), fontSize = 13.sp) }
                     TextButton(onClick = { onBackup(false) }) { Text(stringResource(R.string.import_settings), fontSize = 13.sp) }
                 }
+                HandwritingSettings()
+                FormulaModelSettings()
             }
             Spacer(Modifier.size(8.dp))
         }

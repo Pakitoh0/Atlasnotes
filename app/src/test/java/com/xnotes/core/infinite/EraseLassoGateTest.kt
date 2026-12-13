@@ -46,9 +46,9 @@ class EraseLassoGateTest {
     private fun square(l: Double, t: Double, size: Double) =
         listOf(Pt(l, t), Pt(l + size, t), Pt(l + size, t + size), Pt(l, t + size))
 
-    // --- (1) partial erase keeps exact samples ---
+    // --- (1) partial erase keeps the samples outside and cuts at the circle ---
 
-    @Test fun erasingTheMiddleKeepsOnlyOriginalSamplesInOrder() {
+    @Test fun erasingTheMiddleKeepsTheSamplesOutsideAndCutsAtTheCircle() {
         val stroke = line(100, y = 7.0)
         val doc = docOf(line(10, y = 50.0), stroke, line(10, y = 90.0))
         val before = doc.items.toList()
@@ -59,9 +59,8 @@ class EraseLassoGateTest {
         val frags = doc.items.filterIsInstance<Stroke>().filter { it !== stroke && ys(it).all { y -> y == 7.0 } }
         assertEquals(2, frags.size)
         val kept = frags.flatMap { xs(it) }
-        val expected = original.filter { Math.abs(it - 50.0) > 12.0 }
-        assertEquals("no sample invented, none lost outside the circle, order kept", expected, kept)
-        assertTrue(kept.all { it in original })
+        val expected = (original.filter { Math.abs(it - 50.0) > 12.0 } + listOf(38.0, 62.0)).sorted()
+        assertEquals("none lost outside the circle, the cut ends the only new ones, order kept", expected, kept)
         assertEquals(kept.sorted(), kept)
         assertTrue("fragments sit where the original was, between its neighbours",
             doc.items.indexOf(frags[0]) == 1 && doc.items.indexOf(frags[1]) == 2 && doc.itemCount == 4)

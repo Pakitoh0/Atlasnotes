@@ -25,6 +25,11 @@ object SystemClipboard {
         return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
     }
 
+    /** Makes [text] the primary clip. */
+    fun putText(context: Context, text: String, label: String) {
+        manager(context)?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    }
+
     /** SVG markup sitting on the clipboard as plain text (copied source), as insertable bytes. */
     private fun svgBytes(clip: android.content.ClipData): ByteArray? {
         val text = clip.getItemAt(0).text?.toString() ?: return null

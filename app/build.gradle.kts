@@ -26,8 +26,8 @@ android {
         applicationId = "local.atlasnotes.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 3
+        versionName = "0.9.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -72,7 +72,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = if (providers.gradleProperty("atlasLab").isPresent) ".lab" else ".debug"
+            manifestPlaceholders["probeTarget"] = "local.atlasnotes.app" + applicationIdSuffix
             versionNameSuffix = "-debug"
         }
         release {
@@ -101,6 +102,14 @@ android {
     // Lists every values-* translation in the manifest so Android 13+ offers a per-app language.
     androidResources {
         generateLocaleConfig = true
+    }
+
+    // ONNX Runtime ships four ABIs (~15 MB each); keep arm64 only, the tablets' ABI. Elsewhere the
+    // formula recogniser fails to load and its menu entry stays hidden.
+    packaging {
+        jniLibs {
+            excludes += listOf("lib/armeabi-v7a/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so", "lib/x86/libonnxruntime*.so")
+        }
     }
 
     // Errores heredados de XNotes congelados (TD-05): lint sigue fallando con cualquier error nuevo.
@@ -141,6 +150,8 @@ dependencies {
     implementation(libs.latex.base)
     implementation(libs.latex.parser)
     implementation(libs.latex.renderer)
+    // Fase 8 (F19): fórmulas manuscritas a LaTeX en el dispositivo, sin red. Solo arm64 (ver packaging).
+    implementation(libs.onnxruntime.android)
     implementation(libs.bundles.commonmark)
     debugImplementation(libs.androidx.ui.tooling)
 

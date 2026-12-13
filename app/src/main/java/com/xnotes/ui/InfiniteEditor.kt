@@ -68,6 +68,8 @@ import com.xnotes.core.vector.VectorMesher
 import com.xnotes.gl.CanvasScene
 import com.xnotes.gl.InfiniteCanvasView
 import com.xnotes.ui.theme.Palette
+import com.xnotes.performance.WorkBudget
+import com.xnotes.performance.Workload
 
 /**
  * The infinite canvas's orchestrator, mirroring [Editor]'s role for the paged notebook: it owns the
@@ -113,13 +115,18 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         requestRender = { view.publish() },
         onViewChanged = { onViewChanged() },
         onPinchEngaged = { zoomPillShown++ },
-        setInteractive = { active, linger -> view.setInteractive(active, linger) },
+        setInteractive = { active, linger -> view.setInteractive(active, linger && Workload.current != WorkBudget.SAVING) },
         configFor = { configFor(it) },
         onWetStroke = { publishWetStroke(it) },
+        wetOnFront = { frontInk },
         onCommitStroke = { commitStroke(it) },
         onScribbleErase = { stroke, taken -> commitScribbleErase(stroke, taken) },
-        publishTogether = { scene.batch(it) },
-        onEraseBegin = { EraseSession(document) },
+        publishTogether = ::publishErase,
+        onEraseBegin = {
+            EraseSession(document).apply {
+                onMeshPrepared = { stroke, mesh -> eraseMeshes[stroke] = mesh }
+            }
+        },
         onEraseEnd = { commitErase(it) },
         onEraseLifted = { maybeSwitchBackAfterErase() },
         onEraserCursor = { at, radius -> view.setEraserCursor(at, radius) },
@@ -284,8 +291,15 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             itemsRevision++
             // Drop any mesh job still running for it, so its result cannot file the record again.
             if (item is ImageItem) vectorMeshGen.remove(item)
+            // El historial conserva las muestras. La cinta se puede reconstruir al deshacer.
+            if (item is Stroke && item.finished) item.releaseGeometry()
             scene.remove(item)
             if (item === AudioPlayback.session?.item) AudioPlayback.closeIfGone(this@InfiniteEditor)
+        }
+
+        override fun onAppended() {
+            // CanvasScene asigna la siguiente posición al dar de alta la malla.
+            view.publish()
         }
 
         override fun onOrderChanged() {
@@ -309,7 +323,10 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     init {
-        view.input = { interaction.onTouch(it) }
+        view.input = {
+            if (it.actionMasked == android.view.MotionEvent.ACTION_DOWN) Workload.sample(appContext, interacting = true)
+            interaction.onTouch(it)
+        }
         view.genericMotion = { interaction.onGenericMotion(it) }
         view.hover = { interaction.onHover(it) }
         view.afterLayout = { applyInitialView() }
@@ -342,7 +359,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             if (!pushVectorImage(item)) scene.upsertImage(item, item.paintBounds())
             return
         }
-        val meshed = ItemMesher.mesh(item)
+        val meshed = (if (item is Stroke) eraseMeshes.remove(item) else null) ?: ItemMesher.mesh(item)
         if (meshed == null || meshed.isEmpty) {
             scene.remove(item)
             return
@@ -411,6 +428,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     /** Re-tessellate the whole document, after a load or a wholesale list replacement. */
     private fun rebuildScene() {
+        Workload.sample(appContext)
         scene.reset()
         vectorMeshGen.clear()
         pushChunk(document.items.toList(), 0, ++sceneBuild)
@@ -420,16 +438,29 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     private var sceneBuild = 0
 
     /**
-     * Mesh [items] from [from] on, [SCENE_CHUNK] at a time, each chunk only once a frame has taken the
+     * Mesh [items] from [from] on, one bounded chunk at a time, each chunk only once a frame has taken the
      * one before: every mesh of a huge canvas held at once runs the heap out before the GL thread sees one.
      */
     private fun pushChunk(items: List<CanvasItem>, from: Int, build: Int) {
         if (build != sceneBuild) return
-        val to = minOf(from + SCENE_CHUNK, items.size)
+        val to = minOf(from + Workload.current.chunk, items.size)
         // A later chunk runs after edits may have landed, so what was erased meanwhile stays out.
-        scene.batch { for (i in from until to) if (from == 0 || document.holds(items[i])) pushItem(items[i]) }
-        scene.setOrder(document.items)
-        if (to < items.size) view.publishThen { mainHandler.post { pushChunk(items, to, build) } }
+        scene.batch {
+            for (i in from until to) {
+                val item = items[i]
+                if (from != 0 && !document.holds(item)) continue
+                pushItem(item)
+                // La escena ya tiene sus triángulos. Las muestras y los límites siguen en el trazo.
+                if (item is Stroke && item.finished) item.releaseGeometry()
+            }
+        }
+        if (to < items.size) {
+            view.publishThen { mainHandler.post { pushChunk(items, to, build) } }
+        } else {
+            // Una edición intercalada puede haber cambiado el orden durante la carga.
+            scene.setOrder(document.items)
+            view.publish()
+        }
     }
 
     /** Repaint the canvas with whatever the model currently says. */
@@ -748,14 +779,15 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      * The selected items alone over the canvas's paper and ruling, cut to their bounds, at twice
      * content size with the longest side capped, like the paged Screenshot tool's capture.
      */
-    private fun renderSelectionBitmap(): android.graphics.Bitmap? {
+    private fun renderSelectionBitmap(formula: Boolean = false): android.graphics.Bitmap? {
         if (selection.isEmpty) return null
         val picked = HashSet(selection.items)
-        val items = document.items.filter { it in picked }.forExport()
+        // A formula is read from its ink alone: ruling and other items only confuse the model.
+        val items = document.items.filter { it in picked && (!formula || it is Stroke) }.forExport()
         val bounds = items.map { it.paintBounds() }.reduceOrNull { a, b -> a.union(b) } ?: return null
         if (bounds.w <= 0.0 || bounds.h <= 0.0) return null
-        val maxDim = 4096.0
-        val res = minOf(2.0, maxDim / bounds.w, maxDim / bounds.h).coerceAtLeast(0.05)
+        val maxDim = if (formula) 1536.0 else 4096.0
+        val res = minOf(2.0, maxDim / bounds.w, maxDim / bounds.h).coerceAtLeast(if (formula) 0.0 else 0.05)
         val surface = com.xnotes.platform.AndroidRasterSurface.create(
             kotlin.math.ceil(bounds.w * res).toInt().coerceIn(1, maxDim.toInt()),
             kotlin.math.ceil(bounds.h * res).toInt().coerceIn(1, maxDim.toInt()),
@@ -765,7 +797,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         r.scale(res, res)
         r.translate(-bounds.left, -bounds.top)
         val bg = document.background
-        if (bg.pattern != com.xnotes.core.model.PagePattern.NONE) {
+        if (!formula && bg.pattern != com.xnotes.core.model.PagePattern.NONE) {
             val spacing = bg.clampedSpacing
             val period = spacing * com.xnotes.core.infinite.BackgroundPattern.levelMultiplier(spacing, res)
             com.xnotes.core.model.paintPagePattern(r, bg.pattern, bg.patternColor, period, bounds, bounds)
@@ -885,6 +917,192 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         selection.mirror(upsideDown)?.let { history.push(it) }
         markDirty()
         refresh()
+        publishOverlay()
+    }
+
+    // --- shape correction: proposed over the strokes, applied only when the user says so ---
+
+    override var handwriting by mutableStateOf<HandwritingState?>(null)
+        private set
+    private var lineCancel: java.util.concurrent.atomic.AtomicBoolean? = null
+    private var lineSelection = emptyList<CanvasItem>()
+    private var lineBounds = emptyList<Rect>()
+
+    override fun canReadHandwriting() = handwriting == null && selection.items.any { it is Stroke } &&
+        com.xnotes.formula.FormulaRecognizer.supported && com.xnotes.handwriting.HandwritingModel(appContext).present
+
+    override fun readHandwriting() {
+        val picked = selection.items.toList()
+        if (picked.isEmpty() || picked.any { it !is Stroke }) {
+            handwriting = HandwritingState.Failed(R.string.ink_mixed)
+            return
+        }
+        val bitmap = renderSelectionBitmap(formula = true) ?: return
+        lineSelection = picked
+        lineBounds = picked.map { it.paintBounds() }
+        val replaceable = picked.none { it.locked || it.group != null }
+        val cancel = java.util.concurrent.atomic.AtomicBoolean()
+        lineCancel = cancel
+        handwriting = HandwritingState.Reading
+        val dark = formulaDarkPaper
+        kotlin.concurrent.thread(name = "atlasnotes-handwriting") {
+            val result = try {
+                val candidates = com.xnotes.handwriting.LineRecognizer.read(
+                    com.xnotes.handwriting.HandwritingModel(appContext), bitmap, dark, cancel::get,
+                )
+                if (candidates.isEmpty()) HandwritingState.Failed(R.string.ink_failed)
+                else HandwritingState.Ready(candidates, replaceable)
+            } catch (_: Exception) {
+                HandwritingState.Failed(R.string.ink_failed)
+            } catch (_: OutOfMemoryError) {
+                HandwritingState.Failed(R.string.formula_model_no_memory)
+            } finally {
+                bitmap.recycle()
+            }
+            mainHandler.post { if (lineCancel === cancel && !cancel.get()) handwriting = result }
+        }
+    }
+
+    override fun closeHandwriting() {
+        lineCancel?.set(true)
+        lineCancel = null
+        handwriting = null
+        lineSelection = emptyList()
+        lineBounds = emptyList()
+    }
+
+    override fun applyHandwriting(text: String, replace: Boolean) {
+        val ready = handwriting as? HandwritingState.Ready ?: return
+        if (text.isBlank()) return
+        if (selection.items.toList() != lineSelection || lineSelection.map { it.paintBounds() } != lineBounds ||
+            !document.items.containsAll(lineSelection) ||
+            (replace && (!ready.replaceable || lineSelection.any { it.locked || it.group != null }))) {
+            handwriting = HandwritingState.Failed(R.string.ink_changed)
+            return
+        }
+        val ink = lineBounds.reduce { a, b -> a.union(b) }
+        val side = STICKY_DP * devicePxPerDp / viewport.zoom
+        val center = if (replace) ink.center else formulaRect(ink, viewport.visibleContentRect(), 1.0, side / 3).center
+        val card = CanvasCards.sticky(center, side)
+        card.label = ShapeLabel(text.trim(), ShapeLabel.styleFor(card, textPointSize, textFace), textMeasurer)
+        commitText()
+        interaction.clearSelection()
+        if (replace) {
+            val before = document.items.toList()
+            val selected = lineSelection.toHashSet()
+            val after = before.filterNot { it in selected } + card
+            document.replaceAll(after)
+            history.push(ReplaceCanvasItems(document, before, after))
+            markDirty()
+            refresh()
+        } else commitItem(card)
+        closeHandwriting()
+        selection.select(listOf(card))
+        publishOverlay()
+    }
+
+    // --- F19: handwritten formula to LaTeX ---
+
+    override var formulaReading by mutableStateOf<FormulaReading?>(null)
+        private set
+
+    /** The reading under way; closing the dialog flips it so the decoder stops at its next token. */
+    private var formulaCancel: java.util.concurrent.atomic.AtomicBoolean? = null
+
+    override val formulaDarkPaper: Boolean get() = view.paperColor.luminance() < 0.5
+    private var formulaBounds: Rect? = null
+
+    override fun canReadFormula(): Boolean =
+        formulaReading == null && com.xnotes.formula.FormulaRecognizer.supported &&
+            selection.items.any { it is Stroke } && com.xnotes.formula.FormulaRecognizer.ModelFiles(appContext).present
+
+    override fun readFormula() {
+        val strokes = selection.items.filterIsInstance<Stroke>()
+        val bmp = renderSelectionBitmap(formula = true) ?: return
+        formulaBounds = strokes.map { it.paintBounds() }.reduce { a, b -> a.union(b) }
+        val w = bmp.width
+        val h = bmp.height
+        val argb = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
+        bmp.recycle()
+        // The model knows dark ink on light paper: light ink on a dark canvas is turned over.
+        val paper = view.paperColor
+        if (paper.r * 299 + paper.g * 587 + paper.b * 114 < 128_000) for (i in argb.indices) argb[i] = argb[i] xor 0x00FFFFFF
+        val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+        formulaCancel = cancel
+        formulaReading = FormulaReading.Reading
+        Thread({
+            val started = android.os.SystemClock.elapsedRealtime()
+            val result: FormulaReading? = try {
+                com.xnotes.formula.FormulaRuntime.read(
+                    com.xnotes.formula.FormulaRecognizer.ModelFiles(appContext), argb, w, h,
+                ) { cancel.get() }?.let { latex ->
+                    if (latex.isBlank()) FormulaReading.Failed(R.string.formula_none)
+                    else FormulaReading.Read(latex, android.os.SystemClock.elapsedRealtime() - started)
+                        .also { android.util.Log.i("AtlasNotes", "formula read in ${it.millis} ms (${w}x$h)") }
+                }
+            } catch (e: OutOfMemoryError) {
+                FormulaReading.Failed(R.string.formula_model_no_memory)
+            } catch (e: Exception) {
+                android.util.Log.w("AtlasNotes", "formula reading failed", e)
+                FormulaReading.Failed(R.string.formula_failed)
+            }
+            mainHandler.post { if (formulaCancel === cancel && !cancel.get()) formulaReading = result ?: FormulaReading.Failed(R.string.formula_failed) }
+        }, "atlasnotes-formula").start()
+    }
+
+    override fun closeFormula() {
+        formulaCancel?.set(true)
+        formulaCancel = null
+        formulaReading = null
+    }
+
+    override fun insertFormula(png: ByteArray, width: Int, height: Int): Boolean {
+        val ink = formulaBounds ?: return false
+        val dir = imageDir ?: return false
+        val rect = formulaRect(ink, viewport.visibleContentRect(), width.toDouble() / height, 12.0 * devicePxPerDp / viewport.zoom)
+        val file = runCatching { java.io.File.createTempFile("formula", ".png", dir) }.getOrNull() ?: return false
+        if (runCatching { file.writeBytes(png) }.isFailure) {
+            file.delete()
+            return false
+        }
+        val item = ImageItem(ImageData(file, width, height), rect)
+        closeFormula()
+        commitText()
+        interaction.clearSelection()
+        commitItem(item)
+        selection.select(listOf(item))
+        publishOverlay()
+        return true
+    }
+
+    private var shapeFix by mutableStateOf<ShapeFixProposal?>(null)
+
+    override val fixingShapes: Boolean get() = shapeFix != null
+
+    override fun canFixShapes(): Boolean = shapeFix == null && selection.items.any { it is Stroke && !it.locked }
+
+    override fun proposeShapeFix() {
+        val proposal = ShapeFixProposal.of(selection.items, shapeConfig)
+        if (proposal == null) {
+            onMessage?.invoke(appContext.getString(R.string.shape_fix_none), null)
+            return
+        }
+        shapeFix = proposal
+        publishOverlay()
+    }
+
+    override fun settleShapeFix(apply: Boolean) {
+        val proposal = shapeFix ?: return
+        shapeFix = null
+        if (apply && proposal.stillFits(selection.items)) {
+            val before = document.items.toList()
+            val after = proposal.applyTo(before)
+            document.replaceAll(after)
+            history.push(ReplaceCanvasItems(document, before, after))
+            selection.select(proposal.strokes.map { proposal.fixes[it] ?: it })
+            markDirty()
+            refresh()
+        }
         publishOverlay()
     }
 
@@ -1597,11 +1815,23 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         lassoSettled = 0
         val parts = ArrayList<MeshPart>(3)
         var bounds: Rect? = null
+        // A shape correction on show is drawn over its strokes until it is applied or dropped; a
+        // selection that moved, changed or went away since makes it stale.
+        shapeFix?.let { fix ->
+            if (!fix.stillFits(selection.items)) {
+                shapeFix = null
+            } else {
+                for (shape in fix.fixes.values) ItemMesher.mesh(shape)?.let { m ->
+                    parts += m.parts
+                    bounds = bounds?.union(m.bounds) ?: m.bounds
+                }
+            }
+        }
         // A shape or connector being drawn sits under the chrome, in the same buffer.
         pendingItem?.let { item ->
             ItemMesher.mesh(item)?.let { m ->
                 parts += m.parts
-                bounds = m.bounds
+                bounds = bounds?.union(m.bounds) ?: m.bounds
             }
         }
         if (interaction.marking) {
@@ -2005,10 +2235,20 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         view.publish()
     }
 
+    private val eraseMeshes = java.util.IdentityHashMap<Stroke, MeshedItem>()
+
+    private fun publishErase(erase: () -> Unit) {
+        try {
+            scene.batch { document.publishEraseEvent(erase) }
+        } finally {
+            eraseMeshes.clear()
+        }
+    }
+
     /** Pen up on an eraser drag: the whole drag is one undoable edit, however much it cut. */
     private fun commitErase(session: EraseSession) {
         val command = session.buildCommand() ?: return
-        history.push(command)
+        history.push(ErasePublication(command, ::publishErase))
         markDirty()
         refresh()
         view.publish()
@@ -2354,6 +2594,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     // --- documents ---
 
     fun replaceDocument(next: InfiniteDocument) {
+        closeHandwriting()
+        closeFormula()
         AudioRecording.stopFor(this) // closing the canvas places its recording
         AudioPlayback.closeFor(this)
         clearFading() // whatever was melting belongs to the outgoing canvas
@@ -2541,7 +2783,6 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         private const val CELL_H_DP = 48.0
 
         /** Items meshed per frame while a whole canvas loads. */
-        const val SCENE_CHUNK = 5_000
 
         /** Zoom step for the keyboard, matching a comfortable notch of a pinch. */
         const val ZOOM_STEP = 1.25

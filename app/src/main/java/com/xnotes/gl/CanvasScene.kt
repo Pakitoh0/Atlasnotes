@@ -178,6 +178,10 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
 
     /** Reused per frame so drawing allocates nothing. */
     private val visible = ArrayList<Record>()
+    private val visibleGlows = ArrayList<Record>()
+    private var visibleFrame: FrameState? = null
+    private var visibleRevision = -1
+    private var uniformInk = false
     private val deferred = ArrayList<Deferred>()
 
     /** Items currently drawn, for the debug readout. */
@@ -286,6 +290,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     // --- GL thread ---
 
     override fun onContextCreated(contextGen: Int) {
+        visibleFrame = null
         this.contextGen = contextGen
         ink = null
         cover = null
@@ -339,7 +344,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
 
-        collectVisible(frame)
+        updateVisible(frame)
         lastVisibleItems = visible.size
         lastDrawCalls = 0
 
@@ -356,6 +361,14 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         var runStart = -1
         var runCount = 0
         val fade = fade
+        // Con una única tinta opaca cada muestra MSAA cubierta tiene el mismo color.
+        // A igual profundidad, LESS conserva la primera sin romper los lotes de índices.
+        val depth = uniformInk && fade == null
+        if (depth) {
+            GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glDepthMask(true)
+            GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        }
         for (record in visible) {
             val faded = fade != null && fade.fades(record.item)
             if (record.image != null) {
@@ -426,6 +439,11 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             }
         }
         flushRun(runStart, runCount)
+        if (depth) {
+            GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+            GLES30.glDepthMask(false)
+            GLES30.glEnable(GLES30.GL_BLEND)
+        }
 
         for (d in deferred) {
             drawMasked(store, d.part.slice, d.record.bounds, d.part.coverColor, d.part.coverAlpha, frame, d.part.pass, d.under)
@@ -741,7 +759,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     ) {
         val shader = glowShader ?: return
         if (!glowTarget.ready) return
-        val glowing = visible.filter { record -> record.parts.any { it.pass == InkPass.GLOW } }
+        val glowing = visibleGlows
         if (glowing.isEmpty()) {
             haloKey = null
             return
@@ -1155,12 +1173,16 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     private fun applyOrder(items: List<CanvasItem>) {
         revision++
         for (i in items.indices) records[items[i]]?.z = i
+        nextZ = items.size
     }
 
     private fun applyReset() {
         revision++
         nextZ = 0
         lifted.clear()
+        visible.clear()
+        visibleGlows.clear()
+        visibleFrame = null
         records.clear()
         buckets.clear()
         oversized.clear()
@@ -1168,6 +1190,24 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     }
 
     // --- culling ---
+
+    private fun updateVisible(frame: FrameState) {
+        if (visibleRevision == revision && frame.sameViewport(visibleFrame)) return
+        collectVisible(frame)
+        visibleGlows.clear()
+        val color = visible.firstOrNull()?.parts?.firstOrNull()?.coverColor
+        uniformInk = visible.size >= 64 && color != null
+        for (record in visible) {
+            if (record.image != null) uniformInk = false
+            if (record.parts.any { it.pass == InkPass.GLOW }) visibleGlows.add(record)
+            if (uniformInk && record.parts.any {
+                    it.pass != InkPass.OPAQUE || it.coverColor != color ||
+                        !it.slice.opaqueAt(frame.zoom)
+                }) uniformInk = false
+        }
+        visibleFrame = frame
+        visibleRevision = revision
+    }
 
     private fun collectVisible(frame: FrameState) {
         visible.clear()
@@ -1300,3 +1340,11 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         }
     }
 }
+
+internal fun FrameState.sameViewport(other: FrameState?): Boolean =
+    other != null && zoom == other.zoom && scrollX == other.scrollX && scrollY == other.scrollY &&
+        widthPx == other.widthPx && heightPx == other.heightPx
+
+// Margen para la conversión a float del zoom y el cálculo de longitud en la GPU.
+internal fun BufferSlice.opaqueAt(zoom: Double): Boolean =
+    minReach * zoom > com.xnotes.core.infinite.CanvasProjection.MIN_HALF_WIDTH_PX + 0.001
