@@ -2,6 +2,8 @@
 
 **2026-12-13 · Rama `codex/fases-8-9`**. Consultar el [informe de rendimiento](../phase-9/AN9_RENDIMIENTO.md). Antes de aceptar 0.9, resolver el coste de construir la escena completa, medir en condiciones comparables la latencia física, los plazos de presentación y el consumo, y repetir con documentos mixtos y PDF. Mantener el reconocimiento sin red. La fase 6 ya se integró. La verificación física de restauración sigue pendiente.
 
+Dual se incluye en esta misma rama. Ver [pruebas y próximos pasos](../dual/TEST_REPORT.md). No usar documentos personales hasta validar persistencia, recuperación y revocación bajo fallos.
+
 ## Histórico
 
 - Fecha / sesión: 2026-12-03, sesión 2

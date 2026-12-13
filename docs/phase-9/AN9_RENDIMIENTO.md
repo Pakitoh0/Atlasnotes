@@ -48,3 +48,38 @@ bash scripts/perf/probe_performance.sh endurance
 ```
 
 El ensayo de duración añade un trazo por ronda, borra, deshace, desplaza la cámara y cambia el zoom. Cada diez rondas escribe en caché y verifica el recuento al reabrir. La primera ejecución agotó el límite de espera de 60 s de Choreographer tras el último guardado confirmado a los 764 s. No se determinó la causa. Esta prueba no cubre recuperación tras muerte del proceso.
+
+## Duración y memoria
+
+La repetición con la primera candidata completó 1.800 s y 618 rondas. Se comprobaron 62 ciclos de escritura y reapertura por CanvasCodec con igualdad de recuento. Último control a los 1.779 s con 10.636 elementos. PSS en los controles de 216.340 a 272.909 KiB, mediana 224.102 KiB. No se repitió la espera agotada. El recuento no acredita identidad byte a byte ni recuperación tras un cierre forzado. El ensayo se hizo por USB, por lo que no mide autonomía.
+
+Después se cambió la reserva de búferes para agotar primero el espacio disponible y se liberó la cinta reconstruible de los trazos terminados tras construir la escena. La prueba JVM verifica igualdad exacta de posiciones, desplazamientos e índices tras regenerarla. El importador de fórmulas limita cada archivo de pesos a 512 MiB y el tokenizador a 8 MiB antes del análisis. La sesión larga precede a estos cambios y a Dual.
+
+## Último ensayo de la rama con Dual desactivado
+
+APK de laboratorio SHA-256 `54251b09afdc5220a940904e3a9362aa195485d5f6759d40301ac4176e9e23bc`. Mismo hardware. USB, estado térmico inicial 0. Cada serie arranca un proceso de instrumentación. Las escenas mixtas añaden un rectángulo por cada cien trazos. Sin PDF. FPS es la muestra del último segundo de GL y los intervalos son callbacks de la interfaz, no mediciones físicas del lápiz.
+
+| Serie | Trazos | Figuras | Carga ms | PSS KiB | Visibles | FPS GL | Intervalo P50/P95/P99 µs | Alta P50 / P95 µs |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dispersa | 0 | 0 | 6 | 307771 | 0 | 89.0 | 11160/11209/11217 | 560 / 959 |
+| Dispersa | 1000 | 0 | 390 | 308940 | 96 | 89.0 | 11155/11216/11242 | 171 / 388 |
+| Dispersa | 10000 | 0 | 2267 | 399052 | 800 | 89.0 | 11162/11193/11227 | 216 / 359 |
+| Dispersa | 25000 | 0 | 5269 | 544263 | 1280 | 89.0 | 11155/11227/16666 | 126 / 196 |
+| Dispersa | 50000 | 0 | 10220 | 811215 | 1280 | 89.0 | 11161/16666/16666 | 73 / 166 |
+| Dispersa | 100000 | 0 | 20163 | 1122154 | 1280 | 89.0 | 11161/11275/11752 | 76 / 107 |
+| Mixta | 1000 | 10 | 411 | 324717 | 105 | 89.0 | 11164/11221/11262 | 292 / 557 |
+| Mixta | 10000 | 100 | 2302 | 405569 | 895 | 89.0 | 11155/11259/11380 | 193 / 257 |
+| Mixta | 25000 | 250 | 5368 | 497481 | 1517 | 89.0 | 11155/11227/11249 | 213 / 396 |
+| Mixta | 50000 | 500 | 10341 | 910522 | 1755 | 89.0 | 11163/11242/11305 | 75 / 166 |
+| Mixta | 100000 | 1000 | 20495 | 1245717 | 1964 | 89.0 | 11158/11260/11666 | 78 / 125 |
+| Densa | 1000 | 0 | 408 | 296838 | 972 | 89.0 | 11163/11215/11269 | 517 / 619 |
+| Densa | 10000 | 0 | 2136 | 366099 | 9722 | 89.0 | 11156/11244/11415 | 96 / 145 |
+| Densa | 25000 | 0 | 5272 | 551538 | 24305 | 42.0 | 11160/11278/11374 | 99 / 300 |
+| Densa | 50000 | 0 | 10263 | 900324 | 47222 | 16.0 | 11111/11549/12183 | 80 / 139 |
+| Densa | 100000 | 0 | 20217 | 1131282 | 88888 | 4.0 | 11111/11617/22222 | 117 / 233 |
+
+La serie dispersa con 100.000 trazos pasó de 1.430.394 a 1.122.154 KiB y de 21.489 a 20.163 ms frente a la referencia. Alta mediana de 28.039 a 76 µs. Con 10.000 trazos la carga pasó de 2.255 a 2.267 ms y el PSS de 380.326 a 399.052 KiB. Se necesita repetir en condiciones controladas antes de atribuir cambios pequeños a la aplicación. La memoria y apertura siguen fuera de presupuesto.
+
+**Gate abierto.** Pendientes consumo sin USB, S Pen real, perfiles bajo presión térmica, arranque en frío de distribución, pérdidas de fotogramas, objetos y PDF en cargas mixtas, recuperación forzada, revisión de licencias de los pesos y auditoría de seguridad. Las pruebas de Dual usan otra pizarra pequeña y se documentan [por separado](../dual/TEST_REPORT.md).
+
+El límite más acusado está en la escena densa. GL terminó a 42, 16 y 4 FPS con 25.000, 50.000 y 100.000 trazos respectivamente. En la última muestra había 88.888 elementos visibles y 2.778 llamadas de dibujo. La siguiente prueba debe comparar la reutilización de regiones estáticas al mover la cámara y medir el coste de sobrepintado sin perder precisión de tinta. El hilo de interfaz siguió recibiendo callbacks rápidos aunque GL apenas dibujaba.

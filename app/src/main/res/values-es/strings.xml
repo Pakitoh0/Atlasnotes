@@ -1455,4 +1455,15 @@
     <string name="formula_model_missing">Elige los tres archivos: el codificador y el decodificador .onnx y tokenizer.json.</string>
     <string name="formula_model_invalid">Esos archivos no son un modelo que la app pueda usar. No se ha instalado nada.</string>
     <string name="formula_model_no_memory">No hay memoria suficiente para cargar el modelo de fórmulas.</string>
+    <string name="dual_label">Dual</string>
+    <string name="dual_title">Dual · %1$s</string>
+    <string name="dual_info">Prueba USB solo para pizarras de ensayo. Comparte toda la tinta con el ordenador de esta clave. Los demás objetos quedan en la tablet. Máximo de 2.400 muestras o 64 KiB.</string>
+    <string name="dual_code">Clave de tablet que muestra el ordenador</string>
+    <string name="dual_edit">Permitir dibujar desde este ordenador</string>
+    <string name="dual_connect">Conectar</string>
+    <string name="dual_wait">Conectando…</string>
+    <string name="dual_active">Dual activo</string>
+    <string name="dual_closed">Dual finalizado</string>
+    <string name="dual_pending">Comprueba que los trazos hayan llegado a la tablet antes de cerrar. Los pendientes podrían perderse.</string>
+    <string name="dual_stop">Desconectar</string>
 </resources>

@@ -1097,4 +1097,15 @@
     <string name="formula_model_missing">请选择三个文件：编码器和解码器 .onnx 以及 tokenizer.json。</string>
     <string name="formula_model_invalid">这些文件不是本应用可运行的模型，未安装任何内容。</string>
     <string name="formula_model_no_memory">内存不足，无法加载公式模型。</string>
+    <string name="dual_label">Dual</string>
+    <string name="dual_title">Dual · %1$s</string>
+    <string name="dual_info">仅用于测试白板的 USB 试验。与此密钥对应的电脑共享所有墨迹。其他对象保留在平板上。最多 2,400 个采样点或 64 KiB。</string>
+    <string name="dual_code">电脑上显示的平板密钥</string>
+    <string name="dual_edit">允许从这台电脑绘图</string>
+    <string name="dual_connect">连接</string>
+    <string name="dual_wait">正在连接…</string>
+    <string name="dual_active">Dual 已连接</string>
+    <string name="dual_closed">Dual 已结束</string>
+    <string name="dual_pending">关闭前请确认笔迹已传至平板。待发送的笔迹可能丢失。</string>
+    <string name="dual_stop">断开连接</string>
 </resources>

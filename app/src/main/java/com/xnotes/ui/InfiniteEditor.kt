@@ -324,6 +324,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     init {
         view.input = {
+            dual?.touch(it.actionMasked)
             if (it.actionMasked == android.view.MotionEvent.ACTION_DOWN) Workload.sample(appContext, interacting = true)
             interaction.onTouch(it)
         }
@@ -1599,6 +1600,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      * are the taper pen and the straight-line tools, which have no settled run to speak of.
      */
     private fun publishWetStroke(stroke: Stroke?) {
+        dual?.preview(stroke)
         // Pen back down under the wand: the held batch goes solid again, so a long stroke cannot
         // outlive a fade that had already started.
         if (wandEnabled && stroke != null && stroke !== wandLive) {
@@ -2476,7 +2478,18 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     private fun Rgba.scaledAlpha(f: Double): Rgba = withAlpha((a * f).toInt().coerceIn(0, 255))
 
+    internal var dual: com.xnotes.dual.DualSession? = null
+
+    /** Una adición remota usa el historial normal sin consumir la tinta local provisional. */
+    internal fun addDualStroke(stroke: Stroke) {
+        document.add(stroke)
+        history.push(AddCanvasItem(document, stroke))
+        markDirty()
+        refresh()
+    }
+
     private fun markDirty() {
+        dual?.changed()
         document.dirty = true
         onContentChanged?.invoke()
     }
@@ -2594,6 +2607,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     // --- documents ---
 
     fun replaceDocument(next: InfiniteDocument) {
+        dual?.close()
         closeHandwriting()
         closeFormula()
         AudioRecording.stopFor(this) // closing the canvas places its recording

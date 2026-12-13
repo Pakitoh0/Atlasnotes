@@ -163,6 +163,42 @@ internal class PerformanceProbe(private val test: Instrumentation, private val r
         } finally { file.delete() }
     }
 
+    private fun dual(board: InfiniteEditor) {
+        check(test.targetContext.packageName == "local.atlasnotes.app.lab")
+        val key = File(test.targetContext.cacheDir, "dual-test-key")
+        val code = key.readText().trim()
+        check(key.delete())
+        val connected = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val session = main {
+            board.replaceDocument(load(2, false))
+            com.xnotes.dual.DualSession(board, true) {
+                if (it) connected.countDown() else stopped.countDown()
+            }.also { it.start(code) }
+        }
+        try {
+            check(connected.await(15, TimeUnit.SECONDS)) { "No se pudo emparejar ${session.failure}" }
+            report("dual connected")
+            val deadline = now + 25000
+            while (main { board.document.items.size } < 3) {
+                check(now < deadline)
+                SystemClock.sleep(50)
+            }
+            main {
+                check(board.document.dirty)
+                board.undo()
+                check(board.document.items.size == 2)
+                board.redo()
+                check(board.document.items.size == 3)
+                board.addDualStroke(stroke(10.0, 90.0))
+            }
+            report("dual undo redo OK")
+            SystemClock.sleep(1500)
+            main { board.replaceDocument(InfiniteDocument()) }
+            check(stopped.await(2, TimeUnit.SECONDS))
+        } finally { main { session.close() } }
+    }
+
     fun run(seconds: Int) {
         val intent = Intent(test.targetContext, PerformanceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = test.startActivitySync(intent) as PerformanceActivity
@@ -170,7 +206,8 @@ internal class PerformanceProbe(private val test: Instrumentation, private val r
         try {
             test.waitForIdleSync()
             report("hz=${main { board.view.display.refreshRate }}")
-            if (seconds == -1 || seconds == -2) {
+            if (seconds == -3) dual(board)
+            else if (seconds == -1 || seconds == -2) {
                 val dense = seconds == -1
                 for (n in listOf(1000, 10000, 25000, 50000, 100000)) {
                     scenario(board, n, dense, if (dense) 0 else n / 100)

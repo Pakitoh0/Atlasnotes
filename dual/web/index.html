@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AtlasNotes Dual</title>
+<style>
+:root{color-scheme:light dark;--paper:#fbfaf6;--ink:#212c2a;--muted:#596761;--line:#d6dcd6;--accent:#176454;--on:#fff;--dot:#d9ddd9}
+@media(prefers-color-scheme:dark){:root{--paper:#171c1c;--ink:#f2eee4;--muted:#b3beb9;--line:#36403d;--accent:#99d9c2;--on:#122a24;--dot:#313c38}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,nav,form,main{display:flex;align-items:center}header{gap:16px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--line)}
+header strong{letter-spacing:-.6px;font-size:19px}strong span{color:var(--accent);font-weight:500}
+nav{margin-left:auto;gap:6px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:8px 14px;min-height:44px}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button:hover:enabled{border-color:var(--accent)}
+button[aria-pressed=true],button[type=submit]{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main{min-height:72vh;justify-content:center;padding:24px}
+form{width:min(380px,100%);align-items:stretch;flex-direction:column;gap:14px}
+h1{font-size:30px;letter-spacing:-1px;line-height:1.15;margin:0}p,#status{color:var(--muted);font-size:14px;margin:0}
+canvas{display:block;width:100%;touch-action:none;background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0/24px 24px;cursor:crosshair}
+[hidden]{display:none!important}
+</style></head>
+<body><header><strong>AtlasNotes <span>Dual</span></strong><span id="status" role="status"></span>
+<nav hidden><button id="pen">Dibujar</button><button id="pan">Mover</button><button id="fit">Encuadrar</button><button id="end">Desconectar</button></nav></header>
+<main><form autocomplete="off"><h1>Conecta tu pizarra</h1><p id="help">Introduce la clave Web de la terminal. Después, confirma la pizarra en la tablet con la clave Tablet.</p>
+<label for="code">Clave Web</label><input id="code" type="password" maxlength="32" required spellcheck="false" autocomplete="off">
+<button type="submit">Conectar por USB</button></form></main>
+<canvas hidden tabindex="0" aria-label="Pizarra"></canvas>
+<script src="/app.js"></script></body></html>

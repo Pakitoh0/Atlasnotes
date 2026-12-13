@@ -89,6 +89,7 @@ fun InfiniteToolbar(
     // Pinned outside the scrolling strip, so closing a split pane is always one tap away.
     ToolbarFrame(
         trailing = {
+            com.xnotes.dual.DualButton(editor)
             onClosePane?.let {
                 ClosePaneButton(it)
                 BarEndGap()

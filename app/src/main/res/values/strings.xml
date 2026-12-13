@@ -1431,4 +1431,15 @@
     <string name="formula_model_missing">Pick the three files: the encoder and decoder .onnx and tokenizer.json.</string>
     <string name="formula_model_invalid">Those files are not a model this app can run. Nothing was installed.</string>
     <string name="formula_model_no_memory">Not enough memory to load the formula model.</string>
+    <string name="dual_label">Dual</string>
+    <string name="dual_title">Dual · %1$s</string>
+    <string name="dual_info">USB preview for test boards only. Share all ink with the computer matching this key. Other objects stay on the tablet. Up to 2,400 samples or 64 KiB.</string>
+    <string name="dual_code">Tablet key from the computer</string>
+    <string name="dual_edit">Allow drawing from this computer</string>
+    <string name="dual_connect">Connect</string>
+    <string name="dual_wait">Connecting…</string>
+    <string name="dual_active">Dual active</string>
+    <string name="dual_closed">Dual ended</string>
+    <string name="dual_pending">Check that the tablet has received the strokes before closing. Pending strokes may be lost.</string>
+    <string name="dual_stop">Disconnect</string>
 </resources>

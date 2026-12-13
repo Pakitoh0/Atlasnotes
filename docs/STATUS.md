@@ -5,6 +5,7 @@
 - [Fase 8](phase-8/AN8-06_CIERRE.md). Reconocimiento local ES/EN, vista previa e inserción de fórmulas y corrección de figuras. La evaluación sintética anterior obtuvo 12/12 fórmulas y 9/12 líneas. Falta validar escritura real.
 - [Fase 9](phase-9/AN9_RENDIMIENTO.md). 0.9.0 en evaluación. La medición de cambios del documento mejora. Apertura completa y memoria de las pizarras grandes siguen fuera del objetivo. Gate abierto.
 - La fase 7 se retiró del plan por decisión del propietario. Su trabajo local permanece separado.
+- [Dual experimental](dual/STATUS.md). Transporte USB local con autorización por pizarra en debug. El estado de la sesión es independiente del guardado y su evaluación queda separada del gate 0.9.
 
 ## Fase 6 · Documentos y exportación · 2026-12-12
 

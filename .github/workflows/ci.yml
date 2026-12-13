@@ -107,8 +107,24 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  dual-ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: dual
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: node --check web/app.js
+      - run: bash -n run.sh
+
   quality-gate:
-    needs: [scope, resources, android]
+    needs: [scope, resources, android, dual-ci]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -117,6 +133,7 @@ jobs:
         env:
           SCOPE: ${{ needs.scope.result }}
           RESOURCES: ${{ needs.resources.result }}
+          DUAL: ${{ needs.dual-ci.result }}
           ANDROID: ${{ needs.android.result }}
         run: |
           set -eu
@@ -124,3 +141,4 @@ jobs:
           test "$SCOPE" = success
           test "$RESOURCES" = success
           test "$ANDROID" = success
+          test "$DUAL" = success

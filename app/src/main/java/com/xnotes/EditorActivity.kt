@@ -1863,6 +1863,7 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, showBar: Boolean) 
         onIndex = if (canvas == null) editor::toggleSidebar else null,
         indexOn = editor.sidebarVisible,
     ) {
+        if (canvas != null) com.xnotes.dual.DualButton(canvas)
         if (canvas != null) com.xnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more)
         else com.xnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
     }

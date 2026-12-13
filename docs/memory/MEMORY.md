@@ -4,6 +4,8 @@
 
 El reconocimiento usa modelos locales importados fuera del APK. No se permite telemetría ni acceso a red. La variante debug con `-PatlasLab` usa el paquete separado `local.atlasnotes.app.lab`. La prueba de rendimiento solo debe utilizar pizarras sintéticas con permiso del propietario.
 
+Dual queda limitado a debug y a ensayos. El PC es el único servidor y la tablet conserva la autoridad sobre la pizarra. [ADR 0002](../adr/0002-dual-usb.md).
+
 El contenedor de copias de carpetas es `.atlasnotes` v1. Conserva los bytes y extensiones de los documentos. El contrato se mantiene en [FORMAT.md](../FORMAT.md).
 
 ## Hechos
