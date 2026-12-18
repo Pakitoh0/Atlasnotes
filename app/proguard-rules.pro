@@ -1,4 +1,4 @@
-# xnotes R8 / ProGuard rules.
+# AtlasNotes R8 / ProGuard rules.
 #
 # Release builds run R8 (isMinifyEnabled = true). Almost everything is safe to shrink and rename:
 # the app uses no reflection, and the .xnote bundle and JSON stores key off string literals, never
@@ -21,8 +21,13 @@
 # Saved enums match on their explicit `id` string (a literal, so R8-safe), but PageSize also falls
 # back to Enum.name(). Keep the core enums whole so renaming can never change a name written to, or
 # read back from, a saved document — the .xnote format must stay forward/backward compatible.
--keep enum com.xnotes.core.** { *; }
+-keep enum com.atlasnotes.core.** { *; }
 
 # --- PDFium JNI ---------------------------------------------------------------------------------
 # pdf_jni.cpp reads CancelToken.isCancelled by name while a render runs.
--keepclassmembers class com.xnotes.platform.CancelToken { boolean isCancelled; }
+-keepclassmembers class com.atlasnotes.platform.CancelToken { boolean isCancelled; }
+
+# --- ONNX Runtime JNI ---------------------------------------------------------------------------
+# libonnxruntime4j_jni.so looks its classes and constructors up by name; its own rules only keep
+# telemetry. Without this, R8 drops TensorInfo and text and formula recognition fail.
+-keep class ai.onnxruntime.** { *; }

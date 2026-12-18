@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
+    <uses-feature android:name="android.software.midi" android:required="false" />
+    <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/lab_extraction"
+        android:icon="@android:drawable/ic_dialog_info" android:label="AtlasNotes Dual Lab"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".EchoActivity" android:exported="true"
+            android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/accessory_filter" />
+        </activity>
+        <!-- El modo MIDI no abre ninguna app al conectar: entrada propia en el lanzador. -->
+        <activity android:name=".MidiEchoActivity" android:exported="true" android:label="Dual Lab MIDI"
+            android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AtlasNotes — bolígrafo con muestra que adelgaza al ir rápido. Generado por tools/icons/gen_pen_icons.py. -->
+<!-- AtlasNotes — pluma de ave con muestra que adelgaza al ir rápido. Generado por tools/icons/gen_pen_icons.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -11,7 +11,7 @@
             android:strokeWidth="2"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:pathData="M9 9 H18 A3 3 0 0 1 18 15 H9 Z M12 9 V15 M9 9 L4.5 11 V13 L9 15 M4.5 12 H3"/>
+            android:pathData="M7.5 12 C11 7.2 17 6.2 22 7.2 C19 11.6 13 13.6 7.5 12 Z M7.5 12 L3 13.2 M8.5 11.8 L19 8.6 M12.5 9.6 L13.6 11.3 M15.6 8.4 L16.8 10"/>
     </group>
     <path
         android:fillColor="#FF000000"

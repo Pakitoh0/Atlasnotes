@@ -2,125 +2,184 @@
 
 # AtlasNotes
 
-**Escribe a mano. Sin distracciones. Sin cuenta.**
+**Apuntes a mano en tu tablet. Sin cuenta, sin nube, sin distracciones.**
 
-Cuaderno para Android hecho para **tablets con stylus**, con una interfaz que se aparta para dejarte
-escribir.
+Cuadernos, pizarras infinitas y PDF para tablets Android con lápiz.
+Todo se queda en tu dispositivo: la app no pide permiso de Internet.
 
 <p>
-  <img src="https://img.shields.io/badge/fase-2%20·%20Design-6f42c1?style=flat-square" alt="Fase 2 · Design" />
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
-  <img src="https://img.shields.io/badge/Kotlin-Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin y Compose" />
-  <img src="https://img.shields.io/badge/sin%20INTERNET-privada-555?style=flat-square" alt="Sin permiso INTERNET" />
+  <a href="https://github.com/Pakitoh0/Atlasnotes/releases/latest"><img src="https://img.shields.io/github/v/release/Pakitoh0/Atlasnotes?style=flat-square&label=versión&color=3b68d9" alt="Última versión" /></a>
+  <a href="https://github.com/Pakitoh0/Atlasnotes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Pakitoh0/Atlasnotes/ci.yml?branch=main&style=flat-square&label=CI" alt="Estado de la CI" /></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 o posterior" />
+  <img src="https://img.shields.io/badge/Kotlin-Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose" />
+  <img src="https://img.shields.io/badge/permiso%20INTERNET-no-555?style=flat-square" alt="Sin permiso INTERNET" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-orange?style=flat-square" alt="Licencia MIT" /></a>
 </p>
 
-<img src="docs/screenshots/guia-editor.png" width="92%" alt="Editor Focus: nota escrita con pluma y subrayador" />
-<br />
-<em>El editor: barra de herramientas mínima y la página a pantalla completa</em>
+<img src="docs/screenshots/guia-biblioteca.png" width="92%" alt="Biblioteca de AtlasNotes con carpetas, notas y buscador" />
 
-[Qué aporta](#qué-aporta) · [Guía con capturas](docs/GUIA.md) · [Compilar](#compilar) · [Cómo se hace](#cómo-se-hace) ·
-[Estado](#estado) · [Licencia](#licencia)
+**[Descargar AtlasNotes.apk](https://github.com/Pakitoh0/Atlasnotes/releases/latest)**
+
+[Funciones](#funciones) · [Instalar](#instalar) · [Privacidad](#privacidad) · [Compilar](#compilar) ·
+[Calidad](#calidad) · [Contribuir](#contribuir) · [Créditos y licencia](#créditos-y-licencia)
 
 </div>
 
 ---
 
-## Qué aporta
+## Funciones
 
-### Interfaz Focus
+| | |
+|---|---|
+| **Escribir** | Pluma de ave, estilográfica, bolígrafo y lápiz de grafito, con trazo continuo, discontinuo o punteado. Subrayador, caligrafía, y goma que muestra su contorno. Cada pluma recuerda su color y tiene tres grosores rápidos. |
+| **Pizarra infinita** | Lienzo sin bordes con marcadores de zona, regla, pósits, tablas, figuras y conectores que siguen a los objetos. |
+| **Cuadernos** | Páginas rayadas, cuadriculadas, de puntos, Cornell o pentagrama, en vertical u horizontal, y 16 portadas. |
+| **PDF** | Abre un PDF, escribe encima y guárdalo. Si lo vuelves a abrir en AtlasNotes, tus trazos siguen siendo editables. |
+| **Audio** | Graba la clase mientras escribes. La tinta queda vinculada a la grabación. |
+| **Reconocimiento** | En la pizarra: figuras a mano convertidas en figuras limpias, texto manuscrito en español e inglés y fórmulas a LaTeX. Siempre con vista previa antes de aplicar. |
+| **Exportar** | Notas y pizarras a PDF, PNG o JPEG. Las pizarras también a PDF repartido en páginas A4, para imprimir. |
+| **Organizar** | Carpetas anidadas con color, favoritas, recientes, buscador, papelera y copia de seguridad. |
 
-Biblioteca, editor y ajustes rediseñados para que al escribir no haya nada que distraiga: cabecera
-mínima, barra de herramientas con etiquetas y la página a pantalla completa.
+La barra de herramientas se coloca en cualquiera de los cuatro bordes, y el modo de pantalla completa la
+oculta. Tema claro y oscuro. Interfaz en español e inglés, y chino simplificado a medias.
 
 <p align="center">
-  <img src="docs/screenshots/guia-biblioteca.png" width="48%" alt="Biblioteca con carpetas y notas con portada" />
-  <img src="docs/screenshots/guia-portadas.png" width="48%" alt="Galería de portadas de cuaderno" />
-</p>
-
-<p align="center">
+  <img src="docs/screenshots/guia-portadas.png" width="48%" alt="Selector de portadas de cuaderno" />
   <img src="docs/screenshots/guia-biblioteca-oscuro.png" width="48%" alt="Biblioteca en tema oscuro" />
-  <img src="docs/screenshots/guia-editor-oscuro.png" width="48%" alt="Editor en tema oscuro" />
 </p>
 
-### Escribir
+<details>
+<summary><strong>Qué necesita el reconocimiento de texto y fórmulas</strong></summary>
 
-- **Un color por pluma**: cada pluma recuerda el suyo.
-- **Tres tamaños rápidos por pluma.** Una pulsación larga cambia el grosor que significa cada uno y se
-  guarda.
-- **Perfiles** para cada tipo de trabajo (Apuntes, Matemáticas, Ingeniería, Repaso, Concentración): un
-  toque aplica plumas, colores y grosores; una pulsación larga guarda lo que tienes ahora.
-- **Girar página**: cada página puede ser vertical u horizontal dentro del mismo cuaderno, desde el
-  menú ⋯ del editor y con deshacer.
-- **Índice** de la nota en un botón, no fijo a un lado.
+Funciona en la propia tablet, sin conexión, y solo en dispositivos ARM de 64 bits (casi todas las tablets
+actuales). Los modelos no vienen en la app: se descargan aparte y se importan desde **Ajustes**.
 
-### Organizar
+- Texto: [`latin_PP-OCRv5_rec_mobile_infer.onnx`](https://huggingface.co/pitapo/rapidocr/blob/main/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile_infer.onnx),
+  unos 8 MB.
+- Fórmulas: [TexTeller ONNX](https://huggingface.co/onnx-community/TexTeller-ONNX), codificador, decodificador
+  y `tokenizer.json`, unos 320 MB en total.
 
-- **Color de carpeta** para distinguirlas de un vistazo, en la tarjeta y en el lateral.
-- **Portadas de cuaderno**: 16 diseños (escolar, espiral, tapa dura, cosido, kraft, libro de cuentas…).
-  La portada es solo la miniatura en la biblioteca; no ocupa una página de la nota.
-- **Ancho de pantalla**: las notas nuevas se ajustan al ancho y el alto se adapta a la tablet en la que
-  las abres.
+Las figuras no necesitan ningún modelo. El reconocimiento se equivoca a veces, sobre todo con tildes y
+fórmulas largas, así que revisa la vista previa.
 
-### Además
+</details>
 
-- Español e inglés completos, con selector de idioma dentro de la app (Android 13+).
-- Sin cuenta, anuncios ni telemetría, y sin permiso `INTERNET`: los datos no salen del dispositivo.
-- Se instala aparte (`local.atlasnotes.app`), sin compartir datos con otras versiones.
+### Pizarras grandes
+
+Medido en una Samsung SM-X400 (pantalla a 90 Hz), con toda la pizarra a la vista:
+
+| Trazos | Al mover la pizarra |
+|---:|---:|
+| 25.000 | 91 fps |
+| 50.000 | 91 fps |
+
+### Dual: tu nota en el PC (experimental)
+
+Conecta la tablet por USB a un PC con Linux y la nota o pizarra abierta aparece en el ordenador, donde
+también puedes dibujar y escribir texto. Si se suelta el cable, tienes 30 segundos para volver a
+enchufarlo sin perder la sesión. De momento funciona solo con la versión que compilas tú y con la
+depuración USB activada. El programa del PC está en la carpeta `dual/`.
+
+## Instalar
+
+> [!NOTE]
+> La versión 1.0.0 está en preparación. Mientras no aparezca en Releases, puedes [compilarla](#compilar).
+
+1. Descarga `AtlasNotes-X.Y.Z.apk` de la [última release](https://github.com/Pakitoh0/Atlasnotes/releases/latest).
+2. Ábrelo en la tablet. Android te pedirá permiso para instalar apps de esa fuente la primera vez.
+3. Las actualizaciones se instalan encima, sin perder tus notas.
+
+Necesitas Android 8.0 o posterior. Está pensada para tablets con lápiz y probada en una Samsung SM-X400
+con S Pen. El reconocimiento de texto y fórmulas solo funciona en tablets ARM de 64 bits.
+
+<details>
+<summary><strong>Comprobar que el APK es el original</strong></summary>
+
+Cada release trae `SHA256SUMS.txt` y `release-info.json`, con la huella del APK y la del certificado de
+firma. Con el APK y `SHA256SUMS.txt` en la misma carpeta:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+apksigner verify --print-certs AtlasNotes-X.Y.Z.apk
+```
+
+La huella SHA-256 del certificado debe ser la misma en todas las versiones. Si cambia, no instales.
+
+</details>
+
+### Copia de seguridad
+
+Selecciona tus carpetas en la biblioteca y pulsa **Copia de seguridad…**. Se guarda un archivo
+`.atlasnotes` con tus notas tal cual. **Nuevo → Restaurar copia de seguridad…** lo recupera en una carpeta
+nueva, sin sobrescribir nada. Los ajustes van aparte, en **Ajustes → Copia de seguridad**.
+
+## Privacidad
+
+- Sin cuenta, anuncios ni telemetría.
+- El manifiesto elimina el permiso `INTERNET`, también el que añaden las bibliotecas.
+- El micrófono se pide solo la primera vez que grabas audio.
+- Tus notas son archivos normales: un ZIP con un JSON y tus imágenes dentro. También se abren los
+  archivos `.xnote` y `.xcanvas` de XNotes.
 
 ## Compilar
 
-Requisitos: JDK 21 para ejecutar Gradle (el código apunta a Java 17), Android SDK 36,
-NDK 27.0.12077973 y CMake 3.22.1.
+Requisitos: JDK 21, Android SDK 36, NDK 27.0.12077973 y CMake 3.22.1.
 
 ```bash
+git clone https://github.com/Pakitoh0/Atlasnotes.git
+cd Atlasnotes
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-<details>
-<summary><strong>Tests, lint y preflight</strong></summary>
+Cambia `JAVA_HOME` por la ruta de tu JDK 21. La versión que compilas se instala como una app aparte, con
+sus propias notas.
+
+## Calidad
+
+Cada cambio en `main` y cada pull request pasan por GitHub Actions:
+
+| Control | Qué comprueba |
+|---|---|
+| Alcance | Avisa de cambios en el motor, el formato de archivo, el código nativo, los permisos o la propia CI, y bloquea los permisos prohibidos o el borrado de licencias |
+| Idiomas | Español e inglés con las mismas cadenas, marcadores y plurales |
+| Android | Lint sin errores nuevos, más de 3.000 pruebas JVM y los APK debug y release |
+| APK release | Sin permiso `INTERNET`, no depurable, bibliotecas nativas de las tres ABI, avisos de licencias y piezas del reconocimiento intactas tras R8 |
+| Dual | Pruebas del servidor en Rust |
+
+Una etiqueta `vX.Y.Z` lanza la release: repite todo eso con el APK firmado, comprueba la firma y deja un
+borrador con `AtlasNotes-X.Y.Z.apk` y sus sumas. El borrador se publica a mano.
+
+Lo que no se puede probar en un servidor (S Pen, palma, fluidez y batería) se prueba en una SM-X400 antes de
+cada versión.
+
+## Contribuir
+
+Los fallos y las propuestas van en [Issues](https://github.com/Pakitoh0/Atlasnotes/issues). En un fallo,
+indica el modelo de tablet, la versión de Android y los pasos para repetirlo.
+
+Antes de abrir un pull request, pasa en local los mismos controles que la CI:
 
 ```bash
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:testDebugUnitTest :app:lintDebug
-
-# Antes de subir cambios: los mismos controles que la CI
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk scripts/ci/preflight.sh
 ```
 
-El preflight solo falla con incidencias nuevas respecto a `app/lint-baseline.xml`.
+No se aceptan cambios que añadan telemetría o el permiso `INTERNET`. Los que toquen el motor de escritura
+o el formato de archivo deben explicar el motivo y traer sus pruebas.
 
-</details>
+## Créditos y licencia
 
-## Cómo se hace
+AtlasNotes nació como fork de **[XNotes](https://github.com/shardulvs/xnotes-android)**, de Shardul Vikram
+Singh. De ahí vienen el motor de tinta, el lienzo y el formato de archivo. Gracias por publicarlo como
+código abierto.
 
-La regla: **el motor de escritura no se toca**. Cambia la interfaz; la escritura, el formato de archivo
-y la persistencia quedan como están.
+Se apoya también en [PDFium](https://pdfium.googlesource.com/pdfium/),
+[PdfBox-Android](https://github.com/TomRoush/PdfBox-Android),
+[tree-sitter](https://github.com/tree-sitter/tree-sitter),
+[ONNX Runtime](https://github.com/microsoft/onnxruntime),
+[AndroidSVG](https://github.com/BigBadaboom/androidsvg) y
+[commonmark-java](https://github.com/commonmark/commonmark-java), entre otras bibliotecas y fuentes que
+conservan sus propias licencias.
 
-- **Zonas protegidas** (`core/stroke`, `canvas/`, `gl/`, `core/infinite`, `format/`, persistencia y
-  JNI/C++): solo cambian con una propuesta aprobada antes.
-- **Sin sorpresas**: nada de dependencias nuevas, telemetría ni permiso `INTERNET`.
-- **Controlado**: cada cambio pasa un *preflight* local con los mismos controles que la CI.
-- **Honesto**: las pruebas físicas se anotan tal cual; lo que no se ha probado queda como **PENDIENTE**.
-
-## Estado
-
-Fase actual: **5 (Tools, 0.5.0)**. Detalle en [`docs/STATUS.md`](docs/STATUS.md) y
-[`docs/BACKLOG.md`](docs/BACKLOG.md).
-
-| Fase | Versión | Qué | Estado |
-|---|---|---|---|
-| 1 | 0.1.0 Origin | Identidad, ES/EN, iconos y barra de herramientas | ✅ Hecha, con CI en verde |
-| 2 | 0.2.0 Design | Interfaz Focus: biblioteca, editor y ajustes | ✅ Hecha |
-| 3 | 0.3.0 Core | Guardado seguro, tests de caracterización y recuperación | ✅ Cerrada (parcial, por decisión del propietario) |
-| 4 | 0.4.0 Canvas | Lienzo infinito: caché, LOD y marcadores | 🚧 En curso; 100.000 trazos abren sin agotar la memoria |
-| 5 | 0.5.0 Tools | Regla, post-it, tablas y perfiles de escritura | 🚧 En curso |
-
-**Probado en tablet** (Samsung SM-X400, con S Pen real): escritura con pluma, bolígrafo y lápiz, palma
-apoyada, botón del lápiz, subrayador y lazo, deshacer y rehacer, guardar y reabrir, modo oscuro, español
-e inglés, texto ampliado 1,5× y vertical.
-
-## Licencia
-
-MIT: ver [`LICENSE`](LICENSE). AtlasNotes parte de [XNotes](https://github.com/shardulvs/xnotes-android)
-de Shardul Vikram Singh (también MIT), cuyo aviso de copyright se conserva.
+© 2026 [Pakitoh0](https://github.com/Pakitoh0). Publicado bajo la [licencia MIT](LICENSE). El código que
+procede de XNotes conserva su [aviso MIT original](app/src/main/assets/licenses/xnotes.txt).

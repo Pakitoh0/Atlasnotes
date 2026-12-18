@@ -1,0 +1,15 @@
+<resources>
+    <string name="waiting">Start the USB test on your computer. Only test data will be exchanged.</string>
+    <string name="running">Checking the USB connection…</string>
+    <string name="denied">USB access denied. Reconnect and allow access to Dual Lab.</string>
+    <string name="sent">Five samples returned. Check the result on your computer, then close the test or unplug the cable.</string>
+    <string name="corrupt">Unexpected test data. Reconnect and repeat the test.</string>
+    <string name="disconnected">USB connection ended. Reconnect to repeat the test.</string>
+    <string name="close_lab">Close test</string>
+    <string name="closing">Closing the USB reader…</string>
+    <string name="blocked">The USB reader has not stopped after two seconds. Unplug the cable and close the test.</string>
+    <string name="midi_waiting">Connect the cable, choose “MIDI” in the USB notification and start the test on your computer.</string>
+    <string name="midi_unsupported">This device does not support MIDI.</string>
+    <string name="midi_failed">Could not open the USB MIDI port. Reconnect the cable and choose “MIDI”.</string>
+    <string name="midi_bytes">%1$d KB returned</string>
+</resources>

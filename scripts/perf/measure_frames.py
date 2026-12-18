@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mide fotogramas del lienzo infinito en la tablet (SM-X400, 90 Hz) con un lienzo de gen_canvas.py.
 
-Uso: measure_frames.py NOMBRE [--wait S] [--secs S] [--serial ID]
+Uso: measure_frames.py NOMBRE [--wait S (carga, por defecto 30)] [--secs S] [--serial ID]
   NOMBRE   lienzo de la biblioteca (p. ej. QA-L2). Debe estar ya en Notes/ de la tablet.
 Método: `dumpsys SurfaceFlinger --timestats` (el `--latency` de LEARNINGS.md ya no da datos en Android 17): se limpia,
 se hace el gesto y se lee el histograma present2present de la capa SurfaceView de la app, sin el límite de ~128
@@ -77,7 +77,7 @@ def measure(serial, kind, secs):
             "pausas": sum(c for ms, c in hist if ms > 100)}  # reposo entre gestos o fotogramas de más de 100 ms
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--wait", type=int, default=20)
+    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("--wait", type=int, default=30)  # L4 tarda ~23 s en cargar
     ap.add_argument("--secs", type=int, default=20); ap.add_argument("--serial")
     a = ap.parse_args(); s = a.serial
     adb("shell", "am", "force-stop", PKG, serial=s); adb("shell", "am", "start", "-n", PKG + "/com.xnotes.MainActivity", serial=s)

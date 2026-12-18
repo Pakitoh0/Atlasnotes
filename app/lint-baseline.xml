@@ -7,7 +7,7 @@
         errorLine1="            when (android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) {"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="42"
             column="19"/>
     </issue>
@@ -18,7 +18,7 @@
         errorLine1="            when (android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) {"
         errorLine2="                                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="42"
             column="69"/>
     </issue>
@@ -29,7 +29,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="43"
             column="17"/>
     </issue>
@@ -40,7 +40,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="44"
             column="17"/>
     </issue>
@@ -51,7 +51,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="45"
             column="17"/>
     </issue>
@@ -62,7 +62,7 @@
         errorLine1="            when (android.media.ExifInterface(image.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) {"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/TemplateLibrary.kt"
+            file="src/main/java/com/atlasnotes/platform/TemplateLibrary.kt"
             line="261"
             column="19"/>
     </issue>
@@ -73,7 +73,7 @@
         errorLine1="            when (android.media.ExifInterface(image.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) {"
         errorLine2="                                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/TemplateLibrary.kt"
+            file="src/main/java/com/atlasnotes/platform/TemplateLibrary.kt"
             line="261"
             column="75"/>
     </issue>
@@ -84,7 +84,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/TemplateLibrary.kt"
+            file="src/main/java/com/atlasnotes/platform/TemplateLibrary.kt"
             line="262"
             column="17"/>
     </issue>
@@ -95,7 +95,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/TemplateLibrary.kt"
+            file="src/main/java/com/atlasnotes/platform/TemplateLibrary.kt"
             line="263"
             column="17"/>
     </issue>
@@ -106,7 +106,7 @@
         errorLine1="                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/TemplateLibrary.kt"
+            file="src/main/java/com/atlasnotes/platform/TemplateLibrary.kt"
             line="264"
             column="17"/>
     </issue>
@@ -117,7 +117,7 @@
         errorLine1="        android.view.KeyEvent.KEYCODE_F21,"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="10649"
             column="9"/>
     </issue>
@@ -128,7 +128,7 @@
         errorLine1="        const val VENDOR_HELD_BUTTON_KEYCODE = KeyEvent.KEYCODE_F21"
         errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/InteractionController.kt"
+            file="src/main/java/com/atlasnotes/canvas/InteractionController.kt"
             line="5373"
             column="48"/>
     </issue>
@@ -139,7 +139,7 @@
         errorLine1="            sdk >= Build.VERSION_CODES.TIRAMISU &amp;&amp; (flags and MotionEvent.FLAG_CANCELED) != 0"
         errorLine2="                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/InteractionController.kt"
+            file="src/main/java/com/atlasnotes/canvas/InteractionController.kt"
             line="5382"
             column="63"/>
     </issue>
@@ -150,7 +150,7 @@
         errorLine1="        layerPaint.blendMode = native"
         errorLine2="                   ~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="96"
             column="20"/>
     </issue>
@@ -161,7 +161,7 @@
         errorLine1="        layerPaint.blendMode = native"
         errorLine2="                             ~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="96"
             column="30"/>
     </issue>
@@ -172,7 +172,7 @@
         errorLine1="        nativeBlend(blend)?.let { rasterBlendPaint.blendMode = it }"
         errorLine2="                                                   ~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="314"
             column="52"/>
     </issue>
@@ -183,7 +183,7 @@
         errorLine1="        nativeBlend(blend)?.let { rasterBlendPaint.blendMode = it }"
         errorLine2="                                                             ~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="314"
             column="62"/>
     </issue>
@@ -194,7 +194,7 @@
         errorLine1="        val fresh = parent != null &amp;&amp; parent.isValid &amp;&amp; layer != null"
         errorLine2="                                             ~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/gl/GlWetPad.kt"
+            file="src/main/java/com/atlasnotes/gl/GlWetPad.kt"
             line="629"
             column="46"/>
     </issue>
@@ -205,7 +205,7 @@
         errorLine1="        val blur = android.graphics.RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)"
         errorLine2="                                                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/glass/GlassSurface.kt"
+            file="src/main/java/com/atlasnotes/ui/glass/GlassSurface.kt"
             line="200"
             column="50"/>
     </issue>
@@ -216,7 +216,7 @@
         errorLine1="            android.graphics.RenderEffect.createChainEffect("
         errorLine2="                                          ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/glass/GlassSurface.kt"
+            file="src/main/java/com/atlasnotes/ui/glass/GlassSurface.kt"
             line="222"
             column="43"/>
     </issue>
@@ -227,7 +227,7 @@
         errorLine1="                android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(saturate)),"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/glass/GlassSurface.kt"
+            file="src/main/java/com/atlasnotes/ui/glass/GlassSurface.kt"
             line="223"
             column="47"/>
     </issue>
@@ -238,7 +238,7 @@
         errorLine1="            if (on) android.view.InputDevice.SOURCE_STYLUS else android.view.InputDevice.SOURCE_CLASS_NONE,"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="866"
             column="21"/>
     </issue>
@@ -249,7 +249,7 @@
         errorLine1="            .setFormat(android.graphics.PixelFormat.TRANSLUCENT)"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/gl/GlWetPad.kt"
+            file="src/main/java/com/atlasnotes/gl/GlWetPad.kt"
             line="223"
             column="24"/>
     </issue>
@@ -260,7 +260,7 @@
         errorLine1="            if (on) android.view.InputDevice.SOURCE_STYLUS else android.view.InputDevice.SOURCE_CLASS_NONE,"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/gl/InfiniteCanvasView.kt"
+            file="src/main/java/com/atlasnotes/gl/InfiniteCanvasView.kt"
             line="256"
             column="21"/>
     </issue>
@@ -513,7 +513,7 @@
         errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="246"
             column="18"/>
     </issue>
@@ -524,7 +524,7 @@
         errorLine1="        return super.dispatchKeyEvent(event)"
         errorLine2="                     ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="256"
             column="22"/>
     </issue>
@@ -535,7 +535,7 @@
         errorLine1="        return super.dispatchKeyEvent(event)"
         errorLine2="                                      ~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="256"
             column="39"/>
     </issue>
@@ -546,7 +546,7 @@
         errorLine1="    val compact = LocalConfiguration.current.screenWidthDp &lt; COMPACT_WIDTH_DP"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="211"
             column="19"/>
     </issue>
@@ -557,7 +557,7 @@
         errorLine1="    val screenWidthDp = LocalConfiguration.current.screenWidthDp"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="944"
             column="25"/>
     </issue>
@@ -568,7 +568,7 @@
         errorLine1="    val shortEdge = minOf(cfg.screenWidthDp, cfg.screenHeightDp)"
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/XnotesLoader.kt"
+            file="src/main/java/com/atlasnotes/ui/AtlasNotesLoader.kt"
             line="28"
             column="46"/>
     </issue>
@@ -579,7 +579,7 @@
         errorLine1="    val shortEdge = minOf(cfg.screenWidthDp, cfg.screenHeightDp)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/XnotesLoader.kt"
+            file="src/main/java/com/atlasnotes/ui/AtlasNotesLoader.kt"
             line="28"
             column="27"/>
     </issue>
@@ -587,10 +587,10 @@
     <issue
         id="LocalContextGetResourceValueCall"
         message="Querying resource values using LocalContext.current"
-        errorLine1="                    context.getString(R.string.merged_into, com.xnotes.core.util.DocumentKind.stripSuffix(made.name)),"
+        errorLine1="                    context.getString(R.string.merged_into, com.atlasnotes.core.util.DocumentKind.stripSuffix(made.name)),"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="966"
             column="21"/>
     </issue>
@@ -601,7 +601,7 @@
         errorLine1="                    context.getString(R.string.open) to { calls.openFile(made.uri) },"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="967"
             column="21"/>
     </issue>
@@ -612,7 +612,7 @@
         errorLine1="                opError = context.getString(R.string.err_open_folder)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1003"
             column="27"/>
     </issue>
@@ -623,7 +623,7 @@
         errorLine1="            if (chain == null) opError = context.getString(R.string.err_open_folder) else {"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1217"
             column="42"/>
     </issue>
@@ -634,7 +634,7 @@
         errorLine1="                val what = if (trashed.size == 1) context.getString(R.string.moved_one_to_trash, entryLabel(trashed.first().entry)) else context.resources.getQuantityString(R.plurals.moved_items_to_trash, trashed.size, trashed.size)"
         errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1244"
             column="51"/>
     </issue>
@@ -645,7 +645,7 @@
         errorLine1="                editor.say(what, context.getString(R.string.undo) to { editor.undoTrash(root, trashed) })"
         errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1245"
             column="34"/>
     </issue>
@@ -656,7 +656,7 @@
         errorLine1="                        if (!ok) opError = context.getString(R.string.err_pin_note)"
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1300"
             column="44"/>
     </issue>
@@ -667,7 +667,7 @@
         errorLine1="        deleteLabel = if (prefs.trashDays == 0) context.getString(R.string.delete) else context.getString(R.string.move_to_trash),"
         errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1334"
             column="49"/>
     </issue>
@@ -678,7 +678,7 @@
         errorLine1="        deleteLabel = if (prefs.trashDays == 0) context.getString(R.string.delete) else context.getString(R.string.move_to_trash),"
         errorLine2="                                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1334"
             column="89"/>
     </issue>
@@ -689,7 +689,7 @@
         errorLine1="            if (allOk) clipboard = null else opError = context.getString(R.string.err_paste_some)"
         errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1368"
             column="56"/>
     </issue>
@@ -700,7 +700,7 @@
         errorLine1="                                if (!ok) opError = context.getString(R.string.err_move_some)"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1598"
             column="52"/>
     </issue>
@@ -711,7 +711,7 @@
         errorLine1="                val name = picked.singleOrNull()?.takeIf { it.isDir }?.name ?: stack.lastOrNull()?.second ?: rootName ?: context.getString(R.string.folder)"
         errorLine2="                                                                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1867"
             column="122"/>
     </issue>
@@ -722,7 +722,7 @@
         errorLine1="                        fieldError = context.getString(R.string.err_create_note)"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1929"
             column="38"/>
     </issue>
@@ -733,7 +733,7 @@
         errorLine1="                        editor.pendingImport != null -> fieldError = context.getString("
         errorLine2="                                                                     ^">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1969"
             column="70"/>
     </issue>
@@ -744,7 +744,7 @@
         errorLine1="                            editor.pendingImport != null -> fieldError = context.getString( // genuine failure; keep the prompt"
         errorLine2="                                                                         ^">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1986"
             column="74"/>
     </issue>
@@ -755,7 +755,7 @@
         errorLine1="                        if (ok) { onCreateMode(CreateMode.NONE); refreshKey++ } else fieldError = context.getString(R.string.err_create_folder)"
         errorLine2="                                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1994"
             column="99"/>
     </issue>
@@ -766,7 +766,7 @@
         errorLine1="                        if (uri != null) { onCreateMode(CreateMode.NONE); refreshKey++ } else fieldError = context.getString(R.string.err_create_canvas)"
         errorLine2="                                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1998"
             column="108"/>
     </issue>
@@ -777,7 +777,7 @@
         errorLine1="                        if (uri != null) { onCreateMode(CreateMode.NONE); refreshKey++ } else fieldError = context.getString(R.string.err_create_note)"
         errorLine2="                                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="2003"
             column="108"/>
     </issue>
@@ -788,7 +788,7 @@
         errorLine1="                    opError = if (moved &lt; items.size) context.getString(R.string.err_move_some) else null"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="2054"
             column="55"/>
     </issue>
@@ -799,7 +799,7 @@
         errorLine1="                        if (!allOk) opError = context.getString(R.string.err_delete_some)"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="2088"
             column="47"/>
     </issue>
@@ -810,7 +810,7 @@
         errorLine1="                .onFailure { editor.message = context.getString(R.string.err_save_note); pendingAfterSave = null }"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="436"
             column="47"/>
     </issue>
@@ -821,7 +821,7 @@
         errorLine1="                editor.message = if (ok) context.getString(R.string.exported_pdf) else context.getString(R.string.err_export_pdf)"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="480"
             column="42"/>
     </issue>
@@ -832,7 +832,7 @@
         errorLine1="                editor.message = if (ok) context.getString(R.string.exported_pdf) else context.getString(R.string.err_export_pdf)"
         errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="480"
             column="88"/>
     </issue>
@@ -843,7 +843,7 @@
         errorLine1="                r.found == 0 -> context.getString(R.string.no_notes_to_export)"
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="497"
             column="33"/>
     </issue>
@@ -854,7 +854,7 @@
         errorLine1="                !r.kept -> context.getString(R.string.err_export_pdf)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="498"
             column="28"/>
     </issue>
@@ -862,10 +862,10 @@
     <issue
         id="LocalContextGetResourceValueCall"
         message="Querying resource values using LocalContext.current"
-        errorLine1="                com.xnotes.ui.lonePdf(pending.picked) != null -> context.getString(R.string.exported_pdf)"
+        errorLine1="                com.atlasnotes.ui.lonePdf(pending.picked) != null -> context.getString(R.string.exported_pdf)"
         errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="499"
             column="66"/>
     </issue>
@@ -876,7 +876,7 @@
         errorLine1="                r.written &lt; r.found -> context.getString(R.string.exported_some_pdfs, r.written, r.found)"
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="500"
             column="40"/>
     </issue>
@@ -887,7 +887,7 @@
         errorLine1="                .onFailure { editor.message = context.getString(R.string.err_save_copy) }"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="515"
             column="47"/>
     </issue>
@@ -898,7 +898,7 @@
         errorLine1="                if (!ok) editor.message = context.getString(R.string.err_save_image)"
         errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="531"
             column="43"/>
     </issue>
@@ -909,7 +909,7 @@
         errorLine1="                editor.message = if (saved > 0) context.resources.getQuantityString(R.plurals.saved_images, saved, saved) else context.getString(R.string.err_save_images)"
         errorLine2="                                                                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="558"
             column="128"/>
     </issue>
@@ -920,7 +920,7 @@
         errorLine1="            }.onFailure { editor.message = context.getString(R.string.err_read_image) }"
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="568"
             column="44"/>
     </issue>
@@ -931,7 +931,7 @@
         errorLine1="            val settings = context.getString(R.string.mic_settings) to {"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="598"
             column="28"/>
     </issue>
@@ -942,7 +942,7 @@
         errorLine1="            pane.say(context.getString(R.string.err_mic_needed), if (asks) null else settings)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="607"
             column="22"/>
     </issue>
@@ -953,7 +953,7 @@
         errorLine1="            pane.say(context.getString(if (ok) R.string.audio_saved else R.string.err_save_audio))"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="623"
             column="22"/>
     </issue>
@@ -964,7 +964,7 @@
         errorLine1="                .onFailure { editor.message = context.getString(R.string.err_read_image) }"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="645"
             column="47"/>
     </issue>
@@ -975,7 +975,7 @@
         errorLine1="                ?: run { editor.message = context.getString(R.string.err_read_file) }"
         errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="655"
             column="43"/>
     </issue>
@@ -986,7 +986,7 @@
         errorLine1="                ?: run { editor.message = context.getString(R.string.err_read_file) }"
         errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="676"
             column="43"/>
     </issue>
@@ -997,7 +997,7 @@
         errorLine1="            editor.message = context.getString(if (ok) R.string.settings_exported else R.string.err_export_settings)"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="730"
             column="30"/>
     </issue>
@@ -1008,7 +1008,7 @@
         errorLine1="            if (backup == null) editor.message = context.getString(R.string.err_import_settings) else pendingBackup = backup"
         errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="740"
             column="50"/>
     </issue>
@@ -1019,7 +1019,7 @@
         errorLine1="            pane.message = context.getString(R.string.err_no_camera)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="769"
             column="28"/>
     </issue>
@@ -1030,7 +1030,7 @@
         errorLine1="                    else -> { temp.delete(); if (exportCancel === cancel) editor.message = context.getString(R.string.err_export_pdf) }"
         errorLine2="                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="868"
             column="92"/>
     </issue>
@@ -1041,7 +1041,7 @@
         errorLine1="        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_named, stem)))"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="881"
             column="58"/>
     </issue>
@@ -1052,7 +1052,7 @@
         errorLine1="                !level -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { editor.message = context.getString(R.string.err_share_note) }"
         errorLine2="                                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="910"
             column="114"/>
     </issue>
@@ -1063,7 +1063,7 @@
         errorLine1="                        editor.message = context.getString(R.string.err_share_note)"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="928"
             column="42"/>
     </issue>
@@ -1074,7 +1074,7 @@
         errorLine1="                onReady = { temp -> runCatching { launchShare(temp, stem, &quot;application/pdf&quot;) }.onFailure { editor.message = context.getString(R.string.err_share_note) } })"
         errorLine2="                                                                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="938"
             column="125"/>
     </issue>
@@ -1085,7 +1085,7 @@
         errorLine1="            }.onFailure { editor.message = context.getString(R.string.err_share_note) }"
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="948"
             column="44"/>
     </issue>
@@ -1096,7 +1096,7 @@
         errorLine1="                if (intent != null) context.startActivity(Intent.createChooser(intent, context.resources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = context.getString(R.string.err_share_notes)"
         errorLine2="                                                                                                                                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="983"
             column="195"/>
     </issue>
@@ -1107,7 +1107,7 @@
         errorLine1="                onReady = { temp -> runCatching { launchShare(temp, stem, &quot;application/pdf&quot;) }.onFailure { editor.message = context.getString(R.string.err_share_pages) } })"
         errorLine2="                                                                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="995"
             column="125"/>
     </issue>
@@ -1118,7 +1118,7 @@
         errorLine1="                if (intent != null) context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_named, stem))) else editor.message = context.getString(R.string.err_share_pages)"
         errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1017"
             column="88"/>
     </issue>
@@ -1129,7 +1129,7 @@
         errorLine1="                if (intent != null) context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_named, stem))) else editor.message = context.getString(R.string.err_share_pages)"
         errorLine2="                                                                                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1017"
             column="158"/>
     </issue>
@@ -1140,7 +1140,7 @@
         errorLine1="                        .onFailure { editor.message = context.getString(R.string.err_share_image) }"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1193"
             column="55"/>
     </issue>
@@ -1151,7 +1151,7 @@
         errorLine1="                        if (shared == null) pane.say(context.getString(R.string.err_share_audio))"
         errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1213"
             column="54"/>
     </issue>
@@ -1162,7 +1162,7 @@
         errorLine1="                        else runCatching { launchShare(shared, item.name, audioMime(item.audio.ext)) }.onFailure { pane.say(context.getString(R.string.err_share_audio)) }"
         errorLine2="                                                                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1214"
             column="125"/>
     </issue>
@@ -1173,7 +1173,7 @@
         errorLine1="        runCatching { context.getDrawable(icon.icon)?.toBitmap(px, px)?.asImageBitmap() }.getOrNull()"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/IconPicker.kt"
+            file="src/main/java/com/atlasnotes/ui/IconPicker.kt"
             line="66"
             column="23"/>
     </issue>
@@ -1184,7 +1184,7 @@
         errorLine1="                                        editor.say(if (ok) context.getString(R.string.restored_item, label(item)) else context.getString(R.string.err_restore_item, label(item)))"
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TrashPane.kt"
+            file="src/main/java/com/atlasnotes/ui/TrashPane.kt"
             line="178"
             column="60"/>
     </issue>
@@ -1195,7 +1195,7 @@
         errorLine1="                                        editor.say(if (ok) context.getString(R.string.restored_item, label(item)) else context.getString(R.string.err_restore_item, label(item)))"
         errorLine2="                                                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TrashPane.kt"
+            file="src/main/java/com/atlasnotes/ui/TrashPane.kt"
             line="178"
             column="120"/>
     </issue>
@@ -1206,7 +1206,7 @@
         errorLine1="                val what = if (trashed.size == 1) context.getString(R.string.moved_one_to_trash, entryLabel(trashed.first().entry)) else context.resources.getQuantityString(R.plurals.moved_items_to_trash, trashed.size, trashed.size)"
         errorLine2="                                                                                                                                         ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1244"
             column="138"/>
     </issue>
@@ -1217,7 +1217,7 @@
         errorLine1="                opError = context.resources.getQuantityString(R.plurals.err_move_items_to_trash, failed.size, failed.size)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1248"
             column="27"/>
     </issue>
@@ -1228,7 +1228,7 @@
         errorLine1="                if (n > 0) editor.message = context.resources.getQuantityString(R.plurals.imported_pdfs, n, n)"
         errorLine2="                                            ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1884"
             column="45"/>
     </issue>
@@ -1239,7 +1239,7 @@
         errorLine1="                else -> context.resources.getQuantityString(R.plurals.exported_pdfs, r.written, r.written)"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="501"
             column="25"/>
     </issue>
@@ -1250,7 +1250,7 @@
         errorLine1="                editor.message = if (saved > 0) context.resources.getQuantityString(R.plurals.saved_images, saved, saved) else context.getString(R.string.err_save_images)"
         errorLine2="                                                ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="558"
             column="49"/>
     </issue>
@@ -1261,7 +1261,7 @@
         errorLine1="                if (intent != null) context.startActivity(Intent.createChooser(intent, context.resources.getQuantityString(R.plurals.share_n_notes, uris.size, uris.size))) else editor.message = context.getString(R.string.err_share_notes)"
         errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="983"
             column="88"/>
     </issue>
@@ -1272,7 +1272,7 @@
         errorLine1="    return remember(configuration) { ResourceWords(context.resources) }"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Labels.kt"
+            file="src/main/java/com/atlasnotes/ui/Labels.kt"
             line="242"
             column="52"/>
     </issue>
@@ -1283,7 +1283,7 @@
         errorLine1="    modifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1736"
             column="5"/>
     </issue>
@@ -1294,7 +1294,7 @@
         errorLine1="internal fun GroupHeader(label: String, count: Int, color: Rgba? = null, modifier: Modifier = Modifier) {"
         errorLine2="                                                                         ~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ExplorerChrome.kt"
+            file="src/main/java/com/atlasnotes/ui/ExplorerChrome.kt"
             line="242"
             column="74"/>
     </issue>
@@ -1305,7 +1305,7 @@
         errorLine1="    modifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="135"
             column="5"/>
     </issue>
@@ -1316,7 +1316,7 @@
         errorLine1="    rowModifier: Modifier,"
         errorLine2="    ~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="555"
             column="5"/>
     </issue>
@@ -1349,7 +1349,7 @@
         errorLine1="private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.trackHover(tip: TipState) = awaitPointerEventScope {"
         errorLine2="                                                                                                    ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Tooltip.kt"
+            file="src/main/java/com/atlasnotes/ui/Tooltip.kt"
             line="96"
             column="101"/>
     </issue>
@@ -4769,7 +4769,7 @@
         errorLine1="        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="413"
             column="17"/>
     </issue>
@@ -4780,7 +4780,7 @@
         errorLine1="                    Pt(-neighbourOriginX / st.zoom, -neighbourOriginY / st.zoom),"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="451"
             column="21"/>
     </issue>
@@ -4791,7 +4791,7 @@
         errorLine1="                    Pt((st.viewportW - neighbourOriginX) / st.zoom, (st.viewportH - neighbourOriginY) / st.zoom),"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="452"
             column="21"/>
     </issue>
@@ -4802,7 +4802,7 @@
         errorLine1="                r.drawRaster(blit.base, Rect(blit.dx, blit.dy, dw, dh))"
         errorLine2="                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="474"
             column="41"/>
     </issue>
@@ -4813,7 +4813,7 @@
         errorLine1="                        r.clipRect(Rect(blit.dx, blit.dy, dw, dh))"
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="483"
             column="36"/>
     </issue>
@@ -4824,7 +4824,7 @@
         errorLine1="                r.drawRaster(blit.ink, Rect(blit.dx, blit.dy, dw, dh))"
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="498"
             column="40"/>
     </issue>
@@ -4842,7 +4842,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/java/com/xnotes/ui/AudioPlayback.kt"
+            file="src/main/java/com/atlasnotes/ui/AudioPlayback.kt"
             line="46"
             column="1"/>
     </issue>
@@ -4853,7 +4853,7 @@
         errorLine1="    private var app: Context? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/AudioPlayback.kt"
+            file="src/main/java/com/atlasnotes/ui/AudioPlayback.kt"
             line="75"
             column="5"/>
     </issue>
@@ -4864,7 +4864,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/java/com/xnotes/ui/AudioRecording.kt"
+            file="src/main/java/com/atlasnotes/ui/AudioRecording.kt"
             line="51"
             column="1"/>
     </issue>
@@ -4875,7 +4875,7 @@
         errorLine1="    private var app: Context? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/AudioRecording.kt"
+            file="src/main/java/com/atlasnotes/ui/AudioRecording.kt"
             line="102"
             column="5"/>
     </issue>
@@ -4886,7 +4886,7 @@
         errorLine1="    private var recorder: AudioRecorder? = null"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/AudioRecording.kt"
+            file="src/main/java/com/atlasnotes/ui/AudioRecording.kt"
             line="103"
             column="5"/>
     </issue>
@@ -4897,7 +4897,7 @@
         errorLine1="/**"
         errorLine2="^">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="34"
             column="1"/>
     </issue>
@@ -4908,7 +4908,7 @@
         errorLine1="    private lateinit var app: Context"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="74"
             column="5"/>
     </issue>
@@ -4919,7 +4919,7 @@
         errorLine1="    val rows = listState.layoutInfo.visibleItemsInfo"
         errorLine2="                         ~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="472"
             column="26"/>
     </issue>
@@ -4985,7 +4985,7 @@
         errorLine1="    var tick by remember { mutableStateOf(0) }"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/CanvasDebugOverlay.kt"
+            file="src/main/java/com/atlasnotes/ui/CanvasDebugOverlay.kt"
             line="30"
             column="28"/>
     </issue>
@@ -4996,7 +4996,7 @@
         errorLine1="    var width by remember { mutableStateOf((first?.width ?: 1.0).toFloat()) }"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/CanvasMenus.kt"
+            file="src/main/java/com/atlasnotes/ui/CanvasMenus.kt"
             line="355"
             column="29"/>
     </issue>
@@ -5007,7 +5007,7 @@
         errorLine1="    var hue by remember { mutableStateOf(startHsv[0]) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ColorPicker.kt"
+            file="src/main/java/com/atlasnotes/ui/ColorPicker.kt"
             line="147"
             column="27"/>
     </issue>
@@ -5018,7 +5018,7 @@
         errorLine1="    var sat by remember { mutableStateOf(startHsv[1]) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ColorPicker.kt"
+            file="src/main/java/com/atlasnotes/ui/ColorPicker.kt"
             line="148"
             column="27"/>
     </issue>
@@ -5029,7 +5029,7 @@
         errorLine1="    var value by remember { mutableStateOf(startHsv[2]) }"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ColorPicker.kt"
+            file="src/main/java/com/atlasnotes/ui/ColorPicker.kt"
             line="149"
             column="29"/>
     </issue>
@@ -5040,7 +5040,7 @@
         errorLine1="    var tab by remember { mutableStateOf(0) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ColorPicker.kt"
+            file="src/main/java/com/atlasnotes/ui/ColorPicker.kt"
             line="150"
             column="27"/>
     </issue>
@@ -5051,7 +5051,7 @@
         errorLine1="    var tableChromeTick by mutableStateOf(0)"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="502"
             column="28"/>
     </issue>
@@ -5062,7 +5062,7 @@
         errorLine1="    var thumbnailVersion by mutableStateOf(0)"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="523"
             column="29"/>
     </issue>
@@ -5073,7 +5073,7 @@
         errorLine1="    override var zoomPercent by mutableStateOf(100)"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="600"
             column="33"/>
     </issue>
@@ -5084,7 +5084,7 @@
         errorLine1="    override var zoomPillShown by mutableStateOf(0)"
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="603"
             column="35"/>
     </issue>
@@ -5095,7 +5095,7 @@
         errorLine1="    var pageIndex by mutableStateOf(0)"
         errorLine2="                     ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="609"
             column="22"/>
     </issue>
@@ -5106,7 +5106,7 @@
         errorLine1="    var pageCount by mutableStateOf(state.document.pages.size)"
         errorLine2="                     ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="611"
             column="22"/>
     </issue>
@@ -5117,7 +5117,7 @@
         errorLine1="    var activeColorIndex by mutableStateOf(0)"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="620"
             column="29"/>
     </issue>
@@ -5128,7 +5128,7 @@
         errorLine1="    var toolbarColorCount by mutableStateOf(5)"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="627"
             column="30"/>
     </issue>
@@ -5139,7 +5139,7 @@
         errorLine1="    var renderScale by mutableStateOf(1.0)"
         errorLine2="                       ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="634"
             column="24"/>
     </issue>
@@ -5150,7 +5150,7 @@
         errorLine1="    var autoScrollSpeed by mutableStateOf(settings.prefs.autoScrollSpeed)"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="710"
             column="28"/>
     </issue>
@@ -5161,7 +5161,7 @@
         errorLine1="    var messageHosts by mutableStateOf(0)"
         errorLine2="                        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="799"
             column="25"/>
     </issue>
@@ -5172,7 +5172,7 @@
         errorLine1="    var trashCount by mutableStateOf(0)"
         errorLine2="                      ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="815"
             column="23"/>
     </issue>
@@ -5183,7 +5183,7 @@
         errorLine1="    var treeVersion by mutableStateOf(0)"
         errorLine2="                       ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="819"
             column="24"/>
     </issue>
@@ -5194,7 +5194,7 @@
         errorLine1="    var prefsVersion by mutableStateOf(0)"
         errorLine2="                        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="823"
             column="25"/>
     </issue>
@@ -5205,7 +5205,7 @@
         errorLine1="    var contentVersion by mutableStateOf(0)"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1073"
             column="27"/>
     </issue>
@@ -5216,7 +5216,7 @@
         errorLine1="    var bookmarkVersion by mutableStateOf(0)"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1077"
             column="28"/>
     </issue>
@@ -5227,7 +5227,7 @@
         errorLine1="    var tocVersion by mutableStateOf(0)"
         errorLine2="                      ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1084"
             column="23"/>
     </issue>
@@ -5238,7 +5238,7 @@
         errorLine1="    var pdfThumbTick by mutableStateOf(0)"
         errorLine2="                        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1092"
             column="25"/>
     </issue>
@@ -5249,7 +5249,7 @@
         errorLine1="    var flowSelTick by mutableStateOf(0)"
         errorLine2="                       ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1219"
             column="24"/>
     </issue>
@@ -5260,7 +5260,7 @@
         errorLine1="    var notePeekTick by mutableStateOf(0)"
         errorLine2="                        ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="1394"
             column="25"/>
     </issue>
@@ -5271,7 +5271,7 @@
         errorLine1="    var searchFocusTick by mutableStateOf(0)"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="3664"
             column="28"/>
     </issue>
@@ -5282,7 +5282,7 @@
         errorLine1="    var emojiSelected by mutableStateOf(-1)"
         errorLine2="                         ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="9297"
             column="26"/>
     </issue>
@@ -5293,7 +5293,7 @@
         errorLine1="    var slashSelected by mutableStateOf(-1)"
         errorLine2="                         ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="9357"
             column="26"/>
     </issue>
@@ -5304,7 +5304,7 @@
         errorLine1="    var splitRatio by mutableStateOf(0.5f)"
         errorLine2="                      ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="10703"
             column="23"/>
     </issue>
@@ -5315,7 +5315,7 @@
         errorLine1="    var dragged by remember { mutableStateOf(0f) }"
         errorLine2="                              ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="1923"
             column="31"/>
     </issue>
@@ -5326,7 +5326,7 @@
         errorLine1="    override var zoomPercent by mutableStateOf(100)"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/InfiniteEditor.kt"
+            file="src/main/java/com/atlasnotes/ui/InfiniteEditor.kt"
             line="170"
             column="33"/>
     </issue>
@@ -5337,7 +5337,7 @@
         errorLine1="    override var zoomPillShown by mutableStateOf(0)"
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/InfiniteEditor.kt"
+            file="src/main/java/com/atlasnotes/ui/InfiniteEditor.kt"
             line="177"
             column="35"/>
     </issue>
@@ -5348,7 +5348,7 @@
         errorLine1="    var activeColorIndex by mutableStateOf(0)"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/InfiniteEditor.kt"
+            file="src/main/java/com/atlasnotes/ui/InfiniteEditor.kt"
             line="1256"
             column="29"/>
     </issue>
@@ -5359,7 +5359,7 @@
         errorLine1="    var toolbarColorCount by mutableStateOf(5)"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/InfiniteEditor.kt"
+            file="src/main/java/com/atlasnotes/ui/InfiniteEditor.kt"
             line="1258"
             column="30"/>
     </issue>
@@ -5370,7 +5370,7 @@
         errorLine1="        var keepAllUntil by remember { mutableStateOf(0L) }"
         errorLine2="                                       ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/NewNoteScreen.kt"
+            file="src/main/java/com/atlasnotes/ui/NewNoteScreen.kt"
             line="223"
             column="40"/>
     </issue>
@@ -5381,7 +5381,7 @@
         errorLine1="    var minPct by remember { mutableStateOf(base.minZoomPercent) }"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/NoteSettingsPanel.kt"
+            file="src/main/java/com/atlasnotes/ui/NoteSettingsPanel.kt"
             line="1036"
             column="30"/>
     </issue>
@@ -5392,7 +5392,7 @@
         errorLine1="    var maxPct by remember { mutableStateOf(base.maxZoomPercent) }"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/NoteSettingsPanel.kt"
+            file="src/main/java/com/atlasnotes/ui/NoteSettingsPanel.kt"
             line="1038"
             column="30"/>
     </issue>
@@ -5403,7 +5403,7 @@
         errorLine1="    var homeEpoch by mutableStateOf(0)"
         errorLine2="                     ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/OpenTabs.kt"
+            file="src/main/java/com/atlasnotes/ui/OpenTabs.kt"
             line="69"
             column="22"/>
     </issue>
@@ -5414,7 +5414,7 @@
         errorLine1="    var sensitivity by remember { mutableStateOf(ToolConversions.minFactorToSensitivity(base.pressureMinFactor).toFloat()) }"
         errorLine2="                                  ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="108"
             column="35"/>
     </issue>
@@ -5425,7 +5425,7 @@
         errorLine1="    var multiplier by remember { mutableStateOf(ToolConversions.directionStrengthToMultiplier(base.directionStrength).toFloat()) }"
         errorLine2="                                 ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="109"
             column="34"/>
     </issue>
@@ -5436,7 +5436,7 @@
         errorLine1="    var speed by remember { mutableStateOf(ToolConversions.strengthToSpeed(base.speedStrength).toFloat()) }"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="110"
             column="29"/>
     </issue>
@@ -5447,7 +5447,7 @@
         errorLine1="    var smoothing by remember { mutableStateOf(ToolConversions.blurToSmoothing(base.speedSmoothing).toFloat()) }"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="111"
             column="33"/>
     </issue>
@@ -5458,7 +5458,7 @@
         errorLine1="    var topSpeed by remember { mutableStateOf(ToolConversions.dpPerMsToTopSpeed(base.speedTop).toFloat()) }"
         errorLine2="                               ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="112"
             column="32"/>
     </issue>
@@ -5469,7 +5469,7 @@
         errorLine1="    var taperTip by remember { mutableStateOf((base.taperMinFactor * 100).toFloat()) }"
         errorLine2="                               ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="113"
             column="32"/>
     </issue>
@@ -5480,7 +5480,7 @@
         errorLine1="    var width by remember { mutableStateOf(ToolConversions.snapWidth(tool, base.baseWidth).toFloat()) }"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="114"
             column="29"/>
     </issue>
@@ -5491,7 +5491,7 @@
         errorLine1="    var glowIntensity by remember { mutableStateOf(ToolConversions.neonStrengthToIntensity(base.neonStrength).toFloat()) }"
         errorLine2="                                    ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="116"
             column="37"/>
     </issue>
@@ -5502,7 +5502,7 @@
         errorLine1="    var dashLen by remember { mutableStateOf(base.dashLength.toFloat()) }"
         errorLine2="                              ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="117"
             column="31"/>
     </issue>
@@ -5513,7 +5513,7 @@
         errorLine1="    var gapLen by remember { mutableStateOf(base.dashGap.toFloat()) }"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="118"
             column="30"/>
     </issue>
@@ -5524,7 +5524,7 @@
         errorLine1="    var intensity by remember { mutableStateOf(ToolConversions.highlighterAlphaToIntensity(base.highlighterAlpha).toFloat()) }"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="121"
             column="33"/>
     </issue>
@@ -5535,7 +5535,7 @@
         errorLine1="    var opacity by remember { mutableStateOf(ToolConversions.opacityToPercent(base.opacity).toFloat()) }"
         errorLine2="                              ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="124"
             column="31"/>
     </issue>
@@ -5546,7 +5546,7 @@
         errorLine1="    var steadyStrength by remember { mutableStateOf(ToolConversions.trailToStrength(base.stabilizeTrail).toFloat()) }"
         errorLine2="                                     ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="127"
             column="38"/>
     </issue>
@@ -5557,7 +5557,7 @@
         errorLine1="    var crossover by remember { mutableStateOf(ToolConversions.dpPerSToCrossover(base.stabilizeCrossover).toFloat()) }"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="128"
             column="33"/>
     </issue>
@@ -5568,7 +5568,7 @@
         errorLine1="    var size by remember { mutableStateOf(base.baseWidth.toFloat()) }"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="374"
             column="28"/>
     </issue>
@@ -5579,7 +5579,7 @@
         errorLine1="    var width by remember { mutableStateOf(ToolConversions.snapWidth(Tool.TAPE, base.baseWidth).toFloat()) }"
         errorLine2="                            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="441"
             column="29"/>
     </issue>
@@ -5590,7 +5590,7 @@
         errorLine1="    var intensity by remember { mutableStateOf((base.markupIntensity * 100).toFloat()) }"
         errorLine2="                                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Popups.kt"
+            file="src/main/java/com/atlasnotes/ui/Popups.kt"
             line="531"
             column="33"/>
     </issue>
@@ -5601,7 +5601,7 @@
         errorLine1="    var cell by remember { mutableStateOf(0f) }"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="217"
             column="28"/>
     </issue>
@@ -5612,7 +5612,7 @@
         errorLine1="    var gap by remember { mutableStateOf(0) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="312"
             column="27"/>
     </issue>
@@ -5623,7 +5623,7 @@
         errorLine1="    var sub by remember { mutableStateOf(MENU_MAIN) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="694"
             column="27"/>
     </issue>
@@ -5634,7 +5634,7 @@
         errorLine1="    var sub by remember { mutableStateOf(MENU_MAIN) }"
         errorLine2="                          ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/SidePanel.kt"
+            file="src/main/java/com/atlasnotes/ui/SidePanel.kt"
             line="826"
             column="27"/>
     </issue>
@@ -5645,7 +5645,7 @@
         errorLine1="    var areaW by mutableStateOf(0f)"
         errorLine2="                 ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="117"
             column="18"/>
     </issue>
@@ -5656,7 +5656,7 @@
         errorLine1="    var areaH by mutableStateOf(0f)"
         errorLine2="                 ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="118"
             column="18"/>
     </issue>
@@ -5667,7 +5667,7 @@
         errorLine1="    var draggedW by mutableStateOf(0f)"
         errorLine2="                    ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="121"
             column="21"/>
     </issue>
@@ -5678,7 +5678,7 @@
         errorLine1="    var scroll by remember { mutableStateOf(0f) }"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="164"
             column="30"/>
     </issue>
@@ -5689,7 +5689,7 @@
         errorLine1="    var rows by remember { mutableStateOf(saved.rows) }"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TableUi.kt"
+            file="src/main/java/com/atlasnotes/ui/TableUi.kt"
             line="85"
             column="28"/>
     </issue>
@@ -5700,7 +5700,7 @@
         errorLine1="    var cols by remember { mutableStateOf(saved.cols) }"
         errorLine2="                           ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TableUi.kt"
+            file="src/main/java/com/atlasnotes/ui/TableUi.kt"
             line="86"
             column="28"/>
     </issue>
@@ -5788,7 +5788,7 @@
         errorLine1="                Box(Modifier.offset((u.x - 2f - scroll).dp, RULE_TOP).size(1.dp, RULE_H).background(palette.border.toComposeColor()))"
         errorLine2="                             ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="324"
             column="30"/>
     </issue>
@@ -5799,7 +5799,7 @@
         errorLine1="                Box(Modifier.offset((ix - scroll).dp, 0.dp).size(iw.dp, TAB_H).background(ifill))"
         errorLine2="                             ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="327"
             column="30"/>
     </issue>
@@ -5810,7 +5810,7 @@
         errorLine1="                Box(Modifier.offset((fx - scroll).dp, 0.dp).size(fw.dp, TAB_H).background(selBg))"
         errorLine2="                             ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="330"
             column="30"/>
     </issue>
@@ -5821,7 +5821,7 @@
         errorLine1="                    Box(Modifier.offset((bx - scroll).dp, 0.dp).size(bw.dp, TAB_H).background(wash))"
         errorLine2="                                 ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="343"
             column="34"/>
     </issue>
@@ -5832,7 +5832,7 @@
         errorLine1="                    Box(Modifier.offset((mx - scroll).dp, RULE_TOP).size(1.dp, RULE_H).background(line))"
         errorLine2="                                 ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="344"
             column="34"/>
     </issue>
@@ -5843,7 +5843,7 @@
         errorLine1="                        modifier = Modifier.offset((tx - scroll).dp, 0.dp).size(tw.dp, TAB_H),"
         errorLine2="                                            ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="362"
             column="45"/>
     </issue>
@@ -5854,7 +5854,7 @@
         errorLine1="                Box(Modifier.offset((at - scroll).dp, STRIP_H)) {"
         errorLine2="                             ~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TabBar.kt"
+            file="src/main/java/com/atlasnotes/ui/TabBar.kt"
             line="374"
             column="30"/>
     </issue>
@@ -5896,46 +5896,46 @@
 
     <issue
         id="IconDuplicates"
-        message="The following unrelated icon files have identical contents: xnotes_frame_09.png, xnotes_frame_10.png">
+        message="The following unrelated icon files have identical contents: atlasnotes_frame_09.png, atlasnotes_frame_10.png">
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_10.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_10.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_09.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_09.png"/>
     </issue>
 
     <issue
         id="IconDuplicates"
-        message="The following unrelated icon files have identical contents: xnotes_frame_00.png, xnotes_frame_11.png">
+        message="The following unrelated icon files have identical contents: atlasnotes_frame_00.png, atlasnotes_frame_11.png">
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_11.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_11.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_00.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_00.png"/>
     </issue>
 
     <issue
         id="IconDuplicates"
-        message="The following unrelated icon files have identical contents: xnotes_frame_14.png, xnotes_frame_15.png">
+        message="The following unrelated icon files have identical contents: atlasnotes_frame_14.png, atlasnotes_frame_15.png">
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_15.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_15.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_14.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_14.png"/>
     </issue>
 
     <issue
         id="IconDuplicates"
-        message="The following unrelated icon files have identical contents: xnotes_frame_02.png, xnotes_frame_19.png, xnotes_frame_20.png, xnotes_frame_21.png, xnotes_frame_22.png, xnotes_frame_23.png">
+        message="The following unrelated icon files have identical contents: atlasnotes_frame_02.png, atlasnotes_frame_19.png, atlasnotes_frame_20.png, atlasnotes_frame_21.png, atlasnotes_frame_22.png, atlasnotes_frame_23.png">
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_23.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_23.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_22.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_22.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_21.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_21.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_20.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_20.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_19.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_19.png"/>
         <location
-            file="src/main/res/drawable-nodpi/xnotes_frame_02.png"/>
+            file="src/main/res/drawable-nodpi/atlasnotes_frame_02.png"/>
     </issue>
 
     <issue
@@ -5944,7 +5944,7 @@
         errorLine1="class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context), SurfaceHolder.Callback {"
         errorLine2="      ~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/gl/GlWetPad.kt"
+            file="src/main/java/com/atlasnotes/gl/GlWetPad.kt"
             line="42"
             column="7"/>
     </issue>
@@ -5955,7 +5955,7 @@
         errorLine1="            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))"
         errorLine2="                                                         ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/AboutPane.kt"
+            file="src/main/java/com/atlasnotes/ui/AboutPane.kt"
             line="70"
             column="58"/>
     </issue>
@@ -5966,7 +5966,7 @@
         errorLine1="            val bmp = Bitmap.createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRasterSurface.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRasterSurface.kt"
             line="31"
             column="23"/>
     </issue>
@@ -5977,7 +5977,7 @@
         errorLine1="        canvas.save()"
         errorLine2="        ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="343"
             column="9"/>
     </issue>
@@ -5988,7 +5988,7 @@
         errorLine1="        canvas.save()"
         errorLine2="        ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="407"
             column="9"/>
     </issue>
@@ -5999,7 +5999,7 @@
         errorLine1="        canvas.save()"
         errorLine2="        ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="420"
             column="9"/>
     </issue>
@@ -6010,7 +6010,7 @@
         errorLine1="        canvas.save()"
         errorLine2="        ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/AndroidRenderer.kt"
+            file="src/main/java/com/atlasnotes/platform/AndroidRenderer.kt"
             line="428"
             column="9"/>
     </issue>
@@ -6021,7 +6021,7 @@
         errorLine1="        if (settled) editor.setLastFolder(if (stack.isEmpty()) null else android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(root), currentDocId).toString())"
         errorLine2="                                                                                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Backstage.kt"
+            file="src/main/java/com/atlasnotes/ui/Backstage.kt"
             line="1029"
             column="135"/>
     </issue>
@@ -6032,7 +6032,7 @@
         errorLine1="            canvas.save()"
         errorLine2="            ~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/CanvasView.kt"
+            file="src/main/java/com/atlasnotes/canvas/CanvasView.kt"
             line="443"
             column="13"/>
     </issue>
@@ -6043,7 +6043,7 @@
         errorLine1="        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/ColorDrop.kt"
+            file="src/main/java/com/atlasnotes/ui/ColorDrop.kt"
             line="253"
             column="19"/>
     </issue>
@@ -6054,7 +6054,7 @@
         errorLine1="                appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {"
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="932"
             column="60"/>
     </issue>
@@ -6065,7 +6065,7 @@
         errorLine1="                        appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), &quot;wt&quot;)"
         errorLine2="                                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="985"
             column="69"/>
     </issue>
@@ -6076,7 +6076,7 @@
         errorLine1="                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))"
         errorLine2="                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="2688"
             column="76"/>
     </issue>
@@ -6087,7 +6087,7 @@
         errorLine1="        val u = android.net.Uri.parse(uri)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4127"
             column="17"/>
     </issue>
@@ -6098,7 +6098,7 @@
         errorLine1="        val name = queryDisplayName(android.net.Uri.parse(uri)) ?: return false"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4174"
             column="37"/>
     </issue>
@@ -6109,7 +6109,7 @@
         errorLine1="        runCatching { withNoteInside(android.net.Uri.parse(uri)) { true } }.getOrNull() == true"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4183"
             column="38"/>
     </issue>
@@ -6120,7 +6120,7 @@
         errorLine1="                            appContext.contentResolver.openInputStream(android.net.Uri.parse(conflict.uri))!!.use { input ->"
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4270"
             column="72"/>
     </issue>
@@ -6131,7 +6131,7 @@
         errorLine1="                            val name = conflict.name ?: queryDisplayName(android.net.Uri.parse(conflict.uri)).orEmpty()"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4277"
             column="74"/>
     </issue>
@@ -6142,7 +6142,7 @@
         errorLine1="                    appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4632"
             column="64"/>
     </issue>
@@ -6153,7 +6153,7 @@
         errorLine1="                val u = android.net.Uri.parse(uri)"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4768"
             column="25"/>
     </issue>
@@ -6164,7 +6164,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4918"
             column="20"/>
     </issue>
@@ -6175,7 +6175,7 @@
         errorLine1="            android.provider.DocumentsContract.findDocumentPath(appContext.contentResolver, android.net.Uri.parse(folderUri))?.path"
         errorLine2="                                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4921"
             column="93"/>
     </issue>
@@ -6186,7 +6186,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4983"
             column="20"/>
     </issue>
@@ -6197,7 +6197,7 @@
         errorLine1="            val docId = runCatching { android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(r.uri)) }.getOrNull() ?: return@mapNotNull null"
         errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="4988"
             column="88"/>
     </issue>
@@ -6208,7 +6208,7 @@
         errorLine1="    fun folderKey(treeUri: String, docId: String): String = &quot;${android.net.Uri.parse(treeUri).authority}|$docId&quot;"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5017"
             column="64"/>
     </issue>
@@ -6219,7 +6219,7 @@
         errorLine1="                    android.net.Uri.parse(old),"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5047"
             column="21"/>
     </issue>
@@ -6230,7 +6230,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5068"
             column="20"/>
     </issue>
@@ -6241,7 +6241,7 @@
         errorLine1="        val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), parentDocId)"
         errorLine2="                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5080"
             column="83"/>
     </issue>
@@ -6252,7 +6252,7 @@
         errorLine1="        val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), parentDocId)"
         errorLine2="                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5143"
             column="83"/>
     </issue>
@@ -6263,7 +6263,7 @@
         errorLine1="        appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { input ->"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5339"
             column="52"/>
     </issue>
@@ -6274,7 +6274,7 @@
         errorLine1="                appContext.contentResolver.openInputStream(android.net.Uri.parse(pending.uri))?.let { stageImport(it) }"
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5406"
             column="60"/>
     </issue>
@@ -6285,7 +6285,7 @@
         errorLine1="                            appContext.contentResolver.openInputStream(android.net.Uri.parse(item.uri))?.let { stageImport(it) }"
         errorLine2="                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5462"
             column="72"/>
     </issue>
@@ -6296,7 +6296,7 @@
         errorLine1="            val name = withContext(Dispatchers.IO) { queryDisplayName(android.net.Uri.parse(uri)) }.orEmpty()"
         errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5498"
             column="71"/>
     </issue>
@@ -6307,7 +6307,7 @@
         errorLine1="            runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(uri)) }"
         errorLine2="                                                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5555"
             column="105"/>
     </issue>
@@ -6318,7 +6318,7 @@
         errorLine1="        val staged = appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.let { stageImport(it) } ?: return false"
         errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5572"
             column="65"/>
     </issue>
@@ -6329,7 +6329,7 @@
         errorLine1="            android.provider.DocumentsContract.renameDocument(appContext.contentResolver, android.net.Uri.parse(docUri), newName)"
         errorLine2="                                                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5614"
             column="91"/>
     </issue>
@@ -6337,10 +6337,10 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            com.xnotes.platform.PdfExports.moved(oldUri, newUri, newName ?: queryDisplayName(android.net.Uri.parse(newUri)).orEmpty())"
+        errorLine1="            com.atlasnotes.platform.PdfExports.moved(oldUri, newUri, newName ?: queryDisplayName(android.net.Uri.parse(newUri)).orEmpty())"
         errorLine2="                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5642"
             column="94"/>
     </issue>
@@ -6351,7 +6351,7 @@
         errorLine1="        val tree = browseRoot?.let { android.net.Uri.parse(it) } ?: return"
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5645"
             column="38"/>
     </issue>
@@ -6362,7 +6362,7 @@
         errorLine1="        val ok = android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(docUri))"
         errorLine2="                                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5700"
             column="96"/>
     </issue>
@@ -6373,7 +6373,7 @@
         errorLine1="        val target = android.net.Uri.parse(docUri)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5715"
             column="22"/>
     </issue>
@@ -6384,7 +6384,7 @@
         errorLine1="        val target = android.net.Uri.parse(docUri)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5750"
             column="22"/>
     </issue>
@@ -6395,7 +6395,7 @@
         errorLine1="            val u = android.net.Uri.parse(uri)"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5754"
             column="21"/>
     </issue>
@@ -6406,7 +6406,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5824"
             column="20"/>
     </issue>
@@ -6417,7 +6417,7 @@
         errorLine1="        val src = android.net.Uri.parse(sourceUri)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5826"
             column="19"/>
     </issue>
@@ -6428,7 +6428,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5914"
             column="20"/>
     </issue>
@@ -6439,7 +6439,7 @@
         errorLine1="        val src = android.net.Uri.parse(sourceUri)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5947"
             column="19"/>
     </issue>
@@ -6450,7 +6450,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5958"
             column="20"/>
     </issue>
@@ -6461,7 +6461,7 @@
         errorLine1="        var uri = android.net.Uri.parse(sourceUri)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5962"
             column="19"/>
     </issue>
@@ -6472,7 +6472,7 @@
         errorLine1="        val f = android.net.Uri.parse(fileUri)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5990"
             column="17"/>
     </issue>
@@ -6483,7 +6483,7 @@
         errorLine1="        val t = android.net.Uri.parse(treeUri)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="5991"
             column="17"/>
     </issue>
@@ -6494,7 +6494,7 @@
         errorLine1="            android.net.Uri.parse(uri),"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6027"
             column="13"/>
     </issue>
@@ -6505,7 +6505,7 @@
         errorLine1="        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6049"
             column="55"/>
     </issue>
@@ -6516,7 +6516,7 @@
         errorLine1="        val u = android.net.Uri.parse(uri)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6109"
             column="17"/>
     </issue>
@@ -6527,7 +6527,7 @@
         errorLine1="        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), &quot;rw&quot;)?.use { pfd ->"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6119"
             column="55"/>
     </issue>
@@ -6538,7 +6538,7 @@
         errorLine1="        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6131"
             column="55"/>
     </issue>
@@ -6549,7 +6549,7 @@
         errorLine1="        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6138"
             column="55"/>
     </issue>
@@ -6560,7 +6560,7 @@
         errorLine1="            android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(uri))"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6146"
             column="62"/>
     </issue>
@@ -6571,7 +6571,7 @@
         errorLine1="                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), &quot;wt&quot;)"
         errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6279"
             column="65"/>
     </issue>
@@ -6582,7 +6582,7 @@
         errorLine1="        val target = android.net.Uri.parse(uri)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6318"
             column="22"/>
     </issue>
@@ -6590,10 +6590,10 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        com.xnotes.platform.PdfExports.stale(uri, doc.displayName ?: queryDisplayName(android.net.Uri.parse(uri)).orEmpty())"
+        errorLine1="        com.atlasnotes.platform.PdfExports.stale(uri, doc.displayName ?: queryDisplayName(android.net.Uri.parse(uri)).orEmpty())"
         errorLine2="                                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6469"
             column="87"/>
     </issue>
@@ -6604,7 +6604,7 @@
         errorLine1="        val pdfName = name ?: doc.displayName ?: queryDisplayName(android.net.Uri.parse(uri)) ?: return false"
         errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6522"
             column="67"/>
     </issue>
@@ -6615,7 +6615,7 @@
         errorLine1="            android.net.Uri.parse(uri),"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6591"
             column="13"/>
     </issue>
@@ -6626,7 +6626,7 @@
         errorLine1="        android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(treeUri))"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6904"
             column="62"/>
     </issue>
@@ -6637,7 +6637,7 @@
         errorLine1="        android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(documentUri))"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6908"
             column="58"/>
     </issue>
@@ -6648,7 +6648,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="6912"
             column="20"/>
     </issue>
@@ -6659,7 +6659,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7029"
             column="20"/>
     </issue>
@@ -6670,7 +6670,7 @@
         errorLine1="        val tree = android.net.Uri.parse(root)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7060"
             column="20"/>
     </issue>
@@ -6681,7 +6681,7 @@
         errorLine1="        val tree = android.net.Uri.parse(root)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7070"
             column="20"/>
     </issue>
@@ -6692,7 +6692,7 @@
         errorLine1="        val tree = android.net.Uri.parse(root)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7112"
             column="20"/>
     </issue>
@@ -6703,7 +6703,7 @@
         errorLine1="        val tree = android.net.Uri.parse(root)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7153"
             column="20"/>
     </issue>
@@ -6714,7 +6714,7 @@
         errorLine1="        val tree = android.net.Uri.parse(root)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7162"
             column="20"/>
     </issue>
@@ -6725,7 +6725,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7223"
             column="20"/>
     </issue>
@@ -6736,7 +6736,7 @@
         errorLine1="                val peek = runCatching { withNoteInside(android.net.Uri.parse(entry.documentUri)) { codec.peek(it) } }.getOrNull()"
         errorLine2="                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7250"
             column="57"/>
     </issue>
@@ -6747,7 +6747,7 @@
         errorLine1="        val u = android.net.Uri.parse(uri)"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7275"
             column="17"/>
     </issue>
@@ -6758,7 +6758,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7287"
             column="20"/>
     </issue>
@@ -6769,7 +6769,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7341"
             column="20"/>
     </issue>
@@ -6780,7 +6780,7 @@
         errorLine1="        val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), folderDocId).toString()"
         errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7355"
             column="80"/>
     </issue>
@@ -6791,7 +6791,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7386"
             column="20"/>
     </issue>
@@ -6802,7 +6802,7 @@
         errorLine1="                            resolver, android.net.Uri.parse(e.documentUri),"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7410"
             column="39"/>
     </issue>
@@ -6813,7 +6813,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7440"
             column="20"/>
     </issue>
@@ -6824,7 +6824,7 @@
         errorLine1="        trashCount = if (trash == null) 0 else childRows(android.net.Uri.parse(treeUri), trash).count { it.third }"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7476"
             column="58"/>
     </issue>
@@ -6835,7 +6835,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7484"
             column="20"/>
     </issue>
@@ -6846,7 +6846,7 @@
         errorLine1="        var uri = android.net.Uri.parse(item.entry.documentUri)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7488"
             column="19"/>
     </issue>
@@ -6857,7 +6857,7 @@
         errorLine1="        val wrapper = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), item.wrapperDocId)"
         errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7527"
             column="84"/>
     </issue>
@@ -6868,7 +6868,7 @@
         errorLine1="        val tree = android.net.Uri.parse(treeUri)"
         errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7551"
             column="20"/>
     </issue>
@@ -6879,7 +6879,7 @@
         errorLine1="        appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))?.use { it.copyTo(out) }"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7593"
             column="52"/>
     </issue>
@@ -6890,7 +6890,7 @@
         errorLine1="        val name = queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7608"
             column="37"/>
     </issue>
@@ -6901,7 +6901,7 @@
         errorLine1="        val doc = appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7652"
             column="62"/>
     </issue>
@@ -6912,7 +6912,7 @@
         errorLine1="        private val u = android.net.Uri.parse(uri)"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="7722"
             column="25"/>
     </issue>
@@ -6923,7 +6923,7 @@
         errorLine1="            appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.let { stageImport(it) }"
         errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="8291"
             column="56"/>
     </issue>
@@ -6934,7 +6934,7 @@
         errorLine1="                            runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(made.uri)) }"
         errorLine2="                                                                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="8500"
             column="121"/>
     </issue>
@@ -6945,7 +6945,7 @@
         errorLine1="                queryDisplayName(android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(root), parentId))"
         errorLine2="                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="8517"
             column="95"/>
     </issue>
@@ -6956,7 +6956,7 @@
         errorLine1="                            runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(made.uri)) }"
         errorLine2="                                                                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="8572"
             column="121"/>
     </issue>
@@ -6967,7 +6967,7 @@
         errorLine1="        private val tree = android.net.Uri.parse(root)"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="10137"
             column="28"/>
     </issue>
@@ -6978,7 +6978,7 @@
         errorLine1="    fun displayNameOf(uri: String): String? = queryDisplayName(android.net.Uri.parse(uri))"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="10787"
             column="64"/>
     </issue>
@@ -6989,7 +6989,7 @@
         errorLine1="        return android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(root), parent).toString()"
         errorLine2="                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/Editor.kt"
+            file="src/main/java/com/atlasnotes/ui/Editor.kt"
             line="10823"
             column="77"/>
     </issue>
@@ -6997,10 +6997,10 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        com.xnotes.core.util.Paths.stem(displayNameOf(resolver, Uri.parse(uriStr)) ?: &quot;Note&quot;)"
+        errorLine1="        com.atlasnotes.core.util.Paths.stem(displayNameOf(resolver, Uri.parse(uriStr)) ?: &quot;Note&quot;)"
         errorLine2="                                                                ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="816"
             column="65"/>
     </issue>
@@ -7008,10 +7008,10 @@
     <issue
         id="UseKtx"
         message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        com.xnotes.core.util.DocumentKind.ofName(displayNameOf(resolver, Uri.parse(uriStr)).orEmpty())"
+        errorLine1="        com.atlasnotes.core.util.DocumentKind.ofName(displayNameOf(resolver, Uri.parse(uriStr)).orEmpty())"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/EditorActivity.kt"
+            file="src/main/java/com/atlasnotes/EditorActivity.kt"
             line="824"
             column="74"/>
     </issue>
@@ -7022,7 +7022,7 @@
         errorLine1="        val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/EyedropperOverlay.kt"
+            file="src/main/java/com/atlasnotes/ui/EyedropperOverlay.kt"
             line="210"
             column="21"/>
     </issue>
@@ -7033,7 +7033,7 @@
         errorLine1="            request(android.graphics.Rect(x, y, x + 1, y + 1), pixel) { then(if (it == PixelCopy.SUCCESS) pixel.getPixel(0, 0) else null) }"
         errorLine2="                                                                                                          ~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/EyedropperOverlay.kt"
+            file="src/main/java/com/atlasnotes/ui/EyedropperOverlay.kt"
             line="212"
             column="107"/>
     </issue>
@@ -7044,7 +7044,7 @@
         errorLine1="            Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/canvas/FrontInk.kt"
+            file="src/main/java/com/atlasnotes/canvas/FrontInk.kt"
             line="377"
             column="13"/>
     </issue>
@@ -7055,7 +7055,7 @@
         errorLine1="        n.save()"
         errorLine2="        ~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/glass/GlassSurface.kt"
+            file="src/main/java/com/atlasnotes/ui/glass/GlassSurface.kt"
             line="148"
             column="9"/>
     </issue>
@@ -7066,7 +7066,7 @@
         errorLine1="        val scaled = Bitmap.createScaledBitmap(bmp, tw, th, true)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="73"
             column="22"/>
     </issue>
@@ -7077,7 +7077,7 @@
         errorLine1="        val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="102"
             column="22"/>
     </issue>
@@ -7088,7 +7088,7 @@
         errorLine1="                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paintSlice(Canvas(it), svg, x0, y0, docW, docH) }"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="267"
             column="17"/>
     </issue>
@@ -7099,7 +7099,7 @@
         errorLine1="            Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888).also { paintSlice(Canvas(it), svg, 0, 0, bw, bh) }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/ImageDecoder.kt"
+            file="src/main/java/com/atlasnotes/platform/ImageDecoder.kt"
             line="391"
             column="13"/>
     </issue>
@@ -7110,7 +7110,7 @@
         errorLine1="            android.graphics.Bitmap.createBitmap("
         errorLine2="            ^">
         <location
-            file="src/main/java/com/xnotes/ui/InfiniteEditor.kt"
+            file="src/main/java/com/atlasnotes/ui/InfiniteEditor.kt"
             line="1975"
             column="13"/>
     </issue>
@@ -7121,7 +7121,7 @@
         errorLine1="    private val NONE: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8) }"
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/MathRendering.kt"
+            file="src/main/java/com/atlasnotes/platform/MathRendering.kt"
             line="144"
             column="40"/>
     </issue>
@@ -7132,7 +7132,7 @@
         errorLine1="            Bitmap.createBitmap(w, h, if (colored) Bitmap.Config.ARGB_8888 else Bitmap.Config.ALPHA_8)"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/MathRendering.kt"
+            file="src/main/java/com/atlasnotes/platform/MathRendering.kt"
             line="396"
             column="13"/>
     </issue>
@@ -7143,7 +7143,7 @@
         errorLine1="        if (Color.alpha(color) != 0f) unsupported()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/OutlineCapture.kt"
+            file="src/main/java/com/atlasnotes/platform/OutlineCapture.kt"
             line="235"
             column="13"/>
     </issue>
@@ -7154,7 +7154,7 @@
         errorLine1="        if (Color.alpha(color) != 0f) unsupported()"
         errorLine2="            ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/OutlineCapture.kt"
+            file="src/main/java/com/atlasnotes/platform/OutlineCapture.kt"
             line="240"
             column="13"/>
     </issue>
@@ -7165,7 +7165,7 @@
         errorLine1="        val u = Uri.parse(uri)"
         errorLine2="                ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="127"
             column="17"/>
     </issue>
@@ -7176,7 +7176,7 @@
         errorLine1="            app.contentResolver.openFileDescriptor(Uri.parse(entry.uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="336"
             column="52"/>
     </issue>
@@ -7187,7 +7187,7 @@
         errorLine1="        app.contentResolver.openFileDescriptor(Uri.parse(uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                               ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="365"
             column="48"/>
     </issue>
@@ -7198,7 +7198,7 @@
         errorLine1="            app.contentResolver.openFileDescriptor(Uri.parse(uri), &quot;r&quot;)?.use { StagedCopy.endHash(FileInputStream(it.fileDescriptor).channel) }"
         errorLine2="                                                   ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="385"
             column="52"/>
     </issue>
@@ -7209,7 +7209,7 @@
         errorLine1="        copyOver(staged, COPY_BUFFER) { app.contentResolver.openOutputStream(Uri.parse(uri), &quot;wt&quot;) } &amp;&amp;"
         errorLine2="                                                                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="402"
             column="78"/>
     </issue>
@@ -7220,7 +7220,7 @@
         errorLine1="            app.contentResolver.openFileDescriptor(Uri.parse(uri), &quot;r&quot;)?.use { FileInputStream(it.fileDescriptor).channel.size() } == staged.length()"
         errorLine2="                                                   ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="403"
             column="52"/>
     </issue>
@@ -7231,7 +7231,7 @@
         errorLine1="            Uri.parse(uri),"
         errorLine2="            ~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="414"
             column="13"/>
     </issue>
@@ -7242,7 +7242,7 @@
         errorLine1="                    app.contentResolver.openFileDescriptor(Uri.parse(entry.uri), &quot;r&quot;)?.use { pfd ->"
         errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfExports.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfExports.kt"
             line="434"
             column="60"/>
     </issue>
@@ -7253,7 +7253,7 @@
         errorLine1="        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) // starts fully transparent"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfItemRaster.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfItemRaster.kt"
             line="72"
             column="19"/>
     </issue>
@@ -7264,7 +7264,7 @@
         errorLine1="        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfSource.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfSource.kt"
             line="175"
             column="19"/>
     </issue>
@@ -7275,7 +7275,7 @@
         errorLine1="        val filtered = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfSource.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfSource.kt"
             line="183"
             column="24"/>
     </issue>
@@ -7286,7 +7286,7 @@
         errorLine1="        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)"
         errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfText.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfText.kt"
             line="344"
             column="19"/>
     </issue>
@@ -7297,7 +7297,7 @@
         errorLine1="            val bmp = Bitmap.createBitmap(s.wPx, hPx, Bitmap.Config.ARGB_8888)"
         errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TemplatePicker.kt"
+            file="src/main/java/com/atlasnotes/ui/TemplatePicker.kt"
             line="295"
             column="23"/>
     </issue>
@@ -7308,7 +7308,7 @@
         errorLine1="private object NoBringIntoViewElement : ModifierNodeElement&lt;NoBringIntoViewNode>() {"
         errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/xnotes/ui/TextEditorOverlay.kt"
+            file="src/main/java/com/atlasnotes/ui/TextEditorOverlay.kt"
             line="71"
             column="16"/>
     </issue>
@@ -7319,7 +7319,7 @@
         errorLine1="        return &quot;&lt;?xpacket begin=\&quot;﻿\&quot; id=\&quot;W5M0MpCehiHzreSzNTczkc9d\&quot;?>\n&quot; +"
         errorLine2="                                  ~">
         <location
-            file="src/main/java/com/xnotes/platform/PdfTags.kt"
+            file="src/main/java/com/atlasnotes/platform/PdfTags.kt"
             line="277"
             column="35"/>
     </issue>
@@ -7330,7 +7330,7 @@
         errorLine1="        val t = text.trimStart(&apos;﻿&apos;).trimStart()"
         errorLine2="                                ~">
         <location
-            file="src/main/java/com/xnotes/platform/SystemClipboard.kt"
+            file="src/main/java/com/atlasnotes/platform/SystemClipboard.kt"
             line="25"
             column="33"/>
     </issue>
@@ -7341,7 +7341,7 @@
         errorLine1="        val kept = text.filter { it != &apos;\u0000&apos; &amp;&amp; it != &apos;﻿&apos; &amp;&amp; it != &apos;￾&apos; }"
         errorLine2="                                                          ~">
         <location
-            file="src/main/java/com/xnotes/core/pdf/ToUnicode.kt"
+            file="src/main/java/com/atlasnotes/core/pdf/ToUnicode.kt"
             line="44"
             column="59"/>
     </issue>

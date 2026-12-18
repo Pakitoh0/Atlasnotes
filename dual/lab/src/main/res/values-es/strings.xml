@@ -1,0 +1,15 @@
+<resources>
+    <string name="waiting">Inicia la prueba USB desde el ordenador. Solo se intercambiarán datos de prueba.</string>
+    <string name="running">Comprobando la conexión USB…</string>
+    <string name="denied">Acceso USB denegado. Vuelve a conectar el cable y autoriza a Dual Lab.</string>
+    <string name="sent">Cinco muestras devueltas. Comprueba el resultado en el ordenador y después cierra la prueba o retira el cable.</string>
+    <string name="corrupt">Datos inesperados. Vuelve a conectar el cable y repite la prueba.</string>
+    <string name="disconnected">Conexión USB finalizada. Vuelve a conectar el cable para repetir la prueba.</string>
+    <string name="close_lab">Cerrar prueba</string>
+    <string name="closing">Cerrando el lector USB…</string>
+    <string name="blocked">El lector USB sigue activo después de dos segundos. Retira el cable y cierra la prueba.</string>
+    <string name="midi_waiting">Conecta el cable, elige «MIDI» en la notificación USB e inicia la prueba en el ordenador.</string>
+    <string name="midi_unsupported">Este dispositivo no admite MIDI.</string>
+    <string name="midi_failed">No se pudo abrir el puerto MIDI USB. Vuelve a conectar el cable y elige «MIDI».</string>
+    <string name="midi_bytes">%1$d KB devueltos</string>
+</resources>

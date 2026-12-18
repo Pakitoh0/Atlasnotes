@@ -1,0 +1,68 @@
+package com.atlasnotes.gl
+
+import android.opengl.GLES30
+import com.atlasnotes.core.model.Rgba
+
+/**
+ * A flat-coloured quad in clip space, used as the cover half of stencil-then-cover.
+ *
+ * A translucent stroke cannot simply be drawn: its ribbon quads and its round ends overlap, and
+ * each overlap would blend a second time and leave the crossing darker. The paged canvas avoids
+ * that by accumulating the whole stroke opaquely in a layer and compositing it once. This is the
+ * same idea with no layer: the stroke's geometry is written to the stencil, then one quad over its
+ * bounds paints the colour through that mask exactly once. Because the stencil is multisampled the
+ * cover inherits the geometry's antialiasing, and because the cover zeroes the stencil as it goes
+ * there is no clear between strokes.
+ */
+class CoverShader(contextGen: Int) {
+
+    private val program = GlProgram.build(VERTEX_SRC, FRAGMENT_SRC, contextGen)
+
+    val contextGen: Int get() = program.contextGen
+
+    fun release() = program.release()
+
+    /** Draw [color] over the clip-space rectangle spanning [x0]..[x1] and [y0]..[y1]. */
+    fun draw(x0: Float, y0: Float, x1: Float, y1: Float, color: Rgba, alpha: Double, graphite: FrameState? = null) {
+        program.use()
+        program.set("uRect", x0, y0, x1, y1)
+        program.set("uColor", color.r / 255f, color.g / 255f, color.b / 255f, (alpha.coerceIn(0.0, 1.0)).toFloat())
+        // Keep the grain fixed on paper during pan, even at large coordinates.
+        if (graphite != null) {
+            program.set("uPaper", (graphite.scrollX % 128).toFloat(), (graphite.scrollY % 128).toFloat(),
+                1f / graphite.zoom.toFloat(), graphite.heightPx.toFloat())
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        if (graphite != null) program.set("uPaper", 0f, 0f, 0f, 0f)
+    }
+
+    companion object {
+        private val VERTEX_SRC = """#version 300 es
+            uniform vec4 uRect;
+            void main() {
+                // Corners from the vertex index, so the quad needs no buffer of its own.
+                float x = (gl_VertexID == 0 || gl_VertexID == 2) ? uRect.x : uRect.z;
+                float y = (gl_VertexID == 0 || gl_VertexID == 1) ? uRect.y : uRect.w;
+                gl_Position = vec4(x, y, 0.0, 1.0);
+            }
+        """.trimIndent()
+
+        private val FRAGMENT_SRC = """#version 300 es
+            precision mediump float;
+            uniform vec4 uColor;
+            uniform highp vec4 uPaper;
+            out vec4 fragColor;
+            void main() {
+                fragColor = uColor;
+                if (uPaper.z > 0.0) {
+                    highp vec2 point = uPaper.xy + vec2(gl_FragCoord.x, uPaper.w - gl_FragCoord.y) * uPaper.z;
+                    highp vec2 p = mod(floor(point), 128.0);
+                    highp vec3 h = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+                    h += dot(h, h.yzx + 33.33);
+                    highp float grain = fract((h.x + h.y) * h.z);
+                    fragColor.a *= mix(0.675, 0.98 - 0.91 * grain * grain, smoothstep(0.2, 1.0, 1.0 / uPaper.z));
+                }
+            }
+        """.trimIndent()
+    }
+}

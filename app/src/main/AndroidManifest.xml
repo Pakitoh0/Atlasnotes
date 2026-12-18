@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The infinite canvas renders on GLES 3.0. Not required: the paged notebook does not use
          it, so a device without it keeps the rest of the app. -->
@@ -12,9 +13,14 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- Drawing a PDF's pages again once its note is closed goes on after xnotes leaves the screen. -->
+    <!-- Drawing a PDF's pages again once its note is closed goes on after AtlasNotes leaves the screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- ONNX Runtime (formula recognition) declares network access it does not need to run a local
+         model. AtlasNotes stays offline: take both out of the merged manifest. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- The apps that act on selected text ("Translate", "Search"), listed in a PDF text
          selection's menu; Android 11 and later hide them from apps that do not ask. -->
@@ -32,12 +38,12 @@
         android:label="@string/app_name"
         android:largeHeap="true"
         android:supportsRtl="false"
-        android:theme="@style/Theme.Xnotes">
+        android:theme="@style/Theme.AtlasNotes">
         <activity
             android:name=".EditorActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Xnotes.Splash"
+            android:theme="@style/Theme.AtlasNotes.Splash"
             android:hardwareAccelerated="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
             android:windowSoftInputMode="adjustResize">
@@ -48,7 +54,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <!-- "Share" a PDF to xnotes: same import. -->
+            <!-- "Share" a PDF to AtlasNotes: same import. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -72,9 +78,9 @@
 
         <!-- The launcher entry: an alias, so the icon can switch; the old name keeps shortcuts working. -->
         <activity-alias
-            android:name=".MainActivity"
+            android:name="com.xnotes.MainActivity"
             android:exported="true"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -83,77 +89,77 @@
 
         <!-- The other icons, off until one is picked. -->
         <activity-alias
-            android:name=".IconCreamRose"
+            android:name="com.xnotes.IconCreamRose"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_cream_rose"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconInkTile"
+            android:name="com.xnotes.IconInkTile"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_ink_tile"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconGraphite"
+            android:name="com.xnotes.IconGraphite"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconSumi"
+            android:name="com.xnotes.IconSumi"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sumi"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconPow"
+            android:name="com.xnotes.IconPow"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_pow"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconMarbling"
+            android:name="com.xnotes.IconMarbling"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_marbling"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconClassic"
+            android:name="com.xnotes.IconClassic"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_classic"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -162,33 +168,33 @@
 
         <!-- Icons no longer offered: kept so a launcher entry using one stays, drawn as the icon AppIcons maps it to. -->
         <activity-alias
-            android:name=".IconLime"
+            android:name="com.xnotes.IconLime"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconAqua"
+            android:name="com.xnotes.IconAqua"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconCreamTile"
+            android:name="com.xnotes.IconCreamTile"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_ink_tile"
-            android:targetActivity=".EditorActivity">
+            android:targetActivity="com.atlasnotes.EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

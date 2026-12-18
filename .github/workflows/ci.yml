@@ -31,7 +31,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          set -eu
+          set -euo pipefail
           base="${PR_BASE:-${PUSH_BEFORE:-}}"
           # Push inicial o manual: sin base del evento, compara con el commit anterior.
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then base="HEAD~1"; fi
@@ -73,8 +73,8 @@ jobs:
           "$sdkmanager" --install "platforms;$ANDROID_PLATFORM" "ndk;$ANDROID_NDK" "cmake;$ANDROID_CMAKE" > /dev/null
           test -d "$ANDROID_HOME/ndk/$ANDROID_NDK"
           test -d "$ANDROID_HOME/cmake/$ANDROID_CMAKE"
-      - name: Lint, tests JVM y APK debug
-        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Lint, tests JVM, APK debug y APK release sin firmar
+        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
       - name: Verificar informes y APK
         if: ${{ always() }}
         run: |
@@ -84,6 +84,14 @@ jobs:
           python3 scripts/ci/check-reports.py --junit app/build/test-results/testDebugUnitTest --min-tests "$min" \
             --apk app/build/outputs/apk/debug/app-debug.apk --out ci-report
           cat ci-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verificar APK release (permisos, R8 y licencias)
+        if: ${{ always() }}
+        run: |
+          set -eu
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          python3 scripts/ci/check-release.py --apk app/build/outputs/apk/release/app-release-unsigned.apk \
+            --mapping app/build/outputs/mapping/release/mapping.txt --aapt2 "$bt/aapt2" --out release-report
+          cat release-report/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Informes
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -91,6 +99,7 @@ jobs:
           name: atlasnotes-${{ github.sha }}-debug-reports
           path: |
             ci-report/
+            release-report/
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.*
           retention-days: 7
@@ -107,8 +116,21 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  dual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pruebas del servidor Dual (Rust)
+        run: |
+          set -eu
+          if [ ! -f dual/Cargo.toml ]; then echo "Sin dual/ en esta rama"; exit 0; fi
+          cd dual && cargo test --locked
+
   quality-gate:
-    needs: [scope, resources, android]
+    needs: [scope, resources, android, dual]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -118,9 +140,11 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           RESOURCES: ${{ needs.resources.result }}
           ANDROID: ${{ needs.android.result }}
+          DUAL: ${{ needs.dual.result }}
         run: |
           set -eu
-          echo "scope=$SCOPE resources=$RESOURCES android=$ANDROID"
+          echo "scope=$SCOPE resources=$RESOURCES android=$ANDROID dual=$DUAL"
           test "$SCOPE" = success
           test "$RESOURCES" = success
           test "$ANDROID" = success
+          test "$DUAL" = success

@@ -1,10 +1,10 @@
-"""AN1-04: genera los iconos de bolígrafo (res/drawable/ic_stroke_*.xml) en el estilo de línea de XnotesIcons.
+"""AN1-04: genera los iconos de bolígrafo (res/drawable/ic_stroke_*.xml) en el estilo de línea de AtlasNotesIcons.
 
 Rejilla 24x24, trazo 2, extremos y uniones redondos. Cada instrumento se dibuja en horizontal
 (punta a la izquierda, centro y=12) y se gira -45° sobre el centro: la punta queda abajo a la izquierda.
 Las muestras de trazo van en la línea de base, sin girar. Un path con prefijo F se rellena.
 
-Uso: python3 tools/icons/gen_pen_icons.py <dir salida> [--preview <res/drawable actual> <XnotesIcons.kt>]
+Uso: python3 tools/icons/gen_pen_icons.py <dir salida> [--preview <res/drawable actual> <AtlasNotesIcons.kt>]
 """
 import html
 import pathlib
@@ -41,10 +41,22 @@ ICONS = {
                [f"M{x} {Y} h0.01" for x in (10.5, 14.0, 17.5, 21.0)]),
     "calligraphy": ("plumín de caligrafía con hendidura",
                     [BODY, "M9 9 L6.5 9 L2.5 12 L6.5 15 L9 15", "M2.5 12 H6"], []),
-    "speed": ("bolígrafo con muestra que adelgaza al ir rápido", BALL,
+    # Velocidad (propietario, 2026-12-16): pluma de ave; la muestra sigue adelgazando al ir rápido.
+    "speed": ("pluma de ave con muestra que adelgaza al ir rápido",
+              ["M7.5 12 C11 7.2 17 6.2 22 7.2 C19 11.6 13 13.6 7.5 12 Z",
+               "M7.5 12 L3 13.2",
+               "M8.5 11.8 L19 8.6 M12.5 9.6 L13.6 11.3 M15.6 8.4 L16.8 10"],
               [wedge(lambda t: 1.6 - 1.2 * (1 - abs(2 * t - 1)) ** 1.5)]),
     "taper": ("punta afilada con muestra que se afina", [BODY, "M9 9 L2.5 12 L9 15"],
               [wedge(lambda t: 1.7 * (1 - t) + 0.15, round_end=False)]),
+    # Grafito: madera afilada en cono y mina; la muestra, granulada en puntos irregulares.
+    "graphite": ("lápiz de grafito con muestra granulada",
+                 [BODY, "M9 9 L4.5 11.2 V12.8 L9 15", "M4.5 11.2 L2.5 12 L4.5 12.8"],
+                 [f"M{x} {Y + d} h0.01" for x, d in ((10.5, 0), (12.6, -0.5), (14.4, 0.4), (16.5, -0.2), (18.6, 0.5), (20.8, -0.3))]),
+    # Estilográfica: plumín redondeado con hendidura y respiradero; la muestra engorda y adelgaza con la dirección.
+    "fountain": ("pluma estilográfica con plumín, hendidura y respiradero",
+                 [BODY, "M9 9 Q5.5 9.5 2.5 12 Q5.5 14.5 9 15", "M2.5 12 H5.5"],
+                 [wedge(lambda t: 0.35 + 1.25 * abs(__import__("math").sin(__import__("math").pi * 1.5 * t)))]),
     "highlighter": ("subrayador de punta biselada",
                     [BODY_WIDE, "M9 9.5 L6 10.5 V14.5 L9 15.5", "M6 10.5 L3 12 V14.5 H6"], []),
 }

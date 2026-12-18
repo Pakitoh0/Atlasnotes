@@ -1,0 +1,44 @@
+name: Fallo
+description: Algo no funciona como debería
+labels: [fallo]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasa
+      description: Qué esperabas y qué ocurrió en su lugar.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para repetirlo
+      placeholder: |
+        1. Abre una pizarra
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de AtlasNotes
+      description: Ajustes → Acerca de. Al tocar la versión se copia.
+    validations:
+      required: true
+  - type: input
+    id: tablet
+    attributes:
+      label: Tablet y versión de Android
+      placeholder: Samsung Galaxy Tab S10 Lite, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: entrada
+    attributes:
+      label: Con qué escribías
+      options: [S Pen u otro lápiz, Dedo, No aplica]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas o archivo de ejemplo
+      description: No adjuntes notas con datos personales.
