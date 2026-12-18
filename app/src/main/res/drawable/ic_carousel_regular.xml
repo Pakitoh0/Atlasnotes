@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AtlasNotes: generado por tools/icons/gen_carousel_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="23" android:viewportHeight="23">
+    <group android:translateX="-1" android:translateY="-1">
+    <group android:rotation="-45" android:pivotX="12" android:pivotY="12">
+        <path android:strokeColor="#FF000000" android:strokeWidth="0.7" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M9 9 H18 A3 3 0 0 1 18 15 H9 Z"/>
+        <path android:strokeColor="#FF000000" android:strokeWidth="0.7" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M9 9 L4.5 11 V13 L9 15"/>
+        <path android:strokeColor="#FF000000" android:strokeWidth="0.5" android:strokeLineCap="round"
+            android:strokeLineJoin="round" android:pathData="M4.5 12 H3"/>
+    </group>
+    </group>
+</vector>

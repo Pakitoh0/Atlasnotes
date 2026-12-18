@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AtlasNotes — punta de ic_stroke_graphite, teñida con el color activo. Generado por tools/icons/gen_pen_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:rotation="-45" android:pivotX="12" android:pivotY="12">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M9 9 H18 A3 3 0 0 1 18 15 H9 Z M12 9 V15 M9 9 L4.5 11.2 V12.8 L9 15"/>
+    </group>
+</vector>

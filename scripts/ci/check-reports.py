@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 
 
 def junit_totals(directory):
@@ -39,6 +40,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--sha", default=os.environ.get("GITHUB_SHA", "local"))
     ap.add_argument("--run", default=os.environ.get("GITHUB_RUN_ID", "PENDING"))
+    ap.add_argument("--variant", default="debug")
     a = ap.parse_args()
 
     problems = []
@@ -61,12 +63,25 @@ def main():
     elif os.path.getmtime(a.apk) < a.since:
         problems.append("el APK es de una compilación anterior")
     else:
-        with open(a.apk, "rb") as f:
-            digest = hashlib.sha256(f.read()).hexdigest()
-        apk = {"status": "PASS", "file": os.path.basename(a.apk), "bytes": os.path.getsize(a.apk), "sha256": digest}
+        required = {
+            f"lib/{abi}/libatlasnotes_{bridge}.so"
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86_64")
+            for bridge in ("pdf", "ts")
+        }
+        try:
+            with zipfile.ZipFile(a.apk) as archive:
+                missing = required.difference(entry.filename for entry in archive.infolist() if entry.file_size)
+            if missing:
+                problems.append("faltan bibliotecas JNI en el APK: " + ", ".join(sorted(missing)))
+            else:
+                with open(a.apk, "rb") as f:
+                    digest = hashlib.sha256(f.read()).hexdigest()
+                apk = {"status": "PASS", "file": os.path.basename(a.apk), "bytes": os.path.getsize(a.apk), "sha256": digest}
+        except zipfile.BadZipFile:
+            problems.append("APK ilegible")
 
     os.makedirs(a.out, exist_ok=True)
-    info = {"commit": a.sha, "ci_run": a.run, "variant": "debug", "tests": {"status": tests, **t}, "apk": apk}
+    info = {"commit": a.sha, "ci_run": a.run, "variant": a.variant, "tests": {"status": tests, **t}, "apk": apk}
     with open(os.path.join(a.out, "build-info.json"), "w") as f:
         json.dump(info, f, indent=2)
     if apk["status"] == "PASS":
@@ -74,7 +89,7 @@ def main():
             f.write(f"{apk['sha256']}  {apk['file']}\n")
     summary = [f"## AtlasNotes CI · `{a.sha[:12]}`", "",
                f"- Tests JVM: **{tests}** ({t['tests']} ejecutados, {t['failures']} fallos, {t['errors']} errores, {t['skipped']} omitidos; mínimo {a.min_tests})",
-               f"- APK debug: **{apk['status']}**" + (f" ({apk['bytes'] / 1e6:.1f} MB, sha256 `{apk['sha256'][:16]}…`)" if apk["status"] == "PASS" else ""),
+               f"- APK {a.variant}: **{apk['status']}**" + (f" ({apk['bytes'] / 1e6:.1f} MB, sha256 `{apk['sha256'][:16]}…`)" if apk["status"] == "PASS" else ""),
                "- Pruebas físicas (S Pen, guardar/reabrir, rendimiento): PENDIENTE"]
     summary += [f"- Problema: {p}" for p in problems]
     with open(os.path.join(a.out, "summary.md"), "w") as f:

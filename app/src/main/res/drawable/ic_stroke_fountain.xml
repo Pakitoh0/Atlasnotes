@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AtlasNotes — pluma estilográfica con plumín, hendidura y respiradero. Generado por tools/icons/gen_pen_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:rotation="-45" android:pivotX="12" android:pivotY="12">
+        <path
+            android:strokeColor="#FF000000"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M9 9 H18 A3 3 0 0 1 18 15 H9 Z M12 9 V15 M9 9 Q5.5 9.5 2.5 12 Q5.5 14.5 9 15 M2.5 12 H5.5"/>
+    </group>
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10.00,21.25 L10.48,20.88 L10.96,20.57 L11.44,20.31 L11.92,20.09 L12.40,19.92 L12.88,19.80 L13.35,19.72 L13.83,19.70 L14.31,19.72 L14.79,19.80 L15.27,19.91 L15.75,20.07 L16.23,20.26 L16.71,20.47 L17.19,20.71 L17.67,20.95 L18.15,20.71 L18.62,20.47 L19.10,20.26 L19.58,20.09 L20.06,19.98 L20.54,19.98 L21.02,20.18 L21.50,21.25 L21.50,21.35 L21.02,22.42 L20.54,22.62 L20.06,22.62 L19.58,22.51 L19.10,22.34 L18.62,22.13 L18.15,21.89 L17.67,21.65 L17.19,21.89 L16.71,22.13 L16.23,22.34 L15.75,22.53 L15.27,22.69 L14.79,22.80 L14.31,22.88 L13.83,22.90 L13.35,22.88 L12.88,22.80 L12.40,22.68 L11.92,22.51 L11.44,22.29 L10.96,22.03 L10.48,21.72 L10.00,21.35 Z"/>
+</vector>

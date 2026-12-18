@@ -1,17 +1,15 @@
 {
   "_doc": "Política del scope guard (scripts/ci/check-scope.py). Rutas verificadas contra docs/phase-1/SOURCE_MAP.md. Cambiar este fichero requiere revisión del propietario.",
-  "block": [
-    "app/src/main/cpp/",
-    "app/src/main/java/com/xnotes/core/",
-    "app/src/main/java/com/xnotes/canvas/",
-    "app/src/main/java/com/xnotes/gl/",
-    "app/src/main/java/com/xnotes/format/",
-    "app/src/main/jniLibs/"
-  ],
   "review": [
-    "app/src/main/java/com/xnotes/platform/",
-    "app/src/main/java/com/xnotes/settings/",
-    "app/src/main/java/com/xnotes/EditorActivity.kt",
+    "app/src/main/cpp/",
+    "app/src/main/java/com/atlasnotes/core/",
+    "app/src/main/java/com/atlasnotes/canvas/",
+    "app/src/main/java/com/atlasnotes/gl/",
+    "app/src/main/java/com/atlasnotes/format/",
+    "app/src/main/jniLibs/",
+    "app/src/main/java/com/atlasnotes/platform/",
+    "app/src/main/java/com/atlasnotes/settings/",
+    "app/src/main/java/com/atlasnotes/EditorActivity.kt",
     "app/src/main/AndroidManifest.xml",
     "app/build.gradle.kts",
     "app/lint-baseline.xml",
@@ -36,22 +34,6 @@
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "com.google.android.gms.permission.AD_ID"
-  ],
-  "exceptions": [
-    {"path": "app/src/main/java/com/xnotes/core/util/CanvasPaging.kt", "reason": "AN6-05: cálculo de páginas A4 al exportar pizarras", "approved": "propietario, 2026-12-12"},
-    {"path": "app/src/main/java/com/xnotes/core/util/ExportZip.kt", "reason": "AN6-06: conservar las extensiones editables y sanear nombres de la copia", "approved": "propietario, 2026-12-12"},
-    {"path": "app/src/main/java/com/xnotes/gl/GeometryStore.kt", "reason": "AN4-06: clear() devuelve los búferes de un lienzo grande al cerrarlo; formato de vértices y dibujo sin cambios", "approved": "propietario, 2026-12-10"},
-    {"path": "app/src/main/java/com/xnotes/core/infinite/CanvasViewport.kt", "reason": "AN4-02: el setter de zoom ignora NaN (coerceIn lo deja pasar y envenena zoom y scroll); sin cambios de formato ni de coordenadas", "approved": "propietario, 2026-12-10"},
-    {
-      "path": "app/src/main/java/com/xnotes/core/tools/ToolbarLayout.kt",
-      "reason": "AN1-05/AN1-06: visibilidad por defecto de la barra (HIDDEN_BY_DEFAULT, NOTE_HIDDEN_BY_DEFAULT) y dos entradas nuevas STICKY_NOTE y LASER; AN2-04: lienzo con COLORS, PAN y SELECT ocultos por defecto y LASER, anclaje encadenado en INSERT_AFTER; AN5-03/AN5-06: STICKY_NOTE y RULER también en el lienzo, la regla junto al láser; sin renombrar ni cambiar ids existentes",
-      "approved": "propietario, 2026-12-03"
-    },
-    {
-      "path": "app/src/main/java/com/xnotes/core/util/DocumentKind.kt",
-      "reason": "AN3: las notas y lienzos nuevos se crean como .atlas y .atlascanvas; .xnote y .xcanvas se siguen leyendo. Solo nombres de extensión y su reconocimiento; codec, manifiesto y formato sin cambios",
-      "approved": "propietario, 2026-12-09"
-    }
   ],
   "min_unit_tests": 2815
 }

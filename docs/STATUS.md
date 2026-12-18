@@ -1,17 +1,6 @@
 # Estado de AtlasNotes
 
-## Fase 6 · Documentos y exportación · 2026-12-12
-
-Alcance acordado implementado. Verificación física de la restauración **PENDIENTE**.
-
-- AN6-01 · [Auditoría de partida](phase-6/AN6-01_AUDITORIA.md).
-- AN6-05 · PNG/JPEG de notas y pizarras y PDF A4 paginado de pizarras (`e5054ff`). El propietario dejó fuera SVG, Markdown, región/escala y AN6-02/03/04.
-- AN6-06 · [Formato editable y copia de carpetas](FORMAT.md). La biblioteca conserva extensiones actuales y antiguas y restaura en una carpeta nueva.
-- AN6-07 · Cerrado según el propietario. Regresión local con 2946 pruebas JVM sin fallos, lint y APK debug. Los resultados físicos anteriores de exportación no cubren la restauración.
-
-## Histórico
-
-**2 — Design (0.2.0)**. Plan: [`plan.md`](../plan.md). Tareas y estado en [`BACKLOG.md`](BACKLOG.md).
+Fase actual: **2 — Design (0.2.0)**. Plan: [`plan.md`](../plan.md). Tareas y estado en [`BACKLOG.md`](BACKLOG.md).
 
 | ID | Tarea | Estado |
 |---|---|---|
