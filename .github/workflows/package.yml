@@ -1,0 +1,53 @@
+name: AtlasNotes package
+
+# Publica el APK de una release como paquete Maven en GitHub Packages (local.atlasnotes:atlasnotes).
+# Se lanza al publicar una release, o a mano con la etiqueta (p. ej. v1.0.1).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta de la release publicada
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  maven:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Subir el APK a GitHub Packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          gh release download "$TAG" -R "$REPO" --pattern "AtlasNotes-$version.apk" --pattern SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat > "atlasnotes-$version.pom" <<POM
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>local.atlasnotes</groupId>
+            <artifactId>atlasnotes</artifactId>
+            <version>$version</version>
+            <packaging>apk</packaging>
+            <name>AtlasNotes</name>
+            <description>Apuntes a mano para tablets Android con lápiz. APK firmado de la release $TAG.</description>
+            <url>https://github.com/$REPO</url>
+            <licenses><license><name>MIT</name></license></licenses>
+          </project>
+          POM
+          base="https://maven.pkg.github.com/$REPO/local/atlasnotes/atlasnotes/$version"
+          # GitHub Packages exige subir el .pom y el artefacto con el mismo nombre base.
+          curl -fsS -u "x:$GH_TOKEN" --upload-file "atlasnotes-$version.pom" "$base/atlasnotes-$version.pom"
+          curl -fsS -u "x:$GH_TOKEN" --upload-file "AtlasNotes-$version.apk" "$base/atlasnotes-$version.apk"
+          echo "Publicado local.atlasnotes:atlasnotes:$version" >> "$GITHUB_STEP_SUMMARY"
