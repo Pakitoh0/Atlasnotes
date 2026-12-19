@@ -135,15 +135,17 @@ class StrokeEraseTest {
     @Test fun aStraightLineLosesOnlyTheMiddle() {
         val frags = straight(0.0, 100.0).erasedBy(50.0, 0.0, 10.0)!!
         assertEquals(2, frags.size)
-        assertEquals(listOf(0.0, 40.0), frags[0].samples.map { it.x })
-        assertEquals(listOf(60.0, 100.0), frags[1].samples.map { it.x })
+        // El subrayador se corta también con su media anchura (1,5), para que sus extremos redondos no tapen el corte.
+        assertEquals(listOf(0.0, 38.5), frags[0].samples.map { it.x })
+        assertEquals(listOf(61.5, 100.0), frags[1].samples.map { it.x })
         assertTrue(frags.all { it.straight && it.tool == Tool.HIGHLIGHTER })
     }
 
     @Test fun aStraightLineTrimsAtAnEnd() {
         val frags = straight(0.0, 100.0).erasedBy(100.0, 0.0, 30.0)!!
         assertEquals(1, frags.size)
-        assertEquals(listOf(0.0, 70.0), frags[0].samples.map { it.x })
+        // El subrayador se corta también con su media anchura (1,5), para que sus extremos redondos no tapen el corte.
+        assertEquals(listOf(0.0, 68.5), frags[0].samples.map { it.x })
     }
 
     @Test fun aStraightLineMissedOrSwallowed() {

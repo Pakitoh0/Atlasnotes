@@ -17,7 +17,9 @@ object EraseRule {
             item.shape == ShapeKind.GLYPHS -> item.intersectsCircle(cx, cy, r)
             else -> item.outlineMeets(cx, cy, r)
         }
-        is Stroke, is ConnectorItem -> item.intersectsCircle(cx, cy, r)
+        // El subrayador cuenta con su anchura: tocar su borde ya es tocarlo.
+        is Stroke -> item.intersectsCircle(cx, cy, r + item.eraseReach)
+        is ConnectorItem -> item.intersectsCircle(cx, cy, r)
         else -> false
     }
 

@@ -129,7 +129,6 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
     var straight by remember(tool, picks) { mutableStateOf(base.straightLine) }
     var scale by remember(tool, picks) { mutableStateOf(base.scale) }
     var intensity by remember(tool, picks) { mutableStateOf(ToolConversions.highlighterAlphaToIntensity(base.highlighterAlpha).toFloat()) }
-    var inverse by remember(tool, picks) { mutableStateOf(base.highlighterInverse) }
     var faded by remember(tool, picks) { mutableStateOf(base.opacityEnabled) }
     var opacity by remember(tool, picks) { mutableStateOf(ToolConversions.opacityToPercent(base.opacity).toFloat()) }
     var colorOverride by remember(tool, picks) { mutableStateOf(base.colorOverride) }
@@ -162,7 +161,7 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
             straightLine = straight,
             scale = scale,
             highlighterAlpha = ha,
-            highlighterInverse = inverse,
+            highlighterInverse = false,
             colorOverride = colorOverride,
             stabilize = steady,
             stabilizeTrail = ToolConversions.strengthToTrail(steadyStrength.toDouble()),
@@ -250,11 +249,10 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
                 MenuSwitch(stringResource(R.string.caption_neon), glow) { glow = it; emit() }
                 if (glow) MenuSlider(stringResource(R.string.caption_glow_intensity), glowIntensity, 0f..100f, child = true) { glowIntensity = it; emit() }
             }
-            // INVERSE swaps the multiply blend for a screen one, so the marker lightens the
-            // page instead of darkening it. A multiply has nothing to darken on a dark page.
-            if (tool == Tool.HIGHLIGHTER) add { MenuSwitch(stringResource(R.string.caption_inverse), inverse) { inverse = it; emit() } }
             // SCALE off: ink keeps a constant on-screen thickness whatever zoom you draw at.
-            add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
+            // El subrayador no lleva «Escala» ni «Inverso» (propietario, 19 dic 2026): siempre
+            // multiplica, así el texto negro debajo sigue negro y destaca sobre el color.
+            if (tool != Tool.HIGHLIGHTER) add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
         })
       }
     }
@@ -387,7 +385,6 @@ fun EraserConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     val base = remember { editor.toolConfig(Tool.ERASER) }
     var area by remember { mutableStateOf(base.eraseMode == EraseMode.AREA) }
     var size by remember { mutableStateOf(base.baseWidth.toFloat()) }
-    var switchBack by remember { mutableStateOf(base.switchBackAfterErase) }
     var scale by remember { mutableStateOf(base.scale) }
     var markups by remember { mutableStateOf(base.eraseMarkups) }
     var scribble by remember { mutableStateOf(base.scribbleErase) }
@@ -397,7 +394,7 @@ fun EraserConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
         base.copy(
             baseWidth = size.toDouble(),
             eraseMode = if (area) EraseMode.AREA else EraseMode.STROKE,
-            switchBackAfterErase = switchBack,
+            switchBackAfterErase = false,
             scale = scale,
             eraseMarkups = markups,
             scribbleErase = scribble,
@@ -419,9 +416,7 @@ fun EraserConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
         MenuCard(buildList<MenuGroup> {
             // SCALE off: the eraser holds a constant on-screen size whatever zoom you are at.
             add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
-            // Re-arm the previous pen/highlighter once an erase lifts, so a quick fix doesn't strand
-            // you in the eraser.
-            add { MenuSwitch(stringResource(R.string.caption_switch_back), switchBack) { switchBack = it; emit() } }
+            // Sin «Volver a la herramienta anterior» (propietario, 19 dic 2026).
             if (editor.hostHasPdf) add { MenuSwitch(stringResource(R.string.caption_erase_markups), markups) { markups = it; emit() } }
             // A pen scribbled over ink erases it without picking up the eraser.
             add { MenuSwitch(stringResource(R.string.caption_scribble_erase), scribble) { scribble = it; emit() } }

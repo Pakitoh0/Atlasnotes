@@ -425,7 +425,10 @@ data class Settings(
         private fun toolbarColors(o: JSONObject): Pair<List<Rgba>, List<Rgba>> {
             fun filled(colors: List<Rgba>, presets: List<Rgba>) = (colors + presets.drop(colors.size)).take(InkPalette.MAX_SWATCHES)
             val saved = rgbaList(o.optJSONArray("toolbar_colors"))
-            o.optJSONArray("toolbar_colors_light")?.let { return filled(saved, InkPalette.dark) to filled(rgbaList(it), InkPalette.light) }
+            o.optJSONArray("toolbar_colors_light")?.let {
+                return InkPalette.withHighlightSlots(filled(saved, InkPalette.dark), InkPalette.previousHighlightSlotsDark, InkPalette.dark) to
+                    InkPalette.withHighlightSlots(filled(rgbaList(it), InkPalette.light), InkPalette.previousHighlightSlotsLight, InkPalette.light)
+            }
             // One set from before the split: never touched, it gives way to both new sets; edited, it serves both.
             val legacy = filled(saved, InkPalette.legacyPresets)
             return if (legacy == InkPalette.legacyPresets) InkPalette.dark to InkPalette.light else legacy to legacy
@@ -495,14 +498,17 @@ data class Settings(
                 dashLength = o.optDouble("dash_length", d.dashLength),
                 dashGap = o.optDouble("dash_gap", d.dashGap),
                 eraseMode = EraseMode.fromId(o.optString("erase_mode", d.eraseMode.id)),
-                switchBackAfterErase = o.optBoolean("switch_back_after_erase", d.switchBackAfterErase),
+                // Opción quitada (propietario, 19 dic 2026): una goma guardada con ella activada no vuelve sola.
+                switchBackAfterErase = false,
                 eraseMarkups = o.optBoolean("erase_markups", d.eraseMarkups),
                 scribbleErase = o.optBoolean("scribble_erase", d.scribbleErase),
                 switchBackAfterSelect = o.optBoolean("switch_back_after_select", d.switchBackAfterSelect),
                 straightLine = o.optBoolean("straight_line", d.straightLine),
-                scale = o.optBoolean("scale", d.scale),
+                // El subrayador ya no tiene «Escala» (propietario, 19 dic 2026): siempre la de fábrica.
+                scale = if (tool == Tool.HIGHLIGHTER) d.scale else o.optBoolean("scale", d.scale),
                 highlighterAlpha = o.optDouble("highlighter_alpha", d.highlighterAlpha),
-                highlighterInverse = o.optBoolean("highlighter_inverse", d.highlighterInverse),
+                // «Inverso» quitado (propietario, 19 dic 2026): el subrayador nuevo siempre multiplica.
+                highlighterInverse = false,
                 opacityEnabled = o.optBoolean("opacity_enabled", d.opacityEnabled),
                 opacity = o.optDouble("opacity", d.opacity).coerceIn(ToolConfig.OPACITY_MIN, 1.0),
                 markupMode = if (o.has("markup_mode")) MarkupMode.fromId(o.optString("markup_mode")) else d.markupMode,
