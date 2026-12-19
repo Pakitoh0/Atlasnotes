@@ -910,12 +910,25 @@ class Stroke(
      */
     fun erasedBy(cx: Double, cy: Double, radius: Double): List<Stroke>? {
         // A hair inside the cut, so an eraser held still does not shave its own cut ends again on rounding.
-        if (!intersectsCircle(cx, cy, max(radius - CUT_SLACK, 0.0))) return null
+        if (!intersectsCircle(cx, cy, max(radius + eraseReach - CUT_SLACK, 0.0))) return null
         return erasedBy(EraserSweep(listOf(Pt(cx, cy)), radius), true)
     }
 
+    /**
+     * Lo que la tinta sobresale de su línea central y la goma tiene que alcanzar además de su radio.
+     * El subrayador es ancho y acaba en discos: un corte hecho solo sobre la línea central quedaba
+     * tapado por los extremos redondos de los trozos, y tocar su borde no lo borraba. Las demás
+     * tintas son finas y siguen cortándose por la línea, como siempre.
+     */
+    internal val eraseReach: Double get() = if (tool == Tool.HIGHLIGHTER) config.baseWidth / 2.0 else 0.0
+
     /** Un solo recorrido de las muestras. Solo se materializan los tramos que sobreviven. */
     internal fun erasedBy(sweep: EraserSweep, area: Boolean): List<Stroke>? {
+        val reach = eraseReach
+        return cutBy(if (reach > 0.0) EraserSweep(sweep.points, sweep.radius + reach) else sweep, area)
+    }
+
+    private fun cutBy(sweep: EraserSweep, area: Boolean): List<Stroke>? {
         val s = pts
         if (s.n == 0 || !rawBounds().intersects(sweep.bounds)) return null
         if (s.n == 1) {

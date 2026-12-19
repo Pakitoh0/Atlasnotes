@@ -765,4 +765,31 @@ class SettingsTest {
         // Unset, it stays the factory's and is not written.
         assertEquals(null, Settings.fromJson(Settings().toJson()).textBox)
     }
+
+    @Test fun removedHighlighterAndEraserOptionsLoadOff() {
+        val tools = JSONObject()
+            .put(Tool.HIGHLIGHTER.id, JSONObject().put("highlighter_inverse", true).put("scale", false))
+            .put(Tool.ERASER.id, JSONObject().put("switch_back_after_erase", true))
+        val s = Settings.fromJson(JSONObject().put("tools", tools))
+        assertFalse(s.configFor(Tool.HIGHLIGHTER).highlighterInverse)
+        assertEquals(com.atlasnotes.core.tools.ToolDefaults.configFor(Tool.HIGHLIGHTER).scale, s.configFor(Tool.HIGHLIGHTER).scale)
+        assertFalse(s.configFor(Tool.ERASER).switchBackAfterErase)
+    }
+
+    @Test fun untouchedSlotsFourToSixBecomeHighlighterColours() {
+        val light = InkPalette.light.toMutableList()
+        light[0] = Rgba(255, 0, 0)
+        for (k in 0..2) light[3 + k] = InkPalette.previousHighlightSlotsLight[k]
+        light[5] = Rgba(1, 2, 3)
+        val o = JSONObject()
+            .put("toolbar_colors", org.json.JSONArray().apply { InkPalette.dark.forEach { put(org.json.JSONArray().put(it.r).put(it.g).put(it.b).put(it.a)) } })
+            .put("toolbar_colors_light", org.json.JSONArray().apply { light.forEach { put(org.json.JSONArray().put(it.r).put(it.g).put(it.b).put(it.a)) } })
+        val s = Settings.fromJson(o)
+        assertEquals(Rgba(255, 0, 0), s.toolbarColorsLight[0])
+        assertEquals(InkPalette.light[1], s.toolbarColorsLight[1])
+        assertEquals(InkPalette.light[3], s.toolbarColorsLight[3])
+        assertEquals(InkPalette.light[4], s.toolbarColorsLight[4])
+        assertEquals(Rgba(1, 2, 3), s.toolbarColorsLight[5])
+        assertEquals(InkPalette.dark, s.toolbarColorsDark)
+    }
 }
