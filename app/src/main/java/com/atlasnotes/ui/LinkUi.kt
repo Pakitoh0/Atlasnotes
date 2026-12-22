@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
+import com.atlasnotes.core.geometry.Pt
 import com.atlasnotes.core.geometry.Rect
 import com.atlasnotes.core.model.CanvasItem
 import com.atlasnotes.core.model.FixedId
@@ -74,7 +75,9 @@ internal fun LinkOverlay(editor: Editor) {
     val dim = palette.textDim.toComposeColor()
     val density = LocalDensity.current
     // Read here so a renamed target renames its chips.
-    val names = remember(spots.map { it.first }, editor.links.book, editor.contentVersion) { spots.associate { (l, _) -> l to editor.links.nameOf(l) } }
+    val names = remember(spots.map { it.link }, editor.links.book, editor.contentVersion) { spots.associate { it.link to editor.links.nameOf(it.link) } }
+    // Kept while only the place changes: panning asks nothing about what is around a chip.
+    val sides = remember(editor.shownUri, names, spots[0].scale, if (editor.canvasOpen) editor.infinite.itemsTick else editor.contentVersion) { HashMap<ItemLink, ChipSide>() }
     Box(
         Modifier.fillMaxSize().drawBehind {
             val w = 2.dp.toPx()
@@ -84,14 +87,19 @@ internal fun LinkOverlay(editor: Editor) {
             }
         },
     ) {
-        for ((link, r) in spots) {
+        for (spot in spots) {
+            val (link, r) = spot
             // Zoomed far out the chips would hide what they belong to: the underline alone marks it.
             if (r.w < with(density) { 28.dp.toPx() }) continue
             val name = names[link]
             val label = name ?: stringResource(R.string.link_broken)
+            val at = with(density) {
+                fun placed(side: ChipSide) = side.of(r, minOf(240f, 46f + 7.5f * label.length).dp.toPx().toDouble(), 28.dp.toPx().toDouble(), 6.dp.toPx().toDouble())
+                placed(sides.getOrPut(link) { ChipSide.entries.firstOrNull { !spot.taken(placed(it)) } ?: ChipSide.RIGHT })
+            }
             Box(
                 Modifier
-                    .offset { IntOffset((r.right + 6.dp.toPx()).roundToInt(), (r.centerY - 22.dp.toPx()).roundToInt()) }
+                    .offset { IntOffset(at.left.roundToInt(), (at.centerY - 22.dp.toPx()).roundToInt()) }
                     .height(44.dp)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.link_follow)) { editor.links.follow(link) },
                 contentAlignment = Alignment.CenterStart,
@@ -111,22 +119,42 @@ internal fun LinkOverlay(editor: Editor) {
     }
 }
 
+/** Where a link's chip goes: the first of these that covers nothing else. */
+internal enum class ChipSide {
+    RIGHT, BELOW, ABOVE;
+
+    /** The place of a [w] by [h] chip at this side of [box], [gap] from it. */
+    fun of(box: Rect, w: Double, h: Double, gap: Double): Rect = when (this) {
+        RIGHT -> Rect(box.right + gap, box.centerY - h / 2, w, h)
+        BELOW -> Rect(box.left, box.bottom + 2 * gap, w, h) // clear of the underline
+        ABOVE -> Rect(box.left, box.top - gap - h, w, h)
+    }
+}
+
+/** A link in view: the [box] its items fill in view pixels, at [scale], and whether something else is in a part of the view. */
+private data class LinkSpot(val link: ItemLink, val box: Rect, val scale: Double, val taken: (Rect) -> Boolean)
+
 /**
  * The links in view and the box their items fill, in view pixels; one whose items are selected waits until they are let go.
  * A document without links never looks at the view, so panning it costs nothing here.
  */
 @Composable
-private fun linkSpots(editor: Editor): List<Pair<ItemLink, Rect>> {
+private fun linkSpots(editor: Editor): List<LinkSpot> {
     if (editor.canvasOpen) {
         val canvas = editor.infinite
         val linked = remember(canvas.document, canvas.itemsTick) { canvas.document.items.filter { it.link != null } }
         if (linked.isEmpty()) return emptyList()
         canvas.overlayTick
+        canvas.selectionMenuRect
         val v = canvas.viewport
         val view = v.visibleContentRect()
         val held = canvas.selectedNow()
-        return ItemLink.groups(linked.filter { it !in held }).map { (l, items) -> l to boxOf(items) }
-            .filter { it.second.intersects(view) }.map { (l, box) -> l to v.contentToViewport(box) }
+        return ItemLink.groups(linked.filter { it !in held }).map { (l, items) -> l to boxOf(items) }.filter { it.second.intersects(view) }.map { (l, box) ->
+            LinkSpot(l, v.contentToViewport(box), v.zoom) { r ->
+                val part = v.viewportToContent(r)
+                canvas.document.index.query(part).any { it.link != l && it.bounds().intersects(part) }
+            }
+        }
     }
     val state = editor.state
     val linked = remember(state.document, editor.contentVersion) {
@@ -134,12 +162,17 @@ private fun linkSpots(editor: Editor): List<Pair<ItemLink, Rect>> {
     }
     if (linked.isEmpty()) return emptyList()
     editor.overlayTick
+    // Letting the selection go moves nothing, but its links come back.
+    editor.selectionMenuRect
     val view = state.visibleContentRect()
     val held = editor.controller.selectedItems().toSet()
     return linked.filter { (i, _) -> state.pageRects.getOrNull(i)?.intersects(view) == true }.flatMap { (i, all) ->
         ItemLink.groups(all.filter { it !in held }).map { (l, items) ->
             val c = state.fromPageSpaceRect(i, boxOf(items))
-            l to Rect.fromPoints(state.contentToViewport(c.topLeft), state.contentToViewport(com.atlasnotes.core.geometry.Pt(c.right, c.bottom)))
+            LinkSpot(l, Rect.fromPoints(state.contentToViewport(c.topLeft), state.contentToViewport(Pt(c.right, c.bottom))), state.zoom) { r ->
+                val part = state.toPageSpaceRect(i, Rect.fromPoints(state.viewportToContent(r.topLeft), state.viewportToContent(Pt(r.right, r.bottom))))
+                state.document.pages[i].items.any { it.link != l && it.bounds().intersects(part) }
+            }
         }
     }
 }
@@ -213,6 +246,7 @@ private fun LinkPicker(editor: Editor, onDismiss: () -> Unit, onLink: (LinkTarge
     SheetDialog(
         title = stringResource(R.string.link_create),
         onDismiss = onDismiss,
+        width = 420.dp,
         text = stringResource(R.string.link_create_body),
         foot = { ConfirmButtons(stringResource(R.string.link_do), onDismiss, enabled = picked != null) { picked?.let(onLink) } },
     ) {
@@ -247,7 +281,7 @@ private fun targets(docs: List<Indexed>, tab: LinkTab, query: String, open: Stri
         LinkTab.NOTE -> order.filter { it.entry.documentUri != open && keeps(it.place) }.map { LinkTarget(it, none, it.place, null) }
         LinkTab.POINT -> order.flatMap { d ->
             d.contents?.points.orEmpty().asSequence().filter { keeps(d.place, it.name) }
-                .map { LinkTarget(d, none.copy(at = com.atlasnotes.core.geometry.Pt(it.cx, it.cy), zoom = it.zoom, label = it.name), d.place, it.name) }
+                .map { LinkTarget(d, none.copy(at = Pt(it.cx, it.cy), zoom = it.zoom, label = it.name), d.place, it.name) }
         }
         LinkTab.PAGE, LinkTab.PDF -> order.flatMap { d ->
             val c = d.contents
@@ -275,12 +309,14 @@ internal fun PlaceRow(editor: Editor, doc: Indexed, place: String, title: Annota
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val ink = (if (selected) palette.selectionForeground else palette.text).toComposeColor()
+        val dim = if (selected) ink else palette.textDim.toComposeColor()
         EntryThumb(editor, doc.entry, ThumbShape.TOP, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
         Column(Modifier.weight(1f)) {
-            Text(place, color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!title.isNullOrBlank()) Text(title, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(place, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!title.isNullOrBlank()) Text(title, color = dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (note != null) Text(note, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1)
+        if (note != null) Text(note, color = dim, fontSize = 12.sp, maxLines = 1)
     }
 }
 
