@@ -77,6 +77,17 @@ class PixelRect(
  * behind, which reads as a smear following the nib, and the extra pixel costs nothing.
  */
 object WetDamage {
+    /** [damage] cut into boxes no more than [side] pixels either way, which cover it without overlapping. */
+    fun tiles(damage: PixelRect, side: Int): List<PixelRect> {
+        val out = ArrayList<PixelRect>(1)
+        for (top in damage.top until damage.bottom step side) {
+            for (left in damage.left until damage.right step side) {
+                out.add(PixelRect(left, top, min(left + side, damage.right), min(top + side, damage.bottom)))
+            }
+        }
+        return out
+    }
+
 
     /** Pixels the box grows on every side, covering antialiasing on its own edge. */
     const val OUTSET = 1.0

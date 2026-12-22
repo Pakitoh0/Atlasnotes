@@ -1,0 +1,62 @@
+Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, sin conexión, sin cuentas y sin anuncios.
+
+## Novedades y cambios en 1.0.2
+
+**Tus notas, más seguras**
+
+- Renombrar, mover o borrar una nota mientras se guarda ya no pierde cambios ni deja copias antiguas.
+- Si un guardado falla, la nota sigue abierta con tus cambios y la app te avisa.
+- Si se corta el guardado de una nota grande, se puede recuperar.
+- La copia de seguridad guarda antes lo pendiente, incluye colores y portadas, y avisa si faltó algo.
+- La papelera no borra nada si no puede leer una carpeta.
+- Una nota hecha con una versión más nueva de la app no se sobrescribe.
+
+**Escritura y gestos**
+
+- Los toques con dos y tres dedos para deshacer y rehacer se reconocen mejor.
+- Los trazos muy rápidos se pintan enteros, y al levantar el lápiz ya no queda una punta de más.
+- Al salir con Inicio de una pizarra muy grande, se guarda antes.
+- Interruptor «Estabilizado» en el menú de los bolis.
+
+**Biblioteca**
+
+- El botón junto a «Notas y pizarras» ahora es un filtro: ver todas, por fecha o por nombre. Recuerda tu elección.
+
+**Cambios y opciones retiradas**
+
+- Se retira el lápiz de grafito. Las notas que ya lo usan se abren y se ven igual.
+- Se retira la opción experimental de cristal líquido.
+- AtlasNotes ya no entra en la copia automática de Android. Usa la copia de seguridad de la app.
+- Las licencias de terceros se pueden leer desde «Acerca de».
+
+## Descargar
+
+Instala **`AtlasNotes-1.0.2.apk`** (abajo, en *Assets*). Necesitas Android 8.0 o posterior. Las actualizaciones se instalan encima sin perder tus notas.
+
+## Qué trae
+
+- **Escribir** con pluma de ave, estilográfica o bolígrafo, y también subrayador, caligrafía y goma. Cada pluma recuerda su color.
+- **Pizarra infinita** con regla, pósits, tablas, figuras y conectores. Sigue fluida con decenas de miles de trazos.
+- **Cuadernos** rayados, cuadriculados, de puntos, Cornell o pentagrama, con 16 portadas.
+- **PDF**: escribe encima y guárdalo. Tus trazos siguen siendo editables.
+- **Audio** grabado mientras escribes, con la tinta vinculada a la grabación.
+- **Reconocimiento** de figuras, texto manuscrito y fórmulas a LaTeX, en el propio dispositivo. El de texto y fórmulas solo funciona en tablets ARM de 64 bits.
+- **Exportar** a PDF, PNG o JPEG.
+- **Organizar** en carpetas, con favoritas, buscador, papelera y copia de seguridad.
+- Tema claro y oscuro. Interfaz en español e inglés.
+
+## Privacidad
+
+La app no tiene permiso de Internet; la CI lo comprueba en cada versión. Tus notas no salen de la tablet.
+
+## Comprobar el APK
+
+`SHA256SUMS.txt` trae la huella del APK y `release-info.json` la del certificado de firma:
+
+```
+29f50c4e5a038abe8a33fea857f7c7df56818e9c0e58d9c9870767305330c0f7
+```
+
+Esa huella del certificado será la misma en todas las versiones. Si no coincide, no instales.
+
+AtlasNotes parte de [XNotes](https://github.com/shardulvs/xnotes-android), de Shardul Vikram Singh. Licencia MIT.

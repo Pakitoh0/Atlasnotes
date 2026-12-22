@@ -21,6 +21,42 @@ object FolderBackup {
     const val MAX_ENTRIES = 20_000
     private const val MAX_INDEX_BYTES = 64 * 1024
 
+    /** What the library keeps beside the documents, last in the zip: a build without it skips these as files of no kind it knows. */
+    private const val EXTRAS = ".extras/"
+    private const val EXTRAS_LIST = "${EXTRAS}extras.json"
+
+    /** A cover's two pictures, as PNG: the square tile and the whole page. */
+    class Cover(val tile: ByteArray, val page: ByteArray)
+
+    /** The entries keeping [colors] (as hex) and [covers], both by the path of what they are of; none when there are neither. */
+    fun extras(colors: Map<String, String>, covers: Map<String, Cover>): List<Pair<String, ByteArray>> {
+        if (colors.isEmpty() && covers.isEmpty()) return emptyList()
+        val out = ArrayList<Pair<String, ByteArray>>()
+        val named = org.json.JSONObject()
+        covers.entries.forEachIndexed { i, (path, c) ->
+            named.put(path, "$i")
+            out.add("$EXTRAS$i.png" to c.tile)
+            out.add("$EXTRAS$i.page.png" to c.page)
+        }
+        val list = org.json.JSONObject().put("version", 1).put("colors", org.json.JSONObject(colors)).put("covers", named)
+        return out + (EXTRAS_LIST to list.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    /** The colours and covers a backup staged in [root] brought, by path; what does not read is left out. */
+    fun readExtras(root: File): Pair<Map<String, String>, Map<String, Cover>> {
+        val list = runCatching { org.json.JSONObject(File(root, EXTRAS_LIST).readText()) }.getOrNull() ?: return emptyMap<String, String>() to emptyMap()
+        fun entries(key: String): Map<String, String> {
+            val o = list.optJSONObject(key) ?: return emptyMap()
+            return o.keys().asSequence().associateWith { o.optString(it) }
+        }
+        val covers = HashMap<String, Cover>()
+        for ((path, n) in entries("covers")) {
+            if (n.isEmpty() || !n.all { it in '0'..'9' }) continue
+            runCatching { Cover(File(root, "$EXTRAS$n.png").readBytes(), File(root, "$EXTRAS$n.page.png").readBytes()) }.onSuccess { covers[path] = it }
+        }
+        return entries("colors") to covers
+    }
+
     /** The [INDEX] entry for a backup made at [createdIso] (ISO-8601). */
     fun index(createdIso: String): ByteArray =
         """{"format":"$FORMAT","version":$VERSION,"created":"$createdIso"}""".toByteArray(Charsets.UTF_8)
@@ -104,9 +140,9 @@ object FolderBackup {
                     folders.add(path)
                     continue
                 }
-                val kind = DocumentKind.ofName(path.substringAfterLast('/'))
-                if (kind == null) { skipped++; continue }
-                onDocument(path.substringAfterLast('/'))
+                val extra = path.startsWith(EXTRAS)
+                if (!extra && DocumentKind.ofName(path.substringAfterLast('/')) == null) { skipped++; continue }
+                if (!extra) onDocument(path.substringAfterLast('/'))
                 val out = File(dir, path)
                 out.parentFile?.mkdirs()
                 FileOutputStream(out).use { fo ->
@@ -119,6 +155,7 @@ object FolderBackup {
                         fo.write(buf, 0, n)
                     }
                 }
+                if (extra) continue
                 addParents(path, folders)
                 documents.add(path)
             }

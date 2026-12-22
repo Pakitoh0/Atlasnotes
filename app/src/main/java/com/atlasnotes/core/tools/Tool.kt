@@ -26,6 +26,8 @@ enum class Tool(val id: String) {
 
     /** Notes only: a drag down opens room across the page under the pen, a drag up inside room closes it. */
     INSERT_SPACE("insert_space"),
+
+    /** No longer offered; kept so notes that already hold its strokes still open and draw them. */
     GRAPHITE("graphite"),
     FOUNTAIN("fountain");
 

@@ -159,7 +159,7 @@ class CanvasView @JvmOverloads constructor(
     private var fourMoved = false
 
     // --- two/three-finger-tap recognition (configurable gesture actions) ---
-    private val fingerTaps = MultiFingerTap()
+    private val fingerTaps = MultiFingerTap(resources.displayMetrics.density)
 
     init {
         isFocusableInTouchMode = true
@@ -382,7 +382,7 @@ class CanvasView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         cacheExecutor?.shutdown()
         mainHandler.removeCallbacks(debugTick)
-        mainHandler.removeCallbacks(sharpDebounce)
+        dropSharpWait()
         super.onDetachedFromWindow()
     }
 
@@ -496,16 +496,14 @@ class CanvasView @JvmOverloads constructor(
                     }
                 }
                 r.drawRaster(blit.ink, Rect(blit.dx, blit.dy, dw, dh))
-                mainHandler.removeCallbacks(sharpDebounce)
                 // Off the exact rendered view (panned or zoomed): re-render for where we settle.
                 val exact = blit.scale == 1.0 && blit.dx == 0.0 && blit.dy == 0.0
-                if (!exact) mainHandler.postDelayed(sharpDebounce, SHARP_SETTLE_MS)
+                if (exact) dropSharpWait() else awaitSharp(st)
             } else {
-                mainHandler.removeCallbacks(sharpDebounce)
-                mainHandler.postDelayed(sharpDebounce, SHARP_SETTLE_MS)
+                awaitSharp(st)
             }
         } else if (!st.pageFlipAnimating && st.flipOffsetX == 0.0) {
-            mainHandler.removeCallbacks(sharpDebounce)
+            dropSharpWait()
             st.clearSharpViewport()
         }
 
@@ -727,7 +725,27 @@ class CanvasView @JvmOverloads constructor(
     }
 
     /** Fires once the view has been still for [SHARP_SETTLE_MS], rendering the sharp viewport. */
-    private val sharpDebounce = Runnable { state?.requestSharpViewport() }
+    private val sharpDebounce = Runnable {
+        sharpAwaited = null
+        state?.requestSharpViewport()
+    }
+
+    /** The zoom and scroll [sharpDebounce] is waiting on, or null while it is not. */
+    private var sharpAwaited: Triple<Double, Double, Double>? = null
+
+    /** Starts the wait over only when the view has moved: a redraw for ink under the pen leaves it running. */
+    private fun awaitSharp(st: CanvasState) {
+        val view = Triple(st.zoom, st.scrollX, st.scrollY)
+        if (view == sharpAwaited) return
+        dropSharpWait()
+        sharpAwaited = view
+        mainHandler.postDelayed(sharpDebounce, SHARP_SETTLE_MS)
+    }
+
+    private fun dropSharpWait() {
+        sharpAwaited = null
+        mainHandler.removeCallbacks(sharpDebounce)
+    }
 
     /** Outline [pr] in the device pixel row or column each edge falls in, so zooming never smears or splits it. */
     private fun drawPageBorder(canvas: Canvas, pr: Rect, zoom: Double, origin: Pt) {

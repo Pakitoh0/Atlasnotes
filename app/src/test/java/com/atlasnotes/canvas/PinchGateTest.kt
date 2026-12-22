@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PinchGateTest {
 
-    private fun gate() = PinchGate().apply { start(Pt(100.0, 300.0), Pt(500.0, 300.0)) }
+    private fun gate() = PinchGate { 1.5 }.apply { start(Pt(100.0, 300.0), Pt(500.0, 300.0)) }
 
     @Test
     fun fingersThatStayPutAreStillATap() {
@@ -41,5 +41,12 @@ class PinchGateTest {
         g.start(Pt(80.0, 300.0), Pt(520.0, 300.0))
         assertFalse(g.engaged)
         assertFalse(g.passes(Pt(82.0, 300.0), Pt(518.0, 300.0)))
+    }
+
+    @Test
+    fun theStillZoneIsTheSameSizeOnTheGlassWhateverTheDensity() {
+        val dense = PinchGate { 3.0 }.apply { start(Pt(100.0, 300.0), Pt(500.0, 300.0)) }
+        assertFalse(dense.passes(Pt(100.0, 320.0), Pt(500.0, 320.0)))
+        assertTrue(dense.passes(Pt(100.0, 325.0), Pt(500.0, 325.0)))
     }
 }

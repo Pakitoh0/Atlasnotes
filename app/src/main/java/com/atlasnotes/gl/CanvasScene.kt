@@ -194,6 +194,11 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
      */
     private val tiles = TileCache()
     private var tileMode = false
+
+    /** Whether the last frame was drawn with its scroll rounded to whole pixels, for the ink the pad lays over it. */
+    @Volatile
+    var onWholePixels = false
+        private set
     private var tileLevel = 1.0
     private var tileExact = false
     private var lastZoom = Double.NaN
@@ -381,6 +386,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             for (record in appends) record.appendPending = false
             appends.clear()
             lastZoom = frame.zoom
+            onWholePixels = false
             return frame
         }
         // A zoom that holds is drawn from tiles at exactly that scale, on whole pixels. One that is
@@ -402,6 +408,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         }
         appendFresh(f)
         if (!renderTiles(f)) tileMode = false
+        onWholePixels = stable
         return f
     }
 

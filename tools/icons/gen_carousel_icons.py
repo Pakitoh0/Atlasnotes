@@ -19,9 +19,6 @@ ICONS = {
     "fountain": (BODY, "M9 9 Q5.5 9.5 2.5 12 Q5.5 14.5 9 15 Z", "M9 9 Q5.5 9.5 2.5 12 Q5.5 14.5 9 15",
                  "M2.5 12 H5.5", [("M10 21.3 Q13 19.8 15.7 21 T21.5 21.1", 1.3)]),
     "regular": (BODY, "M9 9 L4.5 11 V13 L9 15 Z", "M9 9 L4.5 11 V13 L9 15", "M4.5 12 H3", [("M10.5 21.3 H21", 1.2)]),
-    # Punteado: trazos de longitud ~0 con remate redondo, cada 1,6.
-    "graphite": (BODY, "M9 9 L4.5 11.2 V12.8 L9 15 Z", "M9 9 L4.5 11.2 V12.8 L9 15", "M4.5 11.2 L2.5 12 L4.5 12.8",
-                 [(f"M{10.5 + 1.6 * i:.1f} 21.3 h0.01", 1.5) for i in range(7)]),
     # Botones de la barra (mismo estilo): subrayador con franja ancha y goma sin muestra.
     "highlighter": ("M9 8.5 H18.5 A3.5 3.5 0 0 1 18.5 15.5 H9 Z M9 9.5 L6 10.5 V14.5 L9 15.5 Z", "M6 10.5 L3 12 V14.5 H6 Z",
                     "M6 10.5 L3 12 V14.5 H6", "M12 8.5 V15.5", [("M10.5 21.3 H21", 3.2)]),

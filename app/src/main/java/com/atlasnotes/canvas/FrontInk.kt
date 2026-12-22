@@ -306,7 +306,7 @@ class FrontInk(
     }
 
     private fun start(scrollX: Double, scrollY: Double, zoom: Double, clip: PixelRect): Boolean {
-        live = pad.beginStroke(scrollX, scrollY, zoom, SAMPLES, clip)
+        live = pad.beginStroke(scrollX, scrollY, zoom, SAMPLES, clip, SUPERSAMPLE)
         if (!live) return false
         // A shorter run on the front buffer, because there the tail is what a present has to clear
         // and rebuild, and its extent is the size of everything that present does.
@@ -344,7 +344,9 @@ class FrontInk(
         // A capture in flight was started for a run this stroke has since grown.
         handoffGen++
         holds = holds + held
-        capture()
+        // The box to capture is the pad's once it has drawn the last of the stroke.
+        val gen = handoffGen
+        pad.whenDrawn { if (gen == handoffGen) capture() }
         return true
     }
 
@@ -458,8 +460,13 @@ class FrontInk(
 
         const val FRONT_RUN_POINTS = 8
 
-        /** Samples the pad antialiases live ink with; the canvas itself draws through Skia. */
+        /**
+         * Samples the pad antialiases live ink with, on a buffer [SUPERSAMPLE] times as fine each way.
+         * The page draws the finished stroke through Skia, whose edges have far more steps than the
+         * five that 4 samples give, and the change between the two showed as the pen lifted.
+         */
         const val SAMPLES = 4
+        const val SUPERSAMPLE = 2
 
         /** How long the handover waits for the capture before giving the stroke back anyway (ms). */
         const val CAPTURE_TIMEOUT_MS = 120L

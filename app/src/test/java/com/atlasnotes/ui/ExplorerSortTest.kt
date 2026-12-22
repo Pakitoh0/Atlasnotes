@@ -104,4 +104,19 @@ class ExplorerSortTest {
             order(ExplorerSortKey.NAME, descending = false, *items),
         )
     }
+
+    @Test
+    fun theLibraryShowsNewestFirstOrByName() {
+        val opened = listOf(
+            entry("nota 10", isDir = false, modified = 20),
+            entry("Apuntes", isDir = false, modified = 10),
+            entry("nota 2", isDir = false, modified = 30),
+        )
+        fun names(byName: Boolean, recent: Boolean) = libraryOrder(opened, byName, recent).map { it.name }
+        assertEquals(listOf("nota 2", "nota 10", "Apuntes"), names(byName = false, recent = false))
+        assertEquals(listOf("Apuntes", "nota 2", "nota 10"), names(byName = true, recent = false))
+        // Recent goes by when each note was last opened, which is the order it arrives in.
+        assertEquals(opened.map { it.name }, names(byName = false, recent = true))
+        assertEquals(listOf("Apuntes", "nota 2", "nota 10"), names(byName = true, recent = true))
+    }
 }

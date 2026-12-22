@@ -392,8 +392,8 @@ class OpenTabs internal constructor(private val app: Editor) {
             lru,
             bytes = { tabs[it]?.parked?.bytes ?: 0L },
             budget = app.tabBudget(),
-            kept = { id -> val p = tabs[id]?.parked; p == null || p.recording || (p.dirty && !p.needsSaving) || id in spared },
-            asks = { id -> tabs[id]?.parked?.needsSaving == true },
+            kept = { id -> val p = tabs[id]?.parked; p == null || p.recording || (p.dirty && (!p.needsSaving || p is ParkedCanvas)) || id in spared },
+            asks = { id -> tabs[id]?.parked?.let { it is ParkedNote && it.needsSaving } == true },
         )
         pick.unload.forEach(::unload)
         if (pick.ask != null && foreground) unloadAsk = pick.ask
@@ -404,7 +404,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         val tab = tabs[id] ?: return
         val parked = tab.parked ?: return
         tab.parked = null
-        app.dropParked(parked)
+        app.dropParked(parked) { comeBack(parked, id) }
     }
 
     /** The user's answer about [unloadAsk]: Discard unloads it as it is; Save writes it first, [onSaveAs] taking one never saved. */
@@ -414,7 +414,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         val parked = tabs[id]?.parked
         when {
             parked == null -> fitBudget()
-            !save -> { unload(id); fitBudget() }
+            !save -> { (parked as? ParkedNote)?.document?.dirty = false; unload(id); fitBudget() }
             parked !is ParkedNote || parked.path == null -> onSaveAs(id)
             else -> app.saveParked(parked) { ok ->
                 if (ok && tabs[id]?.parked === parked) unload(id) else spared += id
@@ -511,7 +511,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         for (id in tabs.keys.toList()) {
             if (id in strip || id in inPane.values) continue
             val tab = tabs.remove(id) ?: continue
-            tab.parked?.let { app.dropParked(it) }
+            tab.parked?.let { p -> app.dropParked(p) { comeBack(p, id) } }
             heldPdfs.remove(id)?.let { pdfs += it }
             if (tab.session) app.dropTabSession(id)
         }
@@ -527,8 +527,19 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** A document set aside for no tab: it goes, and its PDF may export. */
     private fun drop(parked: Parked) {
-        app.dropParked(parked)
+        app.dropParked(parked) { comeBack(parked, null) }
         pdfOf(parked)?.let { letGo(listOf(it)) }
+    }
+
+    /** The last save of [parked], let go of already, failed: it is back in tab [id], or in a new one, with its edits, and closing it asks from now on. */
+    private fun comeBack(parked: Parked, id: Long?) {
+        parked.saveFailed = true
+        val tab = id?.let { tabs[it] }?.takeIf { it.id in strip && it.parked == null && paneOf(it.id) == null }
+            ?: newTab(parked.path, parked.name ?: app.string(R.string.untitled))
+        if (tab.id !in strip) strip = strip.copy(order = strip.order + tab.id)
+        tab.seen = true
+        keep(tab, parked)
+        app.say(app.string(R.string.err_save_closed, tab.title))
     }
 
     // --- PDF exports ---
@@ -608,6 +619,9 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     // --- files changing under the tabs ---
 
+    /** The files of tabs set aside whose last save failed. */
+    internal fun unsavedFiles(): List<String> = tabs.values.mapNotNull { t -> t.parked?.takeIf { it.saveFailed && it.dirty }?.path }
+
     /** Files [matches] picks were deleted: their tabs close, with nothing left to save. */
     internal fun deleted(matches: (String) -> Boolean) {
         val ids = strip.order.filter { id -> tabs[id]?.uri?.let(matches) == true }
@@ -626,18 +640,20 @@ class OpenTabs internal constructor(private val app: Editor) {
         change(strip.close(ids))
     }
 
-    /** A file moved from [old] to [new], renamed [name] when it was: its tab and its document follow it. */
+    /** A file, or a folder above some, moved from [old] to [new], renamed [name] when it was: its tab and its document follow it. */
     internal fun moved(old: String, new: String, name: String?) {
         for (tab in tabs.values) {
             val uri = tab.uri ?: continue
-            if (uri != old && !app.isSameDocument(uri, old)) continue
-            tab.uri = new
-            name?.let { tab.name = it }
-            if (tab.id in heldPdfs) heldPdfs[tab.id] = new
+            val now = app.followed(uri, old, new) ?: continue
+            // Under a folder that moved, a file keeps its own name.
+            val called = name.takeIf { now == new }
+            tab.uri = now
+            called?.let { tab.name = it }
+            if (tab.id in heldPdfs) heldPdfs[tab.id] = now
             when (val p = tab.parked) {
-                is ParkedNote -> { p.document.path = new; name?.let { p.document.displayName = it } }
-                is ParkedCanvas -> { p.document.path = new; name?.let { p.document.displayName = it } }
-                null -> paneOf(tab.id)?.followMove(uri, new, name)
+                is ParkedNote -> { p.document.path = now; called?.let { p.document.displayName = it } }
+                is ParkedCanvas -> { p.document.path = now; called?.let { p.document.displayName = it } }
+                null -> paneOf(tab.id)?.followMove(uri, now, called)
             }
         }
     }
@@ -657,7 +673,7 @@ class OpenTabs internal constructor(private val app: Editor) {
             val parked = tab.parked
             val pane = paneOf(id)
             val needs = when {
-                parked != null -> parked.dirty && !parked.autosaved
+                parked != null -> parked.dirty && (!parked.autosaved || parked.saveFailed)
                 pane != null -> pane.pane == Pane.SECONDARY && pane.holdsUnsaved
                 else -> tab.session
             }

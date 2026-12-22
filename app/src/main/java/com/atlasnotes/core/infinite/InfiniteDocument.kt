@@ -2,6 +2,7 @@ package com.atlasnotes.core.infinite
 
 import com.atlasnotes.core.geometry.Rect
 import com.atlasnotes.core.model.CanvasItem
+import com.atlasnotes.core.model.frozenCopies
 import com.atlasnotes.core.model.PagePattern
 import com.atlasnotes.core.model.PageSize
 import com.atlasnotes.core.model.PageStyle
@@ -101,8 +102,8 @@ class InfiniteDocument(
             ?: "Untitled"
 
     /**
-     * A pointer snapshot for the writer: this document's metadata, its own copy of the item list and
-     * waypoints, and the very same items. The autosave serializes it off the main thread while the
+     * A snapshot for the writer: this document's metadata, its own waypoints and frozen copies of the
+     * items (see [com.atlasnotes.core.model.frozenCopies]). The autosave serializes it off the main thread while the
      * pen keeps drawing here, which iterating [items] directly could not survive: a stroke added
      * mid-write threw ConcurrentModificationException, and the writer's runCatching swallowed it, so
      * the save silently did nothing.
@@ -112,7 +113,7 @@ class InfiniteDocument(
      */
     fun snapshotForWrite(): InfiniteDocument {
         val copy = InfiniteDocument(dpi, path, displayName, dirty, background, waypoints.toMutableList(), lastView, created)
-        copy.backing.addAll(backing)
+        copy.backing.addAll(backing.frozenCopies())
         return copy
     }
 
@@ -212,22 +213,66 @@ class InfiniteDocument(
         return at
     }
 
+    /** [replaceItem] for every split in one pass, so redoing a big erase stays linear in the canvas. */
+    internal fun splitAll(splits: List<SplitCanvasItems.Split>) {
+        val byOriginal = IdentityHashMap<CanvasItem, SplitCanvasItems.Split>(splits.size * 2 + 1)
+        for (split in splits) byOriginal[split.original] = split
+        val next = ArrayList<CanvasItem>(backing.size + splits.size)
+        var any = false
+        for (item in backing) {
+            val split = byOriginal[item]
+            if (split == null) {
+                next.add(item)
+                continue
+            }
+            any = true
+            index.remove(item)
+            listener?.onItemRemoved(item)
+            for (fragment in split.fragments) {
+                next.add(fragment)
+                index.insert(fragment)
+                listener?.onItemAdded(fragment)
+            }
+        }
+        if (any) replaceBacking(next)
+    }
+
     /**
-     * The inverse of [replaceItem]: drop [replacements] and put [item] back at [at]. Used by undo,
-     * which needs the recorded slot because a fully erased item leaves no fragment to find it by.
+     * The inverse of [splitAll]: drop every fragment and put each original back at its recorded slot,
+     * which undo needs because a fully erased item leaves no fragment to find it by. [splits] come
+     * lowest slot first.
      */
-    fun restoreItem(item: CanvasItem, replacements: List<CanvasItem>, at: Int) {
-        for (fragment in replacements) {
-            if (!backing.removeRef(fragment)) continue
-            index.remove(fragment)
-            listener?.onItemRemoved(fragment)
+    internal fun restoreAll(splits: List<SplitCanvasItems.Split>) {
+        val fragments = IdentityHashMap<CanvasItem, Unit>()
+        for (split in splits) for (fragment in split.fragments) fragments[fragment] = Unit
+        val present = orderMap()
+        val missing = splits.filter { !present.containsKey(it.original) }
+        val next = ArrayList<CanvasItem>(backing.size + missing.size)
+        var m = 0
+        fun restoreDue(all: Boolean) {
+            while (m < missing.size && (all || missing[m].at <= next.size)) {
+                val item = missing[m++].original
+                next.add(item)
+                index.insert(item)
+                listener?.onItemAdded(item)
+            }
         }
-        if (!containsRef(item)) {
-            val slot = at.coerceIn(0, backing.size)
-            backing.add(slot, item)
-            index.insert(item)
-            listener?.onItemAdded(item)
+        for (item in backing) {
+            if (fragments.containsKey(item)) {
+                index.remove(item)
+                listener?.onItemRemoved(item)
+                continue
+            }
+            restoreDue(all = false)
+            next.add(item)
         }
+        restoreDue(all = true)
+        replaceBacking(next)
+    }
+
+    private fun replaceBacking(next: List<CanvasItem>) {
+        backing.clear()
+        backing.addAll(next)
         invalidateDerived()
         listener?.onOrderChanged()
     }

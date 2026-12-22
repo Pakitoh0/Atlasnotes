@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
 import com.atlasnotes.core.util.DocumentKind
+import com.atlasnotes.settings.ExplorerSortKey
 import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
@@ -192,14 +193,16 @@ internal fun FocusLibrary(
     LaunchedEffect(root, view, refresh, epoch, treeVersion, editor.notePins) {
         listed[view] = withContext(Dispatchers.IO) {
             when (val v = view) {
-                LibraryView.All -> editor.filesUnder(root, rootDocId, recursive = true).files.sortedByDescending { it.modified }
+                LibraryView.All -> editor.filesUnder(root, rootDocId, recursive = true).files
                 LibraryView.Recent -> editor.recentEntries(root).map { it.entry }
                 LibraryView.Favorites -> editor.pinnedEntries(root)
-                is LibraryView.Folder -> editor.browseChildren(root, v.docId).filter { !it.isDir }.sortedByDescending { it.modified }
+                is LibraryView.Folder -> editor.browseChildren(root, v.docId).filter { !it.isDir }
             }
         }
     }
-    val boards = listed[view]
+    val byName = editor.explorerView.sortKey == ExplorerSortKey.NAME
+    val unsorted = listed[view]
+    val boards = remember(unsorted, byName) { unsorted?.let { libraryOrder(it, byName, recent = view == LibraryView.Recent) } }
     val shown = boards?.let { list -> if (query.isBlank()) list else list.filter { it.name.contains(query.trim(), ignoreCase = true) } }
 
     // --- dialogs ---
@@ -381,15 +384,15 @@ internal fun FocusLibrary(
             onConfirm = { raw ->
                 val kind = DocumentKind.ofName(entry.name)
                 val newName = if (entry.isDir || kind == null) raw else DocumentKind.withSuffix(DocumentKind.stripSuffix(raw), kind)
-                // Renames touch the open-note binding (Compose state), so they run on the main thread.
-                val ok = editor.renameDocument(entry.documentUri, newName)
                 renaming = null
-                if (ok && entry.color != null) {
-                    scope.launch { withContext(Dispatchers.IO) { editor.moveItemColor(root, entry.parentDocId, entry.name, newName) }; refresh++ }
-                } else {
+                scope.launch {
+                    // Off the main thread: a save of this very file may be going out, and the rename waits for it.
+                    val ok = withContext(Dispatchers.IO) {
+                        editor.renameDocument(entry.documentUri, newName).also { if (it && entry.color != null) editor.moveItemColor(root, entry.parentDocId, entry.name, newName) }
+                    }
                     refresh++
+                    if (ok && view.let { it is LibraryView.Folder && it.entry.documentUri == entry.documentUri }) show(LibraryView.All)
                 }
-                if (ok && view.let { it is LibraryView.Folder && it.entry.documentUri == entry.documentUri }) show(LibraryView.All)
             },
             onDismiss = { renaming = null },
         )
@@ -854,12 +857,12 @@ private fun LibraryBody(
                         FocusButton(FocusIcons.star, stringResource(R.string.focus_favorites), active = view == LibraryView.Favorites) { onView(LibraryView.Favorites) }
                     }
                 }
-                SectionHead(stringResource(R.string.focus_folders_section), FocusIcons.plus, stringResource(R.string.focus_folder), onNewFolder)
+                SectionHead(stringResource(R.string.focus_folders_section), FocusIcons.plus, stringResource(R.string.focus_folder), onAction = onNewFolder)
                 FolderGrid(editor, root, folders, onFolder, actions)
-                SectionHead(
-                    (view as? LibraryView.Folder)?.entry?.name ?: stringResource(R.string.focus_notes_boards),
-                    FocusIcons.grid, stringResource(R.string.focus_show_all),
-                ) { onView(LibraryView.All) }
+                Row(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle((view as? LibraryView.Folder)?.entry?.name ?: stringResource(R.string.focus_notes_boards), Modifier.weight(1f))
+                    LibraryFilter(editor, all = view == LibraryView.All) { onView(LibraryView.All) }
+                }
             }
         }
         when {
@@ -910,11 +913,37 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modi
 @Composable
 private fun SectionHead(title: String, icon: ImageVector, action: String, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title, Modifier.weight(1f), color = LocalPalette.current.text.toComposeColor(),
-            fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        SectionTitle(title, Modifier.weight(1f))
         FocusButton(icon, action, onClick = onAction)
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, modifier: Modifier) {
+    Text(
+        title, modifier, color = LocalPalette.current.text.toComposeColor(),
+        fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** The notes' filter: every note from every folder, and the order they come in. The button names the order in use. */
+@Composable
+private fun LibraryFilter(editor: Editor, all: Boolean, onAll: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val byName = editor.explorerView.sortKey == ExplorerSortKey.NAME
+    fun order(name: Boolean) {
+        open = false
+        val key = if (name) ExplorerSortKey.NAME else ExplorerSortKey.MODIFIED
+        editor.setView(null, editor.explorerView.copy(sortKey = key, descending = !name))
+    }
+    Box {
+        FocusButton(AtlasNotesIcons.sort, stringResource(if (byName) R.string.focus_by_name else R.string.focus_by_date)) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ChoiceMenuItem(all, onClick = { open = false; onAll() }) { Text(stringResource(R.string.focus_show_all), color = it) }
+            MenuDivider()
+            ChoiceMenuItem(!byName, onClick = { order(false) }) { Text(stringResource(R.string.focus_by_date), color = it) }
+            ChoiceMenuItem(byName, onClick = { order(true) }) { Text(stringResource(R.string.focus_by_name), color = it) }
+        }
     }
 }
 

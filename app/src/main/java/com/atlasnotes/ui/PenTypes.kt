@@ -67,29 +67,26 @@ internal enum class PenType(val tool: Tool, @StringRes val label: Int, @Drawable
     CALLIGRAPHY(Tool.CALLIGRAPHY, R.string.tool_calligraphy, R.drawable.ic_stroke_calligraphy, R.drawable.ic_stroke_calligraphy_tip),
     SPEED(Tool.SPEED, R.string.tool_speed, R.drawable.ic_stroke_speed, R.drawable.ic_stroke_speed_tip),
     TAPER(Tool.TAPER, R.string.tool_taper, R.drawable.ic_stroke_taper, R.drawable.ic_stroke_taper_tip),
-    GRAPHITE(Tool.GRAPHITE, R.string.tool_graphite, R.drawable.ic_stroke_graphite, R.drawable.ic_stroke_graphite_tip),
     FOUNTAIN(Tool.FOUNTAIN, R.string.tool_fountain, R.drawable.ic_stroke_fountain, R.drawable.ic_stroke_fountain_tip),
 }
 
 /** Nibs only the Focus bar's pen offers; the configurable bars keep the original types. */
-internal val NIBS = setOf(PenType.GRAPHITE, PenType.FOUNTAIN)
+internal val NIBS = setOf(PenType.FOUNTAIN)
 
 /** AtlasNotes (owner, 16 dic 2026): the Focus pen's instruments, in its carousel; the speed pen is the quill. */
-private val INSTRUMENTS = listOf(
+internal val INSTRUMENTS = listOf(
     Instrument(PenType.SPEED, R.string.pen_quill, R.drawable.ic_carousel_speed_fill, R.drawable.ic_carousel_speed_ink, R.drawable.ic_carousel_speed),
     Instrument(PenType.FOUNTAIN, R.string.pen_fountain_short, R.drawable.ic_carousel_fountain_fill, R.drawable.ic_carousel_fountain_ink, R.drawable.ic_carousel_fountain),
     Instrument(PenType.SOLID, R.string.focus_tool_pen, R.drawable.ic_carousel_regular_fill, R.drawable.ic_carousel_regular_ink, R.drawable.ic_carousel_regular),
-    Instrument(PenType.GRAPHITE, R.string.focus_tool_pencil, R.drawable.ic_carousel_graphite_fill, R.drawable.ic_carousel_graphite_ink, R.drawable.ic_carousel_graphite),
 )
 
 /** A carousel icon's three layers (tools/icons/gen_carousel_icons.py): grey body, inked nib and sample, thin outline. */
-private class Instrument(val type: PenType, val label: Int, val fill: Int, val ink: Int, val outline: Int)
+internal class Instrument(val type: PenType, val label: Int, val fill: Int, val ink: Int, val outline: Int)
 
 /** The carousel drawables of the instrument [tool] is: fill, ink and outline layers. */
 internal fun instrumentLayers(tool: Tool): Triple<Int, Int, Int> = when (tool) {
     Tool.SPEED -> Triple(R.drawable.ic_carousel_speed_fill, R.drawable.ic_carousel_speed_ink, R.drawable.ic_carousel_speed)
     Tool.FOUNTAIN -> Triple(R.drawable.ic_carousel_fountain_fill, R.drawable.ic_carousel_fountain_ink, R.drawable.ic_carousel_fountain)
-    Tool.GRAPHITE -> Triple(R.drawable.ic_carousel_graphite_fill, R.drawable.ic_carousel_graphite_ink, R.drawable.ic_carousel_graphite)
     Tool.HIGHLIGHTER -> Triple(R.drawable.ic_carousel_highlighter_fill, R.drawable.ic_carousel_highlighter_ink, R.drawable.ic_carousel_highlighter)
     Tool.ERASER -> Triple(R.drawable.ic_carousel_eraser_fill, R.drawable.ic_carousel_eraser_ink, R.drawable.ic_carousel_eraser)
     else -> Triple(R.drawable.ic_carousel_regular_fill, R.drawable.ic_carousel_regular_ink, R.drawable.ic_carousel_regular)
@@ -136,7 +133,7 @@ internal fun PenCarousel(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Unit
             val on = type == current || (type == PenType.SOLID && current in LINES)
             val inkColor = host.inkOf(type.tool)
             Column(
-                // The four share the panel's width, so none hides past its edge.
+                // They share the panel's width, so none hides past its edge.
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .border(0.5.dp, if (on) palette.border.toComposeColor() else Color.Transparent, RoundedCornerShape(12.dp))
                     .background(if (on) palette.surfaceHi.toComposeColor() else Color.Transparent)
@@ -147,7 +144,7 @@ internal fun PenCarousel(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Unit
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 LayeredIcon(ins.fill, ins.ink, ins.outline, inkColor, 40.dp)
-                // 10sp keeps «Estilográfica» whole in a quarter of the panel; Compose would split the word otherwise.
+                // 10sp keeps «Estilográfica» whole in its share of the panel; Compose would split the word otherwise.
                 Text(
                     stringResource(ins.label), color = (if (on) palette.text else palette.textDim).toComposeColor(),
                     fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp,
@@ -170,7 +167,6 @@ internal fun penTypeOf(tool: Tool, config: ToolConfig): PenType? = when (tool) {
     Tool.CALLIGRAPHY -> PenType.CALLIGRAPHY
     Tool.SPEED -> PenType.SPEED
     Tool.TAPER -> PenType.TAPER
-    Tool.GRAPHITE -> PenType.GRAPHITE
     Tool.FOUNTAIN -> PenType.FOUNTAIN
     else -> null
 }

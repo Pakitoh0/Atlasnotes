@@ -44,6 +44,20 @@ class CoverStore(private val index: JsonStore, private val dir: File) {
         save()
     }
 
+    /** The two pictures of the cover at [key] as stored, for a backup; null when it has none or they do not read. */
+    @Synchronized
+    fun read(key: String): FolderBackup.Cover? {
+        val name = files[key] ?: return null
+        return runCatching { FolderBackup.Cover(File(dir, "$name.png").readBytes(), File(dir, "$name.page.png").readBytes()) }.getOrNull()
+    }
+
+    /** Gives the note at [key] a cover out of a backup; one whose pictures do not decode is left out. */
+    fun put(key: String, cover: FolderBackup.Cover) {
+        val tile = BitmapFactory.decodeByteArray(cover.tile, 0, cover.tile.size) ?: return
+        val page = BitmapFactory.decodeByteArray(cover.page, 0, cover.page.size) ?: return
+        put(key, tile, page)
+    }
+
     /** Carry covers across a rename or move that changed the document id, a folder's descendants included. */
     @Synchronized
     fun rekeyTree(from: String, to: String) {

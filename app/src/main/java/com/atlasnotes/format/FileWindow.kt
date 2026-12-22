@@ -118,6 +118,88 @@ internal class FileWindow(private val base: FileChannel, val start: Long, length
 }
 
 /**
+ * [base] with everything from [at] on written to [temp] instead: a new tail is made whole in there, by the
+ * same code that would write it into the file, before a byte of the file is touched. Starts out ending at [at].
+ */
+internal class TailStage(private val base: FileChannel, private val at: Long, private val temp: FileChannel) : FileChannel() {
+
+    private var pos = 0L
+
+    override fun size(): Long = at + temp.size()
+
+    override fun position(): Long = pos
+
+    override fun position(newPosition: Long): FileChannel {
+        require(newPosition >= 0L)
+        pos = newPosition
+        return this
+    }
+
+    override fun read(dst: ByteBuffer): Int {
+        val n = read(dst, pos)
+        if (n > 0) pos += n
+        return n
+    }
+
+    override fun read(dst: ByteBuffer, position: Long): Int {
+        if (position >= at) return temp.read(dst, position - at)
+        val room = minOf(dst.remaining().toLong(), at - position).toInt()
+        val limit = dst.limit()
+        dst.limit(dst.position() + room)
+        try {
+            return base.read(dst, position)
+        } finally {
+            dst.limit(limit)
+        }
+    }
+
+    override fun read(dsts: Array<ByteBuffer>, offset: Int, length: Int): Long =
+        throw UnsupportedOperationException()
+
+    override fun write(src: ByteBuffer): Int {
+        val n = write(src, pos)
+        pos += n
+        return n
+    }
+
+    override fun write(src: ByteBuffer, position: Long): Int {
+        require(position >= at)
+        return temp.write(src, position - at)
+    }
+
+    override fun write(srcs: Array<ByteBuffer>, offset: Int, length: Int): Long =
+        throw UnsupportedOperationException()
+
+    override fun truncate(size: Long): FileChannel {
+        require(size >= at)
+        temp.truncate(size - at)
+        if (pos > size) pos = size
+        return this
+    }
+
+    override fun force(metaData: Boolean) = temp.force(metaData)
+
+    override fun transferTo(position: Long, count: Long, target: WritableByteChannel): Long =
+        if (position >= at) temp.transferTo(position - at, count, target) else base.transferTo(position, minOf(count, at - position), target)
+
+    override fun transferFrom(src: ReadableByteChannel, position: Long, count: Long): Long {
+        require(position >= at)
+        return temp.transferFrom(src, position - at, count)
+    }
+
+    override fun map(mode: MapMode, position: Long, size: Long): MappedByteBuffer =
+        throw UnsupportedOperationException()
+
+    override fun lock(position: Long, size: Long, shared: Boolean): FileLock =
+        throw UnsupportedOperationException()
+
+    override fun tryLock(position: Long, size: Long, shared: Boolean): FileLock =
+        throw UnsupportedOperationException()
+
+    override fun implCloseChannel() = Unit
+}
+
+/**
  * One channel over a descriptor that Android only hands out as two: [reader] for what is read and
  * [writer] for what is written, at positions given outright. Closing it leaves both open.
  */

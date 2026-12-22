@@ -175,10 +175,10 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
 
     val active = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex)
     val ink = colorOverride ?: active ?: LocalPalette.current.text
-    val hasPressure = tool == Tool.GRAPHITE || tool == Tool.FOUNTAIN || tool == Tool.PEN || tool == Tool.CALLIGRAPHY || tool == Tool.SPEED || tool == Tool.TAPER
+    val hasPressure = tool == Tool.FOUNTAIN || tool == Tool.PEN || tool == Tool.CALLIGRAPHY || tool == Tool.SPEED || tool == Tool.TAPER
     val hasOpacity = tool.isStroke && tool != Tool.HIGHLIGHTER &&
         tool != Tool.PEN && tool != Tool.CALLIGRAPHY && tool != Tool.TAPER &&
-        tool != Tool.GRAPHITE && tool != Tool.FOUNTAIN
+        tool != Tool.FOUNTAIN
     val hasGlow = hasOpacity && tool != Tool.DASHED
 
     val dotted = penTypeOf(tool, base) == PenType.DOTTED

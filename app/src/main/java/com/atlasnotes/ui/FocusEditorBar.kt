@@ -337,15 +337,15 @@ private fun ToolControls(t: FocusTools, tool: Tool, onPenType: (Tool) -> Unit = 
 /** The two selections the one lasso button stands for. */
 private val SELECTIONS = setOf(Tool.LASSO, Tool.SELECT)
 
-/** The stroke types behind the pen button, graphite and fountain nibs included; calligraphy and taper are armed from More. */
-private val PEN_FAMILY = PEN_TOOLS - Tool.CALLIGRAPHY - Tool.TAPER + Tool.GRAPHITE + Tool.FOUNTAIN
+/** The stroke types behind the pen button, the fountain nib included; calligraphy and taper are armed from More. */
+private val PEN_FAMILY = PEN_TOOLS - Tool.CALLIGRAPHY - Tool.TAPER + Tool.FOUNTAIN
 
 /** The pin [to] takes when the pen switches to it from [from]: the colour [from] draws in, or none if that is already its own. */
 internal fun penSwitchPin(from: Tool, to: Tool, pins: Map<Tool, Rgba?>): Map<Tool, Rgba?> =
     if (from == to || to !in pins || from !in pins || pins[to] == pins[from]) emptyMap() else mapOf(to to pins[from])
 
 /** The tools that leave ink, each with its own colour. */
-private val INK_TOOLS = PEN_TOOLS + listOf(Tool.HIGHLIGHTER, Tool.GRAPHITE, Tool.FOUNTAIN)
+private val INK_TOOLS = PEN_TOOLS + listOf(Tool.HIGHLIGHTER, Tool.FOUNTAIN)
 
 /** The pens one swatch tap recolours: the whole carousel for any of its instruments, else [target] alone. */
 internal fun inkGroup(target: Tool): Set<Tool> = if (target in PEN_FAMILY) PEN_FAMILY.toSet() else setOf(target)

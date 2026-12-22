@@ -59,4 +59,14 @@ class PendingWritesTest {
         assertFalse(t.exists())
         assertTrue(pending.entries().isEmpty())
     }
+
+    @Test fun sweepingDropsOnlyWhatNoRecordNames() {
+        val kept = temp("kept.xnote")
+        pending.begin("uri-a", kept)
+        val stray = temp("stray.part")
+        pending.sweep()
+        assertTrue(kept.exists())
+        assertFalse(stray.exists())
+        assertEquals(listOf(kept), pending.entries().map { it.temp })
+    }
 }

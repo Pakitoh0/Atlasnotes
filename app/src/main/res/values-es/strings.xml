@@ -114,7 +114,7 @@
     <string name="caption_intensity">Intensidad</string>
     <string name="caption_straight_line">Línea recta</string>
     <string name="caption_inverse">Inverso</string>
-    <string name="caption_stabilization">Estabilización</string>
+    <string name="caption_stabilization">Estabilizado</string>
     <string name="caption_strength">Fuerza</string>
     <string name="caption_crossover">Transición</string>
     <string name="caption_neon">Neón</string>
@@ -990,6 +990,7 @@
     <string name="app_tagline">Una app de notas manuscritas y bocetos para Android</string>
     <string name="copy_version">Copiar versión</string>
     <string name="mit_license">Licencia MIT</string>
+    <string name="third_party_licenses">Licencias de terceros</string>
     <string name="version_n">Versión %1$s</string>
     <string name="version_copied">Versión copiada</string>
     <string name="icon_bubblegum">AtlasNotes</string>
@@ -1341,12 +1342,6 @@
     <string name="corners_sharp">Rectas</string>
     <string name="corners_rounded">Redondeadas</string>
     <string name="corners_soft">Suaves</string>
-    <string name="pref_liquid_glass">Cristal líquido (experimental)</string>
-    <string name="pref_glass_intensity">"Intensidad  %1$s"</string>
-    <string name="glass_more_clear">Más transparente</string>
-    <string name="glass_default">Predeterminado</string>
-    <string name="glass_more_tinted">Más tintado</string>
-    <string name="glass_blur_only">Esta versión de Android desenfoca la página pero no puede curvarla; el efecto completo necesita Android 13.</string>
     <string name="pref_toolbar_style">Estilo</string>
     <string name="toolbar_docked">Fija</string>
     <string name="toolbar_floating">Flotante</string>
@@ -1369,11 +1364,12 @@
     <string name="focus_folders_section">Asignaturas y carpetas</string>
     <string name="focus_folder">Carpeta</string>
     <string name="focus_boards">Pizarras</string>
-    <string name="focus_show_all">Mostrar todas</string>
+    <string name="focus_show_all">Ver todas</string>
+    <string name="focus_by_date">Por fecha</string>
+    <string name="focus_by_name">Por nombre</string>
     <string name="focus_no_boards">No hay notas ni pizarras en esta vista.</string>
     <string name="focus_search_boards">Buscar pizarras…</string>
     <string name="focus_tool_pen">Bolígrafo</string>
-    <string name="focus_tool_pencil">Lápiz</string>
     <string name="focus_tool_highlighter">Subrayador</string>
     <string name="focus_tool_eraser">Borrador</string>
     <string name="focus_tool_lasso">Lazo</string>
@@ -1420,6 +1416,15 @@
         <item quantity="many">Copia guardada con %d documentos.</item>
         <item quantity="other">Copia guardada con %d documentos.</item>
     </plurals>
+    <plurals name="backup_incomplete">
+        <item quantity="one">Copia incompleta: falta %1$d elemento que no se pudo copiar.</item>
+        <item quantity="many">Copia incompleta: faltan %1$d elementos que no se pudieron copiar.</item>
+        <item quantity="other">Copia incompleta: faltan %1$d elementos que no se pudieron copiar.</item>
+    </plurals>
+    <string name="err_newer_version">Se hizo con una versión más nueva de AtlasNotes. Actualiza la app para abrirlo.</string>
+    <string name="err_save_closed">No se pudo guardar «%1$s». Su pestaña sigue abierta con tus cambios.</string>
+    <string name="err_read_trash">No se pudo leer parte de la papelera. No se ha borrado nada.</string>
+    <string name="err_restore_trash">Algunos elementos no se pudieron restaurar.</string>
     <string name="err_backup">No se pudo crear la copia de seguridad.</string>
     <string name="nothing_to_back_up">No hay nada que copiar.</string>
     <string name="restored_backup">Se restauraron %1$d documentos en «%2$s».</string>

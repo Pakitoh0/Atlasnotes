@@ -75,6 +75,10 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     @Volatile
     private var samples = 0
 
+    /** How many times as fine as the surface, each way, live ink is drawn before it is shrunk onto it. */
+    @Volatile
+    private var supersample = 1
+
     /** Whether the surface and its context exist, so a stroke knows there is anywhere to draw. */
     @Volatile
     var ready = false
@@ -204,7 +208,14 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         handler = null
         t.quitSafely()
         t.join(500)
-        closeLayer()
+        if (!t.isAlive) return closeLayer()
+        // Still drawing into the layer, and pulling it from under the driver crashes. It goes when that
+        // ends, taken out of the fields here so a surface made meanwhile keeps its own.
+        val surface = target
+        val child = layer
+        target = null
+        layer = null
+        Thread { t.join(); drop(surface, child) }.start()
     }
 
     /**
@@ -253,10 +264,14 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     /** Let the layer go, once nothing on the pad's thread can be drawing into it. */
     private fun closeLayer() {
         val surface = target
+        val child = layer
         target = null
-        if (android.os.Build.VERSION.SDK_INT < 31) return
-        val child = layer ?: return
         layer = null
+        drop(surface, child)
+    }
+
+    private fun drop(surface: Surface?, child: SurfaceControl?) {
+        if (android.os.Build.VERSION.SDK_INT < 31 || child == null) return
         // Ours to release only because the layer is: the holder's surface belongs to SurfaceView.
         surface?.release()
         SurfaceControl.Transaction().use { it.reparent(child, null).apply() }
@@ -275,6 +290,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         zoom: Double,
         samples: Int,
         clip: com.atlasnotes.core.infinite.PixelRect? = null,
+        supersample: Int = 1,
     ): Boolean {
         if (!frontBuffering || !ready) return false
         // The buffer is the size it was made at, and a single buffered surface has no swap to pick
@@ -290,6 +306,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         val hz = display?.refreshRate ?: 0f
         refreshMs = if (hz > 1f) (1000f / hz).toLong().coerceIn(4L, 40L) else DEFAULT_REFRESH_MS
         this.samples = samples
+        this.supersample = supersample
         post {
             // Cancels a handover still waiting to wipe the pad, and takes the last stroke's pixels
             // off it, which the canvas has been holding since long before a hand can come back down.
@@ -344,6 +361,11 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      */
     fun freeze() {
         ink.end()
+    }
+
+    /** Runs [done] on the main thread once everything handed over so far has been drawn. */
+    fun whenDrawn(done: () -> Unit) {
+        if (handler?.post { mainHandler.post(done) } != true) done()
     }
 
     /** Every pixel this stroke has inked, in view pixels, or null if it inked none. */
@@ -657,7 +679,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     private fun render() {
         dirty.set(false)
         if (!ready) return
-        if (!ink.draw(surfaceW, surfaceH, samples)) {
+        if (!ink.draw(surfaceW, surfaceH, samples, supersample)) {
             if (traced < 4) {
                 traced++
                 Log.i(TAG, "wet pad drew nothing: surface ${surfaceW}x$surfaceH single=$single ${ink.why}")

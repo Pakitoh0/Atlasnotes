@@ -116,7 +116,7 @@ class EditorInkProbe : Instrumentation() {
                         return result
                     }
                     val blank=pixels()
-                    for((index,tip) in listOf(Tool.GRAPHITE to R.string.tool_graphite, Tool.FOUNTAIN to R.string.tool_fountain).withIndex()){
+                    for((index,tip) in listOf(Tool.FOUNTAIN to R.string.tool_fountain).withIndex()){
                         click(tip.second)
                         waitFor("arm"){main{(if(board)e.infinite.tool else e.tool)==tip.first}}
                         val before=pixels()
@@ -128,7 +128,6 @@ class EditorInkProbe : Instrumentation() {
                         check(changed>25)
                         val stroke=strokes().last()
                         check(stroke.tool==tip.first)
-                        if(tip.first==Tool.GRAPHITE)check(stroke.config.opacityEnabled)
                         click(R.string.undo)
                         waitFor("undo"){strokes().size==index}
                         click(R.string.redo)

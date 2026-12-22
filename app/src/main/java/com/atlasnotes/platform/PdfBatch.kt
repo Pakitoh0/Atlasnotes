@@ -66,10 +66,13 @@ class PdfBatch(
     }
 
     /** How a batch ended: of the [found] documents, [written] made it into the destination, and [kept] says whether it was kept. */
-    class Result(val found: Int, val written: Int, val cancelled: Boolean, val kept: Boolean)
+    class Result(val found: Int, val written: Int, val cancelled: Boolean, val kept: Boolean, /** Things asked for that could not even be read, beyond the documents found. */ val unread: Int = 0) {
+        /** How much of what was asked for is not in there. */
+        val missing: Int get() = found - written + unread
+    }
 
-    /** Every document of [entries] as rendered into a zip written to [dest], with the folders between them; [header], when given, is the zip's first entry. */
-    fun zip(entries: List<ExportZip.Entry>, dest: Destination, header: Pair<String, ByteArray>? = null): Result {
+    /** Every document of [entries] as rendered into a zip written to [dest], with the folders between them; [header], when given, is the zip's first entry, and [trailer] gives its last. [unread] is passed on in the result. */
+    fun zip(entries: List<ExportZip.Entry>, dest: Destination, header: Pair<String, ByteArray>? = null, unread: Int = 0, trailer: () -> List<Pair<String, ByteArray>> = { emptyList() }): Result {
         val count = entries.count { it.source != null }
         var written = 0
         var kept = false
@@ -104,6 +107,7 @@ class PdfBatch(
                 }
                 zip?.let { z ->
                     folders.forEach { z.putNextEntry(stored(it, 0, 0)); z.closeEntry() }
+                    for ((name, bytes) in trailer()) { z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry() }
                     z.close()
                 }
                 kept = written > 0 && !isCancelled()
@@ -116,7 +120,7 @@ class PdfBatch(
             scratch?.delete()
             if (!kept) runCatching { dest.discard() }
         }
-        return Result(count, if (kept) written else 0, isCancelled(), kept)
+        return Result(count, if (kept) written else 0, isCancelled(), kept, unread)
     }
 
     /** The document [source], called [name], as a lone PDF written to [dest]. */

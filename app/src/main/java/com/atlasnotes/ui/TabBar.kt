@@ -386,7 +386,8 @@ internal fun TabBar(editor: Editor, bar: TabBarState, onClose: (List<Long>) -> U
             initial = pane.shownTitle,
             onConfirm = { name ->
                 renaming = null
-                if (pane.canvasOpen || !pane.renameCurrentDocument(name)) editor.message = failed else tabs.renamed(pane)
+                if (pane.canvasOpen) editor.message = failed
+                else pane.renameCurrentDocument(name) { ok -> if (ok) tabs.renamed(pane) else editor.message = failed }
             },
             onDismiss = { renaming = null },
         )

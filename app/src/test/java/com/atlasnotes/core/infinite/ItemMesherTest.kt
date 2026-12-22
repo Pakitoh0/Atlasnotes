@@ -24,12 +24,6 @@ class ItemMesherTest {
     @Test fun graphiteUsesOneMaskAndFountainUsesTheFastPass() {
         assertEquals(InkPass.GRAPHITE, ItemMesher.passFor(stroke(Tool.GRAPHITE)))
         assertEquals(InkPass.OPAQUE, ItemMesher.passFor(stroke(Tool.FOUNTAIN)))
-        val pencil = ToolDefaults.configFor(Tool.GRAPHITE)
-        val flat = pencil.graphiteContact(1.0, 0.4)
-        val upright = pencil.graphiteContact(0.0, 0.4)
-        assertTrue(flat.baseWidth > upright.baseWidth)
-        assertTrue(flat.opacity < upright.opacity)
-        assertTrue(flat.opacity < pencil.graphiteContact(1.0, 1.0).opacity)
     }
 
     @Test fun fountainRespondsToPressureAndNibDirection() {

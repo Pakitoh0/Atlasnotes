@@ -119,14 +119,6 @@ data class ToolConfig(
     /** Ink opacity in [OPACITY_MIN, 1]. Only used when [opacityEnabled]. */
     val opacity: Double = 0.5,
 ) {
-    /** Freeze the contact patch at pen-down. Sample pressure still controls width along the stroke. */
-    fun graphiteContact(tilt: Double, pressure: Double): ToolConfig {
-        val side = if (tilt.isFinite()) kotlin.math.sin(tilt.coerceIn(0.0, Math.PI / 2)) else 0.0
-        val load = if (pressureEnabled && pressure.isFinite()) pressure.coerceIn(0.0, 1.0) else 1.0
-        return copy(baseWidth = baseWidth * (1.0 + side * 0.85),
-            opacityEnabled = true, opacity = (0.72 + 0.28 * load) * (1.0 - 0.32 * side))
-    }
-
     companion object {
         const val DEFAULT_MARKUP_INTENSITY = 0.9
         const val MARKUP_INTENSITY_MIN = 0.1

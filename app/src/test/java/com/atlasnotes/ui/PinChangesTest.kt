@@ -14,12 +14,18 @@ class PinChangesTest {
     }
 
     @Test fun aColourForOneInstrumentRecoloursTheWholeCarousel() {
-        val pins = mapOf(Tool.PEN to null, Tool.SPEED to red, Tool.FOUNTAIN to red, Tool.GRAPHITE to null, Tool.HIGHLIGHTER to null)
+        val pins = mapOf(Tool.PEN to null, Tool.SPEED to red, Tool.FOUNTAIN to red, Tool.HIGHLIGHTER to null)
         assertEquals(
             mapOf(Tool.SPEED to null, Tool.FOUNTAIN to null, Tool.HIGHLIGHTER to red),
             pinChanges(inkGroup(Tool.PEN), pins, red),
         )
         assertEquals(setOf(Tool.HIGHLIGHTER), inkGroup(Tool.HIGHLIGHTER))
+    }
+
+    @Test fun theCarouselHasThreeInstrumentsAndNoPencil() {
+        assertEquals(listOf(Tool.SPEED, Tool.FOUNTAIN, Tool.PEN), INSTRUMENTS.map { it.type.tool })
+        assertEquals(setOf(Tool.PEN, Tool.DASHED, Tool.SPEED, Tool.FOUNTAIN), inkGroup(Tool.PEN))
+        assertEquals(setOf(Tool.GRAPHITE), inkGroup(Tool.GRAPHITE))
     }
 
     @Test fun aNewStrokeTypeTakesThePensColourOrFollowsTheBarWithIt() {

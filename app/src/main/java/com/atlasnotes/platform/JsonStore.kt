@@ -13,8 +13,19 @@ class JsonStore(private val file: File) {
 
     fun read(): JSONObject = try {
         if (file.exists()) JSONObject(file.readText(Charsets.UTF_8)) else JSONObject()
+    } catch (_: org.json.JSONException) {
+        keepCorrupt()
+        JSONObject()
     } catch (_: Exception) {
         JSONObject()
+    }
+
+    /** The next write replaces a file that does not parse, so it is copied aside first, once for each such file. */
+    private fun keepCorrupt() {
+        runCatching {
+            val aside = File(file.parentFile, "${file.name}.corrupt-${file.lastModified()}")
+            if (!aside.exists()) file.copyTo(aside)
+        }
     }
 
     fun write(obj: JSONObject) {
