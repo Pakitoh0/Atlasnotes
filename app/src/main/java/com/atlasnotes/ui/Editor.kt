@@ -11351,6 +11351,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     private fun nowShowing() {
         holding = true
+        shownDocs++
         onShowing?.invoke(this)
         reviewingTape = false
         infiniteOrNull?.reviewingTape = false
@@ -11365,7 +11366,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** The file of the document on screen, note or canvas; null for one never saved. */
-    val shownUri: String? get() = if (canvasOpen) infiniteOrNull?.document?.path else state.document.path
+    val shownUri: String? get() {
+        shownDocs // A path is no state of its own: this is what tells a composable that another document is shown.
+        return if (canvasOpen) infiniteOrNull?.document?.path else state.document.path
+    }
+    private var shownDocs by mutableStateOf(0)
 
     /** The canvas editor when one was ever built, for asking whether a recording is its own. */
     internal val infiniteOrNullForTabs: InfiniteEditor? get() = infiniteOrNull

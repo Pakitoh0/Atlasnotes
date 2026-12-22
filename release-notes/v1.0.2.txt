@@ -10,6 +10,7 @@ Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, 
 - La copia de seguridad guarda antes lo pendiente, incluye colores y portadas, y avisa si faltó algo.
 - La papelera no borra nada si no puede leer una carpeta.
 - Una nota hecha con una versión más nueva de la app no se sobrescribe.
+- Un archivo dañado da un error en vez de cerrar la app.
 
 **Escritura y gestos**
 
@@ -21,6 +22,21 @@ Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, 
 **Biblioteca**
 
 - El botón junto a «Notas y pizarras» ahora es un filtro: ver todas, por fecha o por nombre. Recuerda tu elección.
+- Etiquetas con color para tus notas. Puedes filtrar por ellas, y la papelera y la copia de seguridad las conservan.
+- El buscador mira en toda la biblioteca: nombres, etiquetas, texto escrito con teclado, PDF y fórmulas. No lee letra a mano ni PDF escaneados.
+
+**Enlaces**
+
+- Rodea algo con el lazo y enlázalo a una nota, una página, una vista guardada de una pizarra o una página de PDF.
+- «Volver» te lleva a donde estabas, y cada nota muestra qué enlaces llegan a ella.
+- Los enlaces siguen funcionando si renombras o mueves la nota dentro de la app.
+- Si guardas una nota con una versión anterior de la app, pierde sus enlaces.
+
+**Estudio y cálculo**
+
+- Repaso con la cinta: destapa lo tapado de uno en uno, en orden, y vuelve a taparlo para repetir.
+- «Calcular», en el menú del lazo, escribe el resultado de una operación. Con letra a mano necesita el modelo de fórmulas importado.
+- Al exportar una nota a PDF, sus marcadores aparecen en el índice del PDF.
 
 **Cambios y opciones retiradas**
 
@@ -43,7 +59,7 @@ Instala **`AtlasNotes-1.0.2.apk`** (abajo, en *Assets*). Necesitas Android 8.0 o
 - **Figuras** a mano convertidas en figuras limpias, en la pizarra.
 - **Texto y fórmulas**: en la pizarra, pasa a texto una línea escrita a mano o a LaTeX una fórmula, sin Internet. Hay que importar antes los modelos, que no vienen con la app, y solo funciona en tablets ARM de 64 bits.
 - **Exportar** a PDF, PNG o JPEG.
-- **Organizar** en carpetas, con favoritas, buscador, papelera y copia de seguridad.
+- **Organizar** en carpetas y con etiquetas y enlaces, con favoritas, buscador, papelera y copia de seguridad.
 - Tema claro y oscuro. Interfaz en español e inglés.
 
 ## Privacidad

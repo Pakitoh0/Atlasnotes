@@ -1508,7 +1508,7 @@
     <string name="link_tab_point">Punto de pizarra</string>
     <string name="link_tab_pdf">Página de PDF</string>
     <string name="link_none_found">No se ha encontrado nada.</string>
-    <string name="link_no_points">Ninguna pizarra tiene puntos guardados. Guarda uno desde los ajustes de la pizarra.</string>
+    <string name="link_no_points">Ninguna pizarra tiene vistas guardadas. Guarda una en los ajustes de la pizarra, en «Vistas guardadas».</string>
     <string name="link_backlinks">Enlaces que llegan aquí</string>
     <string name="link_backlinks_count">Enlaces que llegan aquí · %1$d</string>
     <string name="link_backlinks_sub">Notas y pizarras que enlazan con esta</string>
