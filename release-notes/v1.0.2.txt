@@ -40,7 +40,8 @@ Instala **`AtlasNotes-1.0.2.apk`** (abajo, en *Assets*). Necesitas Android 8.0 o
 - **Cuadernos** rayados, cuadriculados, de puntos, Cornell o pentagrama, con 16 portadas.
 - **PDF**: escribe encima y guárdalo. Tus trazos siguen siendo editables.
 - **Audio** grabado mientras escribes, con la tinta vinculada a la grabación.
-- **Reconocimiento** de figuras, texto manuscrito y fórmulas a LaTeX, en el propio dispositivo. El de texto y fórmulas solo funciona en tablets ARM de 64 bits.
+- **Figuras** a mano convertidas en figuras limpias, en la pizarra.
+- **Texto y fórmulas**: en la pizarra, pasa a texto una línea escrita a mano o a LaTeX una fórmula, sin Internet. Hay que importar antes los modelos, que no vienen con la app, y solo funciona en tablets ARM de 64 bits.
 - **Exportar** a PDF, PNG o JPEG.
 - **Organizar** en carpetas, con favoritas, buscador, papelera y copia de seguridad.
 - Tema claro y oscuro. Interfaz en español e inglés.
