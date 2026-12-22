@@ -70,7 +70,10 @@ import com.atlasnotes.core.text.CharStyle
 import com.atlasnotes.core.text.TextFlow
 
 /** Thrown when a file is not a valid `.xnote` bundle. */
-class XNoteFormatException(message: String) : Exception(message)
+open class XNoteFormatException(message: String) : Exception(message)
+
+/** A note or canvas from a later version of the app than this one reads: opening it would lose what this one does not know, at the first save. */
+class NewerFormatException(version: Int) : XNoteFormatException("format version $version")
 
 /**
  * Reads and writes the native `.xnote` bundle (spec 08): a ZIP with a deflated
@@ -1046,6 +1049,7 @@ class DocumentCodec(
                     if (stringOr(p, "") != FORMAT) throw XNoteFormatException(NOT_XNOTE)
                     m.formatOk = true
                 }
+                "version" -> intOr(p, VERSION).let { if (it > VERSION) throw NewerFormatException(it) }
                 "writer" -> m.writer = intOr(p, 0)
                 "created" -> m.created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "dpi" -> m.dpi = intOr(p, PageSize.DEFAULT_DPI)

@@ -264,7 +264,7 @@ class InfiniteCanvasView @JvmOverloads constructor(
         return input?.invoke(event) ?: super.onTouchEvent(event)
     }
 
-    private val fingerTaps = com.atlasnotes.canvas.MultiFingerTap()
+    private val fingerTaps = com.atlasnotes.canvas.MultiFingerTap(resources.displayMetrics.density)
 
     /** Fire the configured two/three-finger tap, cancelling the pinch it began; true when consumed. */
     private fun trackMultiFingerTap(e: MotionEvent): Boolean {

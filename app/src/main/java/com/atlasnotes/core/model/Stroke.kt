@@ -125,6 +125,12 @@ class Stroke(
         cuts = src.cuts
     }
 
+    /** The stroke as it stands, for a save to write while this one is edited: its frozen samples are shared, so it costs an object and no floats. */
+    fun frozen(): Stroke = Stroke(tool, config, emptyList(), speedScale, straight, smoothScale).also {
+        it.pts = pts
+        it.cuts = cuts
+    }
+
     // --- sample access ---
 
     /** Number of raw samples. */

@@ -660,6 +660,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                     if (stringOr(p, "") != FORMAT) throw XCanvasFormatException(NOT_XCANVAS)
                     m.formatOk = true
                 }
+                "version" -> intOr(p, VERSION).let { if (it > VERSION) throw NewerFormatException(it) }
                 "writer" -> m.writer = intOr(p, 0)
                 "created" -> m.created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "dpi" -> m.dpi = intOr(p, PageSize.DEFAULT_DPI)

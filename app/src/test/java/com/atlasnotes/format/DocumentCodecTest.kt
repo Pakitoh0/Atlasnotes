@@ -463,7 +463,7 @@ class DocumentCodecTest {
     @Test fun newNibContactAndSpeedSurviveReload() {
         val doc = Document(dpi = 150)
         val page = Page(1240.0, 1754.0)
-        val graphite = ToolDefaults.configFor(Tool.GRAPHITE).graphiteContact(0.6, 0.4)
+        val graphite = ToolDefaults.configFor(Tool.GRAPHITE).copy(baseWidth = 7.4, opacityEnabled = true, opacity = 0.68)
         val fountain = ToolDefaults.configFor(Tool.FOUNTAIN).copy(baseWidth = 100.0)
         for ((tool, cfg) in listOf(Tool.GRAPHITE to graphite, Tool.FOUNTAIN to fountain)) {
             page.items.add(Stroke(tool, cfg, mutableListOf(Sample(2.0, 1.0, 0.3), Sample(40.0, 32.0, 0.8, 24.0))))

@@ -249,10 +249,11 @@ class GlWetPadInk {
      * Paint one present into the bound front buffer, and say whether anything was written.
      *
      * [samples] is what the canvas got for its own surface, so live ink is antialiased to the same
-     * standard as the ink it will become.
+     * standard as the ink it will become; [supersample] draws it that many times as fine each way.
      */
-    fun draw(surfaceW: Int, surfaceH: Int, samples: Int): Boolean {
-        val s = session ?: run { why = "no session"; return false }
+    fun draw(surfaceW: Int, surfaceH: Int, samples: Int, supersample: Int = 1): Boolean {
+        // One just frozen still has the end of its stroke to draw.
+        val s = session ?: frozen ?: run { why = "no session"; return false }
         val program = ink ?: run { why = "no shader"; return false }
         if (program.contextGen != contextGen) { why = "stale shader"; return false }
         if (s !== current) startSession(s)
@@ -267,17 +268,35 @@ class GlWetPadInk {
         damage.clampTo(s.clip.left, s.clip.top, s.clip.right, s.clip.bottom)
         if (damage.isEmpty) { why = "no damage, runs=${runPieces.size} tail=${tailPieces.size}"; return false }
 
-        val dw = damage.width
-        val dh = damage.height
-        peakW = max(peakW, bucket(dw))
-        peakH = max(peakH, bucket(dh))
+        // A fast stroke's damage can be wider than the scratch buffer, so it goes down in pieces.
+        val tiles = WetDamage.tiles(damage, SCRATCH_MAX / supersample)
+        for (tile in tiles) {
+            peakW = max(peakW, bucket(tile.width * supersample))
+            peakH = max(peakH, bucket(tile.height * supersample))
+        }
         if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) return false
+        for (tile in tiles) paint(program, s, tile, surfaceH, supersample)
+        lastDamage = "${damage.width}x${damage.height}"
+        strokeBox.union(damage)
+        boxLeft = strokeBox.left
+        boxTop = strokeBox.top
+        boxRight = strokeBox.right
+        boxBottom = strokeBox.bottom
+        damage.clear()
+        return true
+    }
 
+    /** Rebuild every pixel of [tile] in the scratch buffer and put it down on the surface. */
+    private fun paint(program: InkShader, s: Session, tile: PixelRect, surfaceH: Int, supersample: Int) {
+        val dw = tile.width
+        val dh = tile.height
+        val sw = dw * supersample
+        val sh = dh * supersample
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, scratchFbo)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        GLES30.glViewport(0, 0, dw, dh)
+        GLES30.glViewport(0, 0, sw, sh)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthMask(false)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -297,10 +316,10 @@ class GlWetPadInk {
             s.scrollX - camChunkX * GeometryStore.CHUNK_SIZE,
             s.scrollY - camChunkY * GeometryStore.CHUNK_SIZE,
             s.zoom, dw.toDouble(), dh.toDouble(),
-            damage.left.toDouble(), damage.top.toDouble(),
+            tile.left.toDouble(), tile.top.toDouble(),
         )
-        drawBuffer(program, runs, runPieces)
-        drawBuffer(program, tail, tailPieces)
+        drawBuffer(program, runs, runPieces, tile)
+        drawBuffer(program, tail, tailPieces, tile)
         program.disableAttributes()
 
         // Out of a multisampled read GLES3 allows one shape of blit: identical rectangles. So the
@@ -308,26 +327,18 @@ class GlWetPadInk {
         // wherever on the surface the damage is.
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, scratchFbo)
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, resolveFbo)
-        GLES30.glBlitFramebuffer(0, 0, dw, dh, 0, 0, dw, dh, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+        GLES30.glBlitFramebuffer(0, 0, sw, sh, 0, 0, sw, sh, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
         GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 1, INVALIDATE_COLOR, 0)
 
         // The surface counts up from the bottom and the damage counts down from the top.
-        val bottom = surfaceH - damage.bottom
+        val bottom = surfaceH - tile.bottom
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, resolveFbo)
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
         GLES30.glBlitFramebuffer(
-            0, 0, dw, dh,
-            damage.left, bottom, damage.left + dw, bottom + dh,
-            GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST,
+            0, 0, sw, sh,
+            tile.left, bottom, tile.left + dw, bottom + dh,
+            GLES30.GL_COLOR_BUFFER_BIT, if (supersample > 1) GLES30.GL_LINEAR else GLES30.GL_NEAREST,
         )
-        lastDamage = "${dw}x$dh"
-        strokeBox.union(damage)
-        boxLeft = strokeBox.left
-        boxTop = strokeBox.top
-        boxRight = strokeBox.right
-        boxBottom = strokeBox.bottom
-        damage.clear()
-        return true
     }
 
     /** Wipe the whole surface, for the moment the canvas takes the stroke back. */
@@ -435,11 +446,11 @@ class GlWetPadInk {
     }
 
     /**
-     * Draw the pieces that reach the damage, which is what keeps a present the size of what moved
+     * Draw the pieces that reach [tile], which is what keeps a present the size of what moved
      * rather than the size of the stroke. A long stroke is nearly all somewhere else, and a
      * rectangle test throws it out before a vertex is transformed.
      */
-    private fun drawBuffer(program: InkShader, store: GeometryStore, pieces: List<Piece>) {
+    private fun drawBuffer(program: InkShader, store: GeometryStore, pieces: List<Piece>, tile: PixelRect) {
         if (pieces.isEmpty()) return
         if (!store.bindForDraw(contextGen)) return
         store.bindAttributes(program)
@@ -449,7 +460,7 @@ class GlWetPadInk {
         var count = 0
         for (piece in pieces) {
             val bounds = piece.bounds
-            if (bounds != null && !bounds.intersects(damage)) continue
+            if (bounds != null && !bounds.intersects(tile)) continue
             val slice = piece.slice
             if (start >= 0 && slice.indexOffset == start + count) {
                 count += slice.indexCount

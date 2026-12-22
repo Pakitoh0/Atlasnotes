@@ -27,7 +27,10 @@ sealed class Parked(
     abstract val autosaved: Boolean
 
     /** Whether closing or unloading it would lose edits, so the user is asked first. */
-    val needsSaving: Boolean get() = dirty && !autosaved && this is ParkedNote
+    val needsSaving: Boolean get() = dirty && (saveFailed || !autosaved && this is ParkedNote)
+
+    /** Its last save failed after it was closed, so its edits are only here. */
+    internal var saveFailed = false
 
     /** A rough count of the heap it holds, for the tab memory budget. */
     abstract val bytes: Long

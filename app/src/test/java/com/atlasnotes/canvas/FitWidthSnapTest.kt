@@ -226,7 +226,7 @@ class FitWidthSnapTest {
             st.viewportW = 900
             st.relayout()
             st.reflowFitWidthForResize()
-            if (free) assertEquals(st.clearCenter().x, st.contentToViewport(Pt(st.contentW / 2.0, 0.0)).x, 1e-6)
+            if (free) assertEquals(st.clearCenter().x, st.contentToViewport(Pt(st.contentW / 2.0, 0.0)).x, WHOLE_PIXEL)
             else assertEquals(-st.insetLeft, st.scrollX, 1e-9)
         }
     }

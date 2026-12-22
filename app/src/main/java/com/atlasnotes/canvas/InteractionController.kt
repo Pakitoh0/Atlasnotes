@@ -401,7 +401,7 @@ class InteractionController(
 
     // PINCH
     private var pinchInitDist = 1.0
-    private val pinchGate = PinchGate()
+    private val pinchGate = PinchGate { state.devicePxPerDp }
     private var pinchInitZoom = 1.0
     private var pinchAnchorContent = Pt.ZERO
 
@@ -740,6 +740,7 @@ class InteractionController(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touchTakenBack = false
+                pinchGate.start(Pt.ZERO, Pt.ZERO)
                 tapDown(e)
                 handleDown(e)
                 downView = state.snapshotView()
@@ -755,7 +756,7 @@ class InteractionController(
             MotionEvent.ACTION_POINTER_UP ->
                 if (movingView() && isCancelledLift(e)) {
                     touchTakenBack = true
-                    takeBackTouch()
+                    takeBackTouch(e)
                 } else {
                     handlePointerUp(e)
                 }
@@ -763,7 +764,7 @@ class InteractionController(
                 handleUp(e)
                 tapUp(e)
             }
-            MotionEvent.ACTION_CANCEL -> takeBackTouch()
+            MotionEvent.ACTION_CANCEL -> takeBackTouch(e)
         }
         return true
     }
@@ -772,9 +773,10 @@ class InteractionController(
 
     /** Android took this touch back, as its palm rejection does with a resting hand: drop the
      *  gesture, and put back a view it scrolled or zoomed, since the hand never meant to. */
-    private fun takeBackTouch() {
+    private fun takeBackTouch(e: MotionEvent) {
         tapCandidate = false
-        val movedView = movingView()
+        // A tap of several fingers has lifted some by now, which ended the pinch it had begun.
+        val movedView = movingView() || pinchGate.engaged && e.eventTime - e.downTime <= MultiFingerTap.LONGEST_MS
         abortGesture()
         if (movedView) downView?.let { state.restoreView(it); onViewChanged() }
         requestRender()
@@ -1031,8 +1033,7 @@ class InteractionController(
         }
         when {
             effectiveTool == Tool.PAN -> beginPan(vx, vy, fromPenButton = buttonTool == Tool.PAN)
-            effectiveTool.isStroke -> beginDraw(content, resolvePressure(e, 0, toolType), effectiveTool, e.eventTime, Pt(vx, vy),
-                if (effectiveTool == Tool.GRAPHITE && drawingIsStylus) e.getAxisValue(MotionEvent.AXIS_TILT, 0).toDouble() else 0.0)
+            effectiveTool.isStroke -> beginDraw(content, resolvePressure(e, 0, toolType), effectiveTool, e.eventTime, Pt(vx, vy))
             effectiveTool == Tool.ERASER -> {
                 clearSelection()
                 erasingWithFinger = toolType == MotionEvent.TOOL_TYPE_FINGER
@@ -1366,7 +1367,7 @@ class InteractionController(
 
     // --- DRAW ---
 
-    private fun beginDraw(content: Pt, pressure: Double, drawTool: Tool, timeMs: Long, downViewport: Pt, tilt: Double) {
+    private fun beginDraw(content: Pt, pressure: Double, drawTool: Tool, timeMs: Long, downViewport: Pt) {
         val pageIndex = state.pageIndexAtContent(content) ?: return
         // Reaching here with a live selection means the press landed off it (on it the stylus would
         // have grabbed it): dismiss it. A bare tap that only dismissed is dropped in endDraw.
@@ -1375,7 +1376,7 @@ class InteractionController(
         // Capture content-px → dp scale now, so the speed pen judges gesture speed in
         // zoom- and density-independent dp regardless of how the stroke is later viewed.
         val speedScale = state.zoom / state.devicePxPerDp
-        val cfg0 = if (drawTool == Tool.GRAPHITE) configFor(drawTool).graphiteContact(tilt, pressure) else configFor(drawTool)
+        val cfg0 = configFor(drawTool)
         // SCALE off: normalise the stroke to its 100%-zoom size by dividing the spatial
         // dimensions by the draw-time zoom, so it draws at a constant on-screen thickness
         // whatever zoom you are at. Baked into the snapshot, so it is ordinary ink afterwards.
@@ -1618,6 +1619,8 @@ class InteractionController(
     /** Put a crossed-off segment where it belongs: ephemeral ink waits for its fade, ordinary ink
      *  joins the page it was drawn on and holds its command back for the one composite undo. */
     private fun retireCrossedSegment(stroke: Stroke, pageIndex: Int) {
+        stroke.clearTip()
+        frontInk?.wet(stroke, pageIndex) // its last picture on the pad has no predicted tip
         stroke.finished = true
         val fading = wandMode && stroke.tool.isStroke
         crossedPieces.add(Triple(stroke, pageIndex, fading))
@@ -1680,6 +1683,9 @@ class InteractionController(
         val stroke = liveStroke
         val pi = strokePageIndex
         if (stroke != null && pi != null && !stroke.isEmpty) {
+            // The pad keeps this picture until the page has the stroke, so the predicted tip comes off it first.
+            stroke.clearTip()
+            frontInk?.wet(stroke, pi)
             // The pen is up: rebuild with lift-time rules on (a dot-sized calligraphy stroke
             // takes the nib's broad face) before the stroke is committed or held for fading.
             stroke.finished = true
@@ -4326,6 +4332,7 @@ class InteractionController(
         val items = selection.map { it.item }
         for (item in items) item.locked = true
         history.push(LockItems(items, true))
+        state.document.dirty = true
         clearSelection()
         maybeSwitchBackAfterSelect()
         onContentChanged()
@@ -4337,6 +4344,7 @@ class InteractionController(
         if (!item.locked) return
         item.locked = false
         history.push(LockItems(listOf(item), false))
+        state.document.dirty = true
         onContentChanged()
     }
 

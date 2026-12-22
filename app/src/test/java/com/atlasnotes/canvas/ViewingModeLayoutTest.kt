@@ -115,12 +115,12 @@ class ViewingModeLayoutTest {
         val last = st.pageRects.last()
 
         st.scrollBy(-1e6, -1e6)
-        assertEquals(st.clearCenter().x, st.contentToViewport(com.atlasnotes.core.geometry.Pt(first.left, first.top)).x, 1e-6)
-        assertEquals(st.clearCenter().y, st.contentToViewport(com.atlasnotes.core.geometry.Pt(first.left, first.top)).y, 1e-6)
+        assertEquals(st.clearCenter().x, st.contentToViewport(com.atlasnotes.core.geometry.Pt(first.left, first.top)).x, WHOLE_PIXEL)
+        assertEquals(st.clearCenter().y, st.contentToViewport(com.atlasnotes.core.geometry.Pt(first.left, first.top)).y, WHOLE_PIXEL)
 
         st.scrollBy(1e6, 1e6)
-        assertEquals(st.clearCenter().x, st.contentToViewport(com.atlasnotes.core.geometry.Pt(last.right, last.bottom)).x, 1e-6)
-        assertEquals(st.clearCenter().y, st.contentToViewport(com.atlasnotes.core.geometry.Pt(last.right, last.bottom)).y, 1e-6)
+        assertEquals(st.clearCenter().x, st.contentToViewport(com.atlasnotes.core.geometry.Pt(last.right, last.bottom)).x, WHOLE_PIXEL)
+        assertEquals(st.clearCenter().y, st.contentToViewport(com.atlasnotes.core.geometry.Pt(last.right, last.bottom)).y, WHOLE_PIXEL)
     }
 
     @Test fun verticalFreeMovementNeverReachesLessThanTheNormalBounds() {
@@ -137,7 +137,7 @@ class ViewingModeLayoutTest {
         val last = st.pageRects.last()
         st.scrollBy(1e6, 1e6)
         val corner = st.contentToViewport(com.atlasnotes.core.geometry.Pt(last.right, last.bottom))
-        assertEquals(st.clearCenter().x, corner.x, 1e-6)
-        assertEquals(st.clearCenter().y, corner.y, 1e-6)
+        assertEquals(st.clearCenter().x, corner.x, WHOLE_PIXEL)
+        assertEquals(st.clearCenter().y, corner.y, WHOLE_PIXEL)
     }
 }

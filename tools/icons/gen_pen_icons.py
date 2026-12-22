@@ -49,10 +49,6 @@ ICONS = {
               [wedge(lambda t: 1.6 - 1.2 * (1 - abs(2 * t - 1)) ** 1.5)]),
     "taper": ("punta afilada con muestra que se afina", [BODY, "M9 9 L2.5 12 L9 15"],
               [wedge(lambda t: 1.7 * (1 - t) + 0.15, round_end=False)]),
-    # Grafito: madera afilada en cono y mina; la muestra, granulada en puntos irregulares.
-    "graphite": ("lápiz de grafito con muestra granulada",
-                 [BODY, "M9 9 L4.5 11.2 V12.8 L9 15", "M4.5 11.2 L2.5 12 L4.5 12.8"],
-                 [f"M{x} {Y + d} h0.01" for x, d in ((10.5, 0), (12.6, -0.5), (14.4, 0.4), (16.5, -0.2), (18.6, 0.5), (20.8, -0.3))]),
     # Estilográfica: plumín redondeado con hendidura y respiradero; la muestra engorda y adelgaza con la dirección.
     "fountain": ("pluma estilográfica con plumín, hendidura y respiradero",
                  [BODY, "M9 9 Q5.5 9.5 2.5 12 Q5.5 14.5 9 15", "M2.5 12 H5.5"],

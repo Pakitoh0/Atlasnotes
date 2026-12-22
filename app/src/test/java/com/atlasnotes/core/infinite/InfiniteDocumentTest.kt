@@ -33,7 +33,7 @@ class InfiniteDocumentTest {
     }
 
     /** The writer's snapshot: its own list, the same items, and immune to edits made during a save. */
-    @Test fun snapshotForWriteSharesItemsOverItsOwnList() {
+    @Test fun snapshotForWriteHoldsTheItemsAsTheyStood() {
         val doc = InfiniteDocument()
         val a = strokeAt(0.0, 0.0)
         val b = strokeAt(5.0, 5.0)
@@ -42,13 +42,14 @@ class InfiniteDocumentTest {
         doc.waypoints.add(Waypoint("w", 0.0, 0.0, 1.0))
 
         val snap = doc.snapshotForWrite()
+        val was = listOf(a.bounds(), b.bounds())
+        a.translate(50.0, 0.0)
         doc.remove(b)
         doc.add(strokeAt(9.0, 9.0))
         doc.waypoints.clear()
 
         assertEquals(2, snap.itemCount)
-        assertSame(a, snap.items[0])
-        assertSame(b, snap.items[1])
+        assertEquals(was, snap.items.map { it.bounds() })
         assertEquals(1, snap.waypoints.size)
         assertEquals(doc.dpi, snap.dpi)
     }

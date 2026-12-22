@@ -29,6 +29,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 
 /**
  * Highlighters are composited live over the finished page each frame (so their MULTIPLY
@@ -921,7 +922,20 @@ class CanvasState(
         // pans even when the content fits inside the viewport).
         val ox = (if (!verticalScroll || freeMovement || cw >= clearW) -scrollX else insetLeft + (clearW - cw) / 2.0) - flipOffsetX
         val oy = (if (!verticalScroll || freeMovement || ch >= clearH) -scrollY else insetTop + (clearH - ch) / 2.0) - overscrollY
-        return Pt(ox, oy)
+        return if (zoomingInProgress) Pt(ox, oy) else onWholePixels(ox, oy, zoom)
+    }
+
+    /**
+     * The origin ([ox], [oy]) moved by under a pixel, so the page in the middle of the view starts on a
+     * whole one. Its cached ink is laid down pixel for pixel there; between pixels it would be resampled,
+     * and a stroke would soften as the pen lifts.
+     */
+    private fun onWholePixels(ox: Double, oy: Double, z: Double): Pt {
+        val cx = (viewportW / 2.0 - ox) / z
+        val cy = (viewportH / 2.0 - oy) / z
+        val at = pageRects.firstOrNull { if (verticalScroll) it.bottom + pageGap / 2.0 > cy else it.right + pageGap / 2.0 > cx }
+            ?: pageRects.lastOrNull() ?: return Pt(ox, oy)
+        return Pt(round(ox + at.left * z) - at.left * z, round(oy + at.top * z) - at.top * z)
     }
 
     fun contentToViewport(p: Pt): Pt {
@@ -2451,7 +2465,7 @@ class CanvasState(
         val ch = contentH * z
         val ox = if (!verticalScroll || freeMovement || cw >= clearW) -sx else insetLeft + (clearW - cw) / 2.0
         val oy = if (!verticalScroll || freeMovement || ch >= clearH) -sy else insetTop + (clearH - ch) / 2.0
-        return Pt(ox, oy)
+        return onWholePixels(ox, oy, z)
     }
 
     private fun visibleFor(sx: Double, sy: Double, z: Double): Rect {

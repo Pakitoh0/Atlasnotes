@@ -1,7 +1,8 @@
 name: AtlasNotes release
 
 # Etiqueta vX.Y.Z: compila, prueba, firma y deja un borrador de release con AtlasNotes-X.Y.Z.apk.
-# El borrador lo publica el propietario a mano. Manual (workflow_dispatch): lo mismo sin crear la release,
+# También sube AtlasNotes.apk (misma copia, nombre fijo) para el enlace estable
+# releases/latest/download/AtlasNotes.apk. El borrador lo publica el propietario a mano. Manual (workflow_dispatch): lo mismo sin crear la release,
 # y sin firmar si faltan los secretos, para ensayar la pipeline.
 #
 # Secretos del entorno «release» (Settings → Environments; conviene exigir aprobación):
@@ -142,5 +143,7 @@ jobs:
           set -eu
           notes="release-notes/$TAG.txt"
           if [ -f "$notes" ]; then args=(--notes-file "$notes"); else args=(--generate-notes); fi
+          # Fuera de SHA256SUMS a propósito: package.yml verifica esa lista con sha256sum -c.
+          cp "dist/AtlasNotes-$VERSION.apk" dist/AtlasNotes.apk
           gh release create "$TAG" --draft --verify-tag --title "AtlasNotes $VERSION" "${args[@]}" \
-            "dist/AtlasNotes-$VERSION.apk" dist/SHA256SUMS.txt dist/release-info.json
+            "dist/AtlasNotes-$VERSION.apk" dist/AtlasNotes.apk dist/SHA256SUMS.txt dist/release-info.json

@@ -55,6 +55,7 @@ fun AboutPane() {
 
     var icon by remember { mutableStateOf(AppIcons.current(ctx)) }
     var picking by remember { mutableStateOf(false) }
+    var licenses by remember { mutableStateOf(false) }
     val openPicker = remember { { picking = true } }
     val version = remember {
         runCatching {
@@ -112,8 +113,14 @@ fun AboutPane() {
             )
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.mit_license), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.clickable { open(LICENSE_URL) })
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.third_party_licenses), color = palette.textDim.toComposeColor(), fontSize = 11.sp,
+                modifier = Modifier.clickable { licenses = true }.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
         }
     }
+    if (licenses) LicensesDialog(onDismiss = { licenses = false })
     if (picking) IconPicker(icon, onPick = { AppIcons.apply(ctx, it); icon = it }, onDismiss = { picking = false })
 }
 

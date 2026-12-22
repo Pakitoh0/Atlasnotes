@@ -71,9 +71,9 @@ class PaginatedLayoutTest {
         val threshold = st.clearH / st.contentH
         val below = st.originFor(st.scrollX, st.scrollY, threshold * (1.0 - 1e-4))
         val above = st.originFor(st.scrollX, st.scrollY, threshold * (1.0 + 1e-4))
-        assertEquals(-st.scrollY, below.y, 1e-9)
-        assertEquals(-st.scrollY, above.y, 1e-9)
-        assertEquals(below.y, above.y, 1e-9)
+        assertEquals(-st.scrollY, below.y, WHOLE_PIXEL)
+        assertEquals(-st.scrollY, above.y, WHOLE_PIXEL)
+        assertEquals(below.y, above.y, WHOLE_PIXEL)
     }
 
     @Test fun tallRowKeepsVerticalMovementInsteadOfLockingAtFitHeight() {
@@ -122,11 +122,11 @@ class PaginatedLayoutTest {
         st.zoom = 0.9 * st.clearH / st.contentH
         st.goToPage(1)
         val centre = st.contentToViewport(st.pageRects[1].center).y
-        assertEquals(st.clearCenter().y, centre, 1e-6)
+        assertEquals(st.clearCenter().y, centre, WHOLE_PIXEL)
         st.scrollBy(0.0, 300.0)
-        assertEquals(centre, st.contentToViewport(st.pageRects[1].center).y, 1e-9)
+        assertEquals(centre, st.contentToViewport(st.pageRects[1].center).y, WHOLE_PIXEL)
         st.scrollBy(0.0, -600.0)
-        assertEquals(centre, st.contentToViewport(st.pageRects[1].center).y, 1e-9)
+        assertEquals(centre, st.contentToViewport(st.pageRects[1].center).y, WHOLE_PIXEL)
     }
 
     @Test fun freeModeLandsAPageThatFitsCentredThenLetsItMove() {
@@ -135,9 +135,9 @@ class PaginatedLayoutTest {
         st.zoom = 0.9 * st.clearH / st.contentH
         st.goToPage(1)
         val centre = st.contentToViewport(st.pageRects[1].center).y
-        assertEquals(st.clearCenter().y, centre, 1e-6)
+        assertEquals(st.clearCenter().y, centre, WHOLE_PIXEL)
         st.scrollBy(0.0, 300.0)
-        assertEquals(centre - 300.0, st.contentToViewport(st.pageRects[1].center).y, 1e-9)
+        assertEquals(centre - 300.0, st.contentToViewport(st.pageRects[1].center).y, WHOLE_PIXEL)
     }
 
     @Test fun freeModeStopsEitherEdgeAtTheMiddleOfTheClearArea() {
@@ -148,9 +148,9 @@ class PaginatedLayoutTest {
         st.goToPage(1)
         val page = st.pageRects[1]
         st.scrollBy(0.0, -1e6)
-        assertEquals(st.clearCenter().y, st.contentToViewport(Pt(page.centerX, page.top)).y, 1e-6)
+        assertEquals(st.clearCenter().y, st.contentToViewport(Pt(page.centerX, page.top)).y, WHOLE_PIXEL)
         st.scrollBy(0.0, 1e6)
-        assertEquals(st.clearCenter().y, st.contentToViewport(Pt(page.centerX, page.bottom)).y, 1e-6)
+        assertEquals(st.clearCenter().y, st.contentToViewport(Pt(page.centerX, page.bottom)).y, WHOLE_PIXEL)
     }
 
     @Test fun freeModeKeepsAFittingPageCentredSideways() {
@@ -162,7 +162,7 @@ class PaginatedLayoutTest {
         val page = st.pageRects[1]
         for (dx in listOf(-1e6, 1e6)) {
             st.scrollBy(dx, 0.0)
-            assertEquals(st.clearCenter().x, st.contentToViewport(page.center).x, 1e-6)
+            assertEquals(st.clearCenter().x, st.contentToViewport(page.center).x, WHOLE_PIXEL)
             assertTrue(st.atRowEdge(next = dx > 0))
         }
     }
@@ -388,10 +388,10 @@ class PaginatedLayoutTest {
         }
         st.fitHeight()
         val c0 = st.contentToViewport(st.rowBounds(st.rowRanges()[0]).center)
-        assertEquals(st.viewportW / 2.0, c0.x, 1e-6)
+        assertEquals(st.viewportW / 2.0, c0.x, WHOLE_PIXEL)
         st.goToPage(1)
         val c1 = st.contentToViewport(st.rowBounds(st.rowRanges()[1]).center)
-        assertEquals(st.viewportW / 2.0, c1.x, 1e-6)
+        assertEquals(st.viewportW / 2.0, c1.x, WHOLE_PIXEL)
     }
 
     @Test fun twoPageNoteCentresEachRowWhenZoomedOut() {
@@ -399,10 +399,10 @@ class PaginatedLayoutTest {
         st.zoom = 0.3
         st.clampScroll()
         val c0 = st.contentToViewport(st.rowBounds(st.rowRanges()[0]).center)
-        assertEquals(st.viewportW / 2.0, c0.x, 1e-6)
+        assertEquals(st.viewportW / 2.0, c0.x, WHOLE_PIXEL)
         st.goToPage(1)
         val c1 = st.contentToViewport(st.rowBounds(st.rowRanges()[1]).center)
-        assertEquals(st.viewportW / 2.0, c1.x, 1e-6)
+        assertEquals(st.viewportW / 2.0, c1.x, WHOLE_PIXEL)
     }
 
     @Test fun aShorterPageSitsCentredWhetherOrNotTheTallestFits() {

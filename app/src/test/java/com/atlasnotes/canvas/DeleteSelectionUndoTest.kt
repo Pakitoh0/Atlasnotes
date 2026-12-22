@@ -72,4 +72,15 @@ class DeleteSelectionUndoTest {
         assertTrue(!rig.history.canUndo)
         assertEquals(2, page.items.size)
     }
+
+    @Test fun lockingAndUnlockingAreEditsToSave() {
+        val item = dot(10.0, 20.0)
+        val rig = Rig(listOf(Page(200.0, 200.0, mutableListOf<CanvasItem>(item))))
+        rig.state.document.dirty = false
+        rig.ctrl.selectAll(); rig.ctrl.lockSelection()
+        assertTrue(item.locked && rig.state.document.dirty)
+        rig.state.document.dirty = false
+        rig.ctrl.unlockItem(item)
+        assertTrue(!item.locked && rig.state.document.dirty)
+    }
 }

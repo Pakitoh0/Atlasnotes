@@ -403,4 +403,21 @@ class HistoryTest {
         assertTrue(h.takeLastWhile { it === a }.isEmpty())
         assertTrue(h.nextUndo === other)
     }
+
+    @Test fun aStepThatThrowsIsNotLost() {
+        var broken = true
+        val history = History()
+        history.push(object : Command {
+            override fun undo() { if (broken) error("no") }
+            override fun redo() { if (broken) error("no") }
+        })
+        assertTrue(runCatching { history.undo() }.isFailure)
+        assertTrue("still there to undo", history.canUndo)
+        assertFalse(history.canRedo)
+        broken = false
+        history.undo()
+        broken = true
+        assertTrue(runCatching { history.redo() }.isFailure)
+        assertTrue("still there to redo", history.canRedo)
+    }
 }

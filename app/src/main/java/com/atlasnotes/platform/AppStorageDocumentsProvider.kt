@@ -57,7 +57,11 @@ class AppStorageDocumentsProvider : DocumentsProvider() {
     override fun getDocumentType(documentId: String): String = mimeOf(fileFor(documentId))
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(fileFor(documentId), ParcelFileDescriptor.parseMode(mode))
+        // Opening to write would otherwise make the file: a save aimed at one renamed or deleted must fail instead.
+        ParcelFileDescriptor.open(
+            fileFor(documentId).also { if (!it.isFile) throw FileNotFoundException("No $documentId") },
+            ParcelFileDescriptor.parseMode(mode),
+        )
 
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
         val parent = fileFor(parentDocumentId)
@@ -84,6 +88,7 @@ class AppStorageDocumentsProvider : DocumentsProvider() {
     // Native copy keeps the source's name and recurses into subfolders; it throws on a name clash so
     // the caller (Editor.copyDocumentInto) can fall through to making a renamed duplicate instead.
     override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String {
+        if (com.atlasnotes.core.util.DocKeys.within(targetParentDocumentId, sourceDocumentId)) throw FileNotFoundException("$sourceDocumentId can't go inside itself")
         val source = fileFor(sourceDocumentId)
         val dest = File(fileFor(targetParentDocumentId), source.name)
         if (dest.exists()) throw FileNotFoundException("${source.name} already exists")
@@ -92,6 +97,7 @@ class AppStorageDocumentsProvider : DocumentsProvider() {
     }
 
     override fun moveDocument(sourceDocumentId: String, sourceParentDocumentId: String, targetParentDocumentId: String): String {
+        if (com.atlasnotes.core.util.DocKeys.within(targetParentDocumentId, sourceDocumentId)) throw FileNotFoundException("$sourceDocumentId can't go inside itself")
         val source = fileFor(sourceDocumentId)
         val dest = File(fileFor(targetParentDocumentId), source.name)
         if (dest.exists()) throw FileNotFoundException("${source.name} already exists")

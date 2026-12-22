@@ -8,6 +8,7 @@ import com.atlasnotes.core.tools.ToolConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CloneTest {
@@ -56,7 +57,27 @@ class CloneTest {
         assertEquals("b", copy.bookmarks[0].label)
     }
 
-    @Test fun snapshotSharesTheItemsButNotTheLists() {
+    /** A save that writes while the note is edited puts the note as it stood in the file, never half an edit. */
+    @Test fun editsAfterTheSnapshotDoNotReachIt() {
+        val stroke = Stroke(Tool.PEN, ToolConfig(), listOf(Sample(1.0, 2.0, 1.0), Sample(3.0, 4.0, 1.0))).also { it.locked = true; it.group = 7 }
+        val text = TextItem(Pt(5.0, 5.0), 100.0, "hola", measurer = FakeTextMeasurer())
+        val shape = ShapeItem(com.atlasnotes.core.shapes.ShapeKind.RECTANGLE, Pt(0.0, 0.0), Pt(10.0, 10.0), Rgba(1, 2, 3), 1.0)
+        val wire = ConnectorItem(Routing.STRAIGHT, ConnectorEnd(Pt(10.0, 5.0), shape, 1), ConnectorEnd(Pt(50.0, 5.0)), Rgba(1, 2, 3), 1.0)
+        val doc = Document(mutableListOf(Page(100.0, 100.0, mutableListOf(stroke, text, shape, wire))))
+        val snap = doc.snapshot().pages[0].items
+
+        for (item in doc.pages[0].items.take(3)) { item.translate(20.0, 0.0); item.locked = false; item.group = null }
+        text.flow.paragraphs.clear()
+
+        assertEquals(1.0, (snap[0] as Stroke).xAt(0), 0.0)
+        assertTrue(snap[0].locked && snap[0].group == 7)
+        assertEquals(Pt(5.0, 5.0), (snap[1] as TextItem).pos)
+        assertEquals(1, (snap[1] as TextItem).flow.paragraphs.size)
+        assertEquals(Pt(0.0, 0.0), (snap[2] as ShapeItem).start)
+        assertSame("still joined, to the copy", snap[2], (snap[3] as ConnectorItem).start.target)
+    }
+
+    @Test fun snapshotCopiesEveryItemInItsOrder() {
         val doc = denseDoc()
         val snap = doc.snapshot()
 
@@ -65,7 +86,8 @@ class CloneTest {
             assertNotSame(doc.pages[pi], snap.pages[pi]) // its own page...
             assertNotSame(doc.pages[pi].items, snap.pages[pi].items) // ...and its own list...
             for (ii in doc.pages[pi].items.indices) {
-                assertSame(doc.pages[pi].items[ii], snap.pages[pi].items[ii]) // ...over the live items
+                assertNotSame(doc.pages[pi].items[ii], snap.pages[pi].items[ii]) // ...of its own items
+                assertEquals(doc.pages[pi].items[ii].bounds(), snap.pages[pi].items[ii].bounds())
             }
         }
     }

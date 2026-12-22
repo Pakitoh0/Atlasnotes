@@ -34,16 +34,22 @@ class History(private val limit: Int = DEFAULT_LIMIT) {
         redoStack.clear()
     }
 
-    fun undo() {
-        val command = undoStack.removeLastOrNull() ?: return
+    /** Takes the last edit back; false with none to take. The step changes stacks only once applied, so one that throws is still there. */
+    fun undo(): Boolean {
+        val command = undoStack.lastOrNull() ?: return false
         command.undo()
+        undoStack.removeLast()
         redoStack.addLast(command)
+        return true
     }
 
-    fun redo() {
-        val command = redoStack.removeLastOrNull() ?: return
+    /** Puts back the last edit [undo] took, on the same terms. */
+    fun redo(): Boolean {
+        val command = redoStack.lastOrNull() ?: return false
         command.redo()
+        redoStack.removeLast()
         undoStack.addLast(command)
+        return true
     }
 
     /**

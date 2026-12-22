@@ -4,11 +4,11 @@ import com.atlasnotes.core.geometry.Pt
 import kotlin.math.abs
 
 /**
- * When two fingers have moved enough to be a pinch. Until then the view holds still and the
- * gesture may still be a tap; once past, it moves the view and is never a tap. Both canvases and
- * [MultiFingerTap] ask it, so a gesture can never both zoom and fire a tap action.
+ * When two fingers have moved enough to be a pinch. Until then the view holds still; once past,
+ * it follows the fingers. Both canvases ask it. A gesture that turns out to be a tap after all
+ * ([MultiFingerTap]) gives back whatever the view moved. [density] is the screen's px per dp.
  */
-class PinchGate {
+class PinchGate(private val density: () -> Double) {
     var engaged = false
         private set
     private var startGap = 0.0
@@ -24,13 +24,14 @@ class PinchGate {
     /** Whether the fingers at [a] and [b] have left the still zone; once they have, it stays so. */
     fun passes(a: Pt, b: Pt): Boolean {
         if (!engaged) {
-            engaged = abs(a.distanceTo(b) - startGap) > SLOP || ((a + b) * 0.5).distanceTo(startMid) > SLOP
+            val slop = SLOP_DP * density()
+            engaged = abs(a.distanceTo(b) - startGap) > slop || ((a + b) * 0.5).distanceTo(startMid) > slop
         }
         return engaged
     }
 
     companion object {
-        /** How far (viewport px) the gap between the fingers, or their midpoint, moves before the view follows. */
-        const val SLOP = 12.0
+        /** How far (dp) the gap between the fingers, or their midpoint, moves before the view follows. */
+        const val SLOP_DP = 8.0
     }
 }

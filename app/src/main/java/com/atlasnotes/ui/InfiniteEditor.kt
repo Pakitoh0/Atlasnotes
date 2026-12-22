@@ -1675,7 +1675,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      */
     private fun joinFrontInk(): Boolean {
         if (heldItems.isEmpty() || !roomToJoin()) return false
-        if (!pad.extendStroke(viewport.scrollX, viewport.scrollY, viewport.zoom)) return false
+        if (!pad.extendStroke(inkScroll(viewport.scrollX), inkScroll(viewport.scrollY), viewport.zoom)) return false
         // The capture the last stroke started is of a box this one is about to grow past.
         handoffGen++
         if (handoverTail.isNotEmpty()) pad.appendRun(handoverTail)
@@ -1765,8 +1765,12 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         return true
     }
 
+    /** [scroll] as the canvas draws it: from tiles it sits on whole pixels, and ink off by the rest would jump as the pen lifts. */
+    private fun inkScroll(scroll: Double): Double =
+        if (scene.onWholePixels) kotlin.math.round(scroll * viewport.zoom) / viewport.zoom else scroll
+
     private fun startFrontInk(): Boolean {
-        frontInk = pad.beginStroke(viewport.scrollX, viewport.scrollY, viewport.zoom, view.msaaSamples)
+        frontInk = pad.beginStroke(inkScroll(viewport.scrollX), inkScroll(viewport.scrollY), viewport.zoom, view.msaaSamples)
         if (!frontInk) return false
         // A shorter run on the front buffer, because there the tail is what a present has to clear
         // and rebuild, and its extent is the size of everything that present does.
@@ -2295,7 +2299,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         // while the pad is also showing it. Everything else about the commit happens now.
         heldItems = heldItems + stroke
         commitItem(stroke)
-        captureBehindStroke()
+        // The box to capture is the pad's once it has drawn the last of the stroke.
+        val gen = handoffGen
+        pad.whenDrawn { if (gen == handoffGen) captureBehindStroke() }
     }
 
     /**
@@ -2771,7 +2777,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     // reason, so both surfaces behave alike.
     fun undo() {
         commitText() // a label being typed is the first thing undo takes back
-        history.undo()
+        if (!history.undo()) return
         interaction.clearSelection()
         markDirty()
         refresh()
@@ -2780,7 +2786,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     fun redo() {
         commitText()
-        history.redo()
+        if (!history.redo()) return
         interaction.clearSelection()
         markDirty()
         refresh()

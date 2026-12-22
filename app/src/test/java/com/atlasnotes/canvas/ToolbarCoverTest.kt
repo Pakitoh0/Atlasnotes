@@ -42,7 +42,7 @@ class ToolbarCoverTest {
         st.insetLeft = 90.0
         st.establishInitialView()
         assertEquals(st.clearW, st.contentW * st.zoom, 1e-6)
-        assertEquals(90.0, st.contentToViewport(Pt(0.0, 0.0)).x, 1e-6)
+        assertEquals(90.0, st.contentToViewport(Pt(0.0, 0.0)).x, WHOLE_PIXEL)
     }
 
     @Test fun aShortDocumentCentresInTheClearArea() {
@@ -51,6 +51,6 @@ class ToolbarCoverTest {
         st.setView(0.1, 0.0, 0.0)
         val o = st.origin()
         val h = st.contentH * st.zoom
-        assertEquals(200.0 + (st.clearH - h) / 2.0, o.y, 1e-6)
+        assertEquals(200.0 + (st.clearH - h) / 2.0, o.y, WHOLE_PIXEL)
     }
 }

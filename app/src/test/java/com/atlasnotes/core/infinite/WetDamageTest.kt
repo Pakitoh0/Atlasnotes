@@ -99,4 +99,16 @@ class WetDamageTest {
         assertFalse(box.intersects(empty))
         assertFalse(empty.intersects(box))
     }
+
+    @Test fun damageWiderThanTheBufferIsCutIntoPiecesThatCoverIt() {
+        val damage = PixelRect(-10, 5, 2300, 1100)
+        val tiles = WetDamage.tiles(damage, 1024)
+        assertEquals(6, tiles.size)
+        assertTrue(tiles.all { it.width in 1..1024 && it.height in 1..1024 })
+        assertEquals(damage.width.toLong() * damage.height, tiles.sumOf { it.width.toLong() * it.height })
+        for (a in tiles) for (b in tiles) if (a !== b) assertFalse(a.intersects(b))
+        val all = PixelRect().also { box -> tiles.forEach(box::union) }
+        assertTrue(all.sameAs(damage))
+        assertTrue(WetDamage.tiles(PixelRect(3, 3, 40, 20), 1024).single().sameAs(PixelRect(3, 3, 40, 20)))
+    }
 }

@@ -45,6 +45,7 @@ import com.atlasnotes.core.tools.InkPalette
 import com.atlasnotes.core.tools.ShapeConfig
 import com.atlasnotes.core.tools.Tool
 import com.atlasnotes.core.tools.ToolConfig
+import com.atlasnotes.canvas.MultiFingerTap
 import kotlin.math.exp
 
 // La publicación puede cambiar de capa durante el trazo. Consultarla después de cada movimiento.
@@ -360,7 +361,7 @@ class InfiniteInteraction(
     private var pinchInitDist = 1.0
     private var pinchInitZoom = 1.0
     private var pinchAnchorContent = Pt.ZERO
-    private val pinchGate = PinchGate()
+    private val pinchGate = PinchGate { devicePxPerDp() }
 
     // The view as this touch went down, put back if Android takes the touch back (see takeBackTouch).
     private var downScroll = Pt.ZERO
@@ -374,6 +375,7 @@ class InfiniteInteraction(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touchTakenBack = false
+                pinchGate.start(Pt.ZERO, Pt.ZERO)
                 tapCandidate = true
                 tapDownAt = Pt(e.x.toDouble(), e.y.toDouble())
                 tapDownTime = e.eventTime
@@ -393,7 +395,7 @@ class InfiniteInteraction(
             MotionEvent.ACTION_POINTER_UP ->
                 if (movingView() && InteractionController.isCancelledLift(e)) {
                     touchTakenBack = true
-                    takeBackTouch()
+                    takeBackTouch(e)
                 } else {
                     handlePointerUp(e)
                 }
@@ -401,7 +403,7 @@ class InfiniteInteraction(
                 handleUp(e)
                 tapUp(e)
             }
-            MotionEvent.ACTION_CANCEL -> takeBackTouch()
+            MotionEvent.ACTION_CANCEL -> takeBackTouch(e)
         }
         return true
     }
@@ -410,9 +412,10 @@ class InfiniteInteraction(
 
     /** Android took this touch back, as its palm rejection does with a resting hand: drop the
      *  gesture, and put back a view it scrolled or zoomed, as the paged canvas does. */
-    private fun takeBackTouch() {
+    private fun takeBackTouch(e: MotionEvent) {
         tapCandidate = false
-        val movedView = movingView()
+        // A tap of several fingers has lifted some by now, which ended the pinch it had begun.
+        val movedView = movingView() || pinchGate.engaged && e.eventTime - e.downTime <= MultiFingerTap.LONGEST_MS
         abortGesture()
         if (movedView) {
             viewport.zoom = downZoom
@@ -833,10 +836,7 @@ class InfiniteInteraction(
     // --- drawing ---
 
     private fun beginDraw(vx: Double, vy: Double, drawTool: Tool, e: MotionEvent) {
-        val base = if (drawTool == Tool.GRAPHITE) configFor(drawTool).graphiteContact(
-            if (drawingIsStylus) e.getAxisValue(MotionEvent.AXIS_TILT, 0).toDouble() else 0.0,
-            if (drawingIsStylus) e.getPressure(0).toDouble() else 1.0,
-        ) else configFor(drawTool)
+        val base = configFor(drawTool)
         // SCALE off: divide the width by the draw-time zoom so the stroke keeps a constant
         // on-screen thickness whatever zoom it was drawn at. Baked in, so it is ordinary ink after.
         val z = viewport.zoom
@@ -1007,6 +1007,9 @@ class InfiniteInteraction(
             onWetStroke(null)
             return
         }
+        // The pad keeps this picture until the canvas has the stroke, so the predicted tip comes off it first.
+        stroke.clearTip()
+        onWetStroke(stroke)
         // The pen is up: rebuild with lift-time rules on before the stroke is committed. The wet
         // buffer is deliberately not cleared here: the commit releases it in the same step, so no
         // frame can land between the two and blink.

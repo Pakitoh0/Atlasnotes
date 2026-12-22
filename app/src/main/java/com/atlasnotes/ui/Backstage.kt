@@ -2165,19 +2165,14 @@ private fun ExplorerSection(
             onConfirm = { raw ->
                 val kind = DocumentKind.ofName(entry.name)
                 val newName = if (entry.isDir || kind == null) raw else DocumentKind.withSuffix(DocumentKind.stripSuffix(raw), kind)
-                // Renames touch the open-note binding (Compose state) so run on the main thread.
-                val ok = editor.renameDocument(entry.documentUri, newName)
                 renaming = null
-                if (ok) {
-                    // Carry the colour code to the new name (sidecar is keyed by name), then re-list.
-                    if (entry.color != null) {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { editor.moveItemColor(root, entry.parentDocId, entry.name, newName) }
-                            refreshKey++
-                        }
-                    } else {
-                        refreshKey++
+                scope.launch {
+                    // Off the main thread: a save of this very file may be going out, and the rename waits for it.
+                    val ok = withContext(Dispatchers.IO) {
+                        // The colour code follows to the new name (the sidecar is keyed by name).
+                        editor.renameDocument(entry.documentUri, newName).also { if (it && entry.color != null) editor.moveItemColor(root, entry.parentDocId, entry.name, newName) }
                     }
+                    if (ok) refreshKey++
                 }
             },
             onDismiss = { renaming = null },

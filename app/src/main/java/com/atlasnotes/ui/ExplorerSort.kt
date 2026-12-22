@@ -33,3 +33,10 @@ internal fun explorerComparator(
         }
     }
 }
+
+/** The library's order: by name, or newest first. [recent] already arrives by when each note was last opened. */
+internal fun libraryOrder(entries: List<BrowseEntry>, byName: Boolean, recent: Boolean): List<BrowseEntry> = when {
+    byName -> entries.sortedWith(explorerComparator(ExplorerSortKey.NAME, descending = false) { it.created })
+    recent -> entries
+    else -> entries.sortedWith(explorerComparator(ExplorerSortKey.MODIFIED, descending = true) { it.created })
+}

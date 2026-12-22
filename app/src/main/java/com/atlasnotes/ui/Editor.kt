@@ -315,6 +315,20 @@ private object FileKnowledge {
     val ends = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
     val tails = java.util.concurrent.ConcurrentHashMap<String, AtlasNotesPdf.Tail>()
     val forks = com.atlasnotes.core.util.ForkLedger()
+
+    /** The turn of every save, and the lock on the files: held by whatever writes, renames, moves or deletes one. */
+    val saves = com.atlasnotes.platform.SaveLedger(::followed)
+
+    /** The address the document at [uri] has once what was at [from], it or a folder above it, is at [to]; null when that does not touch it. */
+    fun followed(uri: String, from: String, to: String): String? {
+        val key = com.atlasnotes.platform.PdfExports.keyOf(uri)
+        val origin = com.atlasnotes.platform.PdfExports.keyOf(from)
+        if (key == origin) return to
+        val moved = com.atlasnotes.core.util.DocKeys.moved(key, origin, com.atlasnotes.platform.PdfExports.keyOf(to)) ?: return null
+        return runCatching {
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(to), moved.substringAfter('|')).toString()
+        }.getOrNull()
+    }
 }
 
 /** Recent, shared by both panes of a split so a note opened in either shows up; null until first read from settings. */
@@ -463,6 +477,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** The front buffer wet ink goes into, above [view] and transparent whenever no pen is down. */
     val pad = com.atlasnotes.gl.GlWetPad(context, onTop = true)
 
+    /** One all but clear pixel: redrawing it posts a window frame without repainting the page. */
+    private val beat = android.view.View(context).apply { setBackgroundColor(0x01000000) }
+
     /**
      * The two surfaces, in order. The pad is a sibling above the canvas rather than part of it: the
      * canvas paints into the window and the front buffer has to be a surface of its own.
@@ -470,6 +487,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     val surfaces = android.widget.FrameLayout(context).apply {
         addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
         addView(pad, android.widget.FrameLayout.LayoutParams(-1, -1))
+        addView(beat, android.widget.FrameLayout.LayoutParams(1, 1))
     }
     private val textMeasurer = AndroidTextMeasurer()
     private val imageCodec = AndroidImageCodec()
@@ -572,24 +590,87 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val background = kotlinx.coroutines.SupervisorJob()
     private val autosaveScope = kotlinx.coroutines.CoroutineScope(background + kotlinx.coroutines.Dispatchers.Main)
 
-    /** The note autosave's debounce timer. Cancelled freely: nothing has been written yet. */
-    private var noteDebounceJob: kotlinx.coroutines.Job? = null
+    /** Where every save of a paged note goes out from, whichever note is on screen by then. */
+    private val noteSaver = com.atlasnotes.platform.DocumentSaver(
+        autosaveScope, kotlinx.coroutines.Dispatchers.IO, FileKnowledge.saves,
+        object : com.atlasnotes.platform.DocumentSaver.Port<Document, SaveResult> {
+            private var startNs = 0L
 
-    /**
-     * The note write itself, from snapshot to bookkeeping. Never cancelled. The write blocks with
-     * no suspension point, so cancelling it does not stop the bytes; it only skips everything after
-     * them, leaving the note dirty, the thumbnail stale and a fork unadopted (so the next save forks
-     * again). Callers [kotlinx.coroutines.Job.join] it instead, which also keeps at most one write
-     * in flight and one waiting behind it.
-     */
-    private var noteWriteJob: kotlinx.coroutines.Job? = null
+            override fun isDirty(doc: Document) = doc.dirty
+
+            override fun setDirty(doc: Document, dirty: Boolean) {
+                doc.dirty = dirty
+                if (state.document === doc) this@Editor.dirty = dirty
+            }
+
+            // Pointers, on the main thread: the writer gets its own page lists over the live items
+            // (see [snapshot]), so it never iterates a list the pen is adding to.
+            override fun snapshot(doc: Document): Document {
+                startNs = System.nanoTime() // the debug overlay's save timings start here
+                state.autosaveStatus = "in progress"
+                return doc.snapshot().also { state.lastSaveSnapshotMs = msSince(startNs) }
+            }
+
+            override fun write(uri: String, snapshot: Document, owner: Document) =
+                saveNoteGuarded(uri, snapshot, snapshot.displayName ?: snapshot.title, owner)
+
+            override fun ended(doc: Document, outcome: com.atlasnotes.platform.SaveLedger.Outcome<SaveResult>) {
+                outcome.value?.let { res ->
+                    // The note may have been closed or switched while the bytes were going out.
+                    if (state.document === doc) res.fork?.let { adoptNoteFork(it) }
+                    invalidateThumb(res.uri) // file changed on disk; drop the stale tile so the grid re-renders it
+                    com.atlasnotes.platform.PdfExports.kick() // nothing to do while the note is on screen, which holds its file
+                }
+                state.autosaveStatus = if (outcome.ok) "done" else "failed"
+                autosaveEnded(doc, outcome.ok)
+                state.lastSaveTotalMs = msSince(startNs)
+                android.util.Log.i(
+                    "atlasnotes.save",
+                    "save ${state.lastSaveTotalMs}ms = snapshot ${state.lastSaveSnapshotMs}" +
+                        " + encode ${state.lastSaveEncodeMs} (json ${state.lastSaveManifestMs}" +
+                        " of which deflate ${state.lastSaveDeflateMs} over" +
+                        " ${state.lastSaveManifestBytes} raw bytes, assets ${state.lastSaveAssetsMs})" +
+                        " + saf ${state.lastSaveCopyMs}" +
+                        ", ${state.lastSaveBytes} bytes, ${outcome.end}",
+                )
+            }
+        },
+    )
+
+    /** The canvas sibling of [noteSaver]. */
+    private val canvasSaver = com.atlasnotes.platform.DocumentSaver(
+        autosaveScope, kotlinx.coroutines.Dispatchers.IO, FileKnowledge.saves,
+        object : com.atlasnotes.platform.DocumentSaver.Port<com.atlasnotes.core.infinite.InfiniteDocument, SaveResult> {
+            override fun isDirty(doc: com.atlasnotes.core.infinite.InfiniteDocument) = doc.dirty
+
+            override fun setDirty(doc: com.atlasnotes.core.infinite.InfiniteDocument, dirty: Boolean) { doc.dirty = dirty }
+
+            override fun snapshot(doc: com.atlasnotes.core.infinite.InfiniteDocument) = doc.snapshotForWrite()
+
+            override fun write(
+                uri: String,
+                snapshot: com.atlasnotes.core.infinite.InfiniteDocument,
+                owner: com.atlasnotes.core.infinite.InfiniteDocument,
+            ) = saveCanvasGuarded(uri, snapshot, snapshot.displayName ?: snapshot.title, owner)
+
+            override fun ended(
+                doc: com.atlasnotes.core.infinite.InfiniteDocument,
+                outcome: com.atlasnotes.platform.SaveLedger.Outcome<SaveResult>,
+            ) {
+                outcome.value?.let { res ->
+                    if (infiniteOrNull?.document === doc) res.fork?.let { adoptCanvasFork(it) }
+                    invalidateThumb(res.uri)
+                }
+                autosaveEnded(doc, outcome.ok)
+            }
+        },
+    )
 
     /** Whether a note write is going out. */
-    internal val writingNote: Boolean get() = noteWriteJob?.isActive == true
+    internal val writingNote: Boolean get() = noteSaver.writing
 
-    /** Serializes every write to a note file so an autosave and a flush/Save-As can't truncate and
-     *  copy the same destination at once (which would corrupt it). */
-    private val saveLock = Any()
+    /** The lock on the note files, one for every pane; see [com.atlasnotes.platform.SaveLedger]. */
+    private val saveLock: Any = FileKnowledge.saves
 
     /** Buffer for the temp-to-storage copy every save ends with. `copyTo`'s 8 KB default turns a
      *  large note into thousands of round trips through the provider; a megabyte at a time doesn't. */
@@ -958,20 +1039,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var canvasAutosaveUri: String? = null
         private set
 
-    /** The canvas siblings of [noteDebounceJob] / [noteWriteJob], for the same reasons. */
-    private var canvasDebounceJob: kotlinx.coroutines.Job? = null
-    private var canvasWriteJob: kotlinx.coroutines.Job? = null
-
     /**
      * Read the `.xcanvas` at [uri] and push its editor on top of backstage. IO, so call it off the
      * main thread; the model swap itself hops back to the main thread.
      */
     suspend fun openCanvasAsync(uri: String, name: String?): Boolean {
         val doc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            finishPendingWrite(uri)
             runCatching {
                 appContext.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {
                     canvasCodec.read(it, imageDir)
                 }?.also { it.created = settleCreated(uri, it.created) }
+            }.onFailure {
+                android.util.Log.w("atlasnotes.save", "canvas not opened", it)
+                message = appContext.getString(if (it is com.atlasnotes.format.NewerFormatException) R.string.err_newer_version else R.string.err_open_that_note)
             }.getOrNull()
         } ?: return false
         openCanvasDocument(doc, uri, name)
@@ -1022,91 +1103,28 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 var keep = false
                 try {
                     java.io.FileOutputStream(tmp).use { canvasCodec.write(doc, it) }
-                    if (!copyDurably(uri, tmp)) { keep = true; return@runCatching false }
-                    rememberStamp(uri, entriesIn(tmp))
-                    pendingWrites.clear(uri)
+                    val entries = writer.directoryIn(tmp)
+                    keep = true // from here it is the writer's, which clears it once it has landed
+                    if (!writer.replace(uri, tmp)) return@runCatching false
+                    rememberStamp(uri, entries)
                     true
                 } finally {
                     if (!keep) tmp.delete()
                 }
-            }.getOrDefault(false)
+            }.onFailure { android.util.Log.w("atlasnotes.save", "canvas not written", it) }.getOrDefault(false)
         }
 
     private fun scheduleCanvasAutosave() {
         val uri = canvasAutosaveUri ?: return
-        canvasDebounceJob?.cancel()
-        canvasDebounceJob = autosaveScope.launch {
-            kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
-            canvasWriteJob?.join() // wait out a write already going out rather than racing it
-            val canvas = infiniteOrNull ?: return@launch
-            val doc = canvas.document
-            if (!doc.dirty) return@launch
-            startCanvasWrite(uri, doc, doc.displayName ?: doc.title)
-        }
-    }
-
-    /**
-     * The canvas sibling of [startNoteWrite], tracked as [canvasWriteJob] and never cancelled. The
-     * writer gets its own item list over the live items ([InfiniteDocument.snapshotForWrite]), taken
-     * here on the main thread; the bookkeeping stays on the live [doc].
-     */
-    private fun startCanvasWrite(
-        uri: String,
-        doc: com.atlasnotes.core.infinite.InfiniteDocument,
-        title: String,
-        onDone: (() -> Unit)? = null,
-    ) {
-        val snapshot = doc.snapshotForWrite()
-        val wasDirty = doc.dirty
-        doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
-        canvasWriteJob = autosaveScope.launch {
-            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                saveCanvasGuarded(uri, snapshot, title, doc)
-            }
-            if (res != null) {
-                if (infiniteOrNull?.document === doc) res.fork?.let { adoptCanvasFork(it) }
-                invalidateThumb(res.uri)
-            } else if (wasDirty) {
-                doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
-            }
-            autosaveEnded(doc, res != null)
-            onDone?.invoke()
-        }
+        val doc = infiniteOrNull?.document ?: return
+        if (doc.dirty) canvasSaver.schedule(doc, uri)
     }
 
     /** Start writing the open canvas to its file; a no-op when it is not a folder canvas or not
-     *  dirty. The sibling of [flushAutosave]: [startCanvasWrite] snapshots on the main thread and
-     *  puts the bytes out on IO, so pausing over a dense canvas never blocks on SAF. */
+     *  dirty. The sibling of [flushAutosave]. */
     fun flushCanvasAutosave() {
-        canvasDebounceJob?.cancel() // only the debounce; a write already going out is left to finish
         val uri = canvasAutosaveUri ?: return
-        val doc = infiniteOrNull?.document ?: return
-        if (!doc.dirty) return
-        startCanvasWrite(uri, doc, doc.displayName ?: doc.title)
-    }
-
-    /**
-     * Flush the open canvas to its folder file off the main thread, then run [onDone] on the main
-     * thread. Shows the "Saving your notes…" overlay while it runs when [showOverlay]. Runs [onDone]
-     * at once (no save) when the canvas isn't a folder canvas or isn't dirty, so the common case
-     * stays instant. The sibling of [flushThen], for the same reason: a dense canvas takes long
-     * enough to write that doing it on the main thread freezes the UI on close.
-     */
-    private fun flushCanvasThen(showOverlay: Boolean, onDone: () -> Unit) {
-        canvasDebounceJob?.cancel()
-        val uri = canvasAutosaveUri
-        val doc = infiniteOrNull?.document
-        if (uri == null || doc == null || !doc.dirty) { onDone(); return }
-        val title = doc.displayName ?: doc.title
-        if (showOverlay) savingNote = true
-        autosaveScope.launch {
-            canvasWriteJob?.join() // a write already going out finishes first; it may be all there was
-            if (!doc.dirty) { savingNote = false; onDone(); return@launch }
-            startCanvasWrite(uri, doc, title) {
-                savingNote = false
-                onDone()
-            }
-        }
+        canvasSaver.flush(infiniteOrNull?.document ?: return, uri)
     }
 
     /** Bumped whenever page content changes, to refresh thumbnails. */
@@ -1823,10 +1841,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * A repaint was asked for. While the front buffer owns the stroke under the pen the canvas is not
      * drawing that ink and keeps its last recording, but the window still posts a frame: some devices
      * only composite the pad when another layer queues a buffer, and show nothing until pen up
-     * otherwise. Invalidating the container re-renders the canvas without calling its onDraw.
+     * otherwise. One pixel is enough for that: the whole container would paint the page again.
      */
     private fun onRender() {
-        if (controller.frontInk?.live == true) surfaces.postInvalidateOnAnimation() else view.requestRender()
+        if (controller.frontInk?.live == true) beat.postInvalidateOnAnimation() else view.requestRender()
     }
 
     /** Formulas set off the main thread landing: a box moves the layout, a raster only repaints. */
@@ -2216,6 +2234,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun finishCrop(part: Rect?) {
         val item = cropping ?: return
+        val doc = state.document
         cropping = null
         cropFrame = null
         if (part == null || com.atlasnotes.core.model.ImageCrop.isWhole(part)) return
@@ -2228,6 +2247,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 return@launch
             }
             val cmd = com.atlasnotes.core.history.ReplaceImage(item, image to item.rect, cut to com.atlasnotes.core.model.ImageCrop.croppedRect(item, part))
+            if (state.document !== doc) {
+                // Its note left the screen meanwhile: the picture there takes the cut, and the history here is another note's.
+                cmd.redo()
+                doc.dirty = true
+                doc.path?.takeIf { autosaves(it) }?.let { noteSaver.flush(doc, it) }
+                return@launch
+            }
             val was = touchedRegions(cmd)
             cmd.redo()
             history.push(cmd)
@@ -2393,9 +2419,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val keep = doc.pdfFile
         // The outgoing note's flush is still streaming this file into its bundle, so the delete waits
         // that write out rather than pulling the source out from under it.
-        val pending = noteWriteJob
         openPdfTemp?.let { old ->
-            if (old != keep) autosaveScope.launch { pending?.join(); old.delete() }
+            if (old != keep) autosaveScope.launch { noteSaver.settle(); old.delete() }
         }
         openPdfTemp = keep
     }
@@ -3069,7 +3094,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         useSwatchesFor(dark = resolvedAppearance(p) != "light")
         cornerStyle = p.cornerStyle
         toolbarLook = p.toolbarLook
-        glassLook = com.atlasnotes.ui.glass.GlassLook.of(p)
         state.palette = palette
         textMeasurer.autoTextColor = { defaultTextColor() }
         // Boxes following the theme take its text colour afresh.
@@ -3220,7 +3244,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         settings = settings.copy(prefs = p)
         cornerStyle = p.cornerStyle
         toolbarLook = p.toolbarLook
-        glassLook = com.atlasnotes.ui.glass.GlassLook.of(p)
         saveSettingsSoon()
         prefsVersion++
     }
@@ -3312,7 +3335,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // The note + session writes are heavy for a big note; run them off the main thread so pressing
         // Home never freezes the UI. The process survives to finish them; the debounced autosave during
         // editing bounds any loss on an immediate hard kill.
-        flushThen(showOverlay = false) {}
+        flushAutosave()
         flushCanvasAutosave()
         saveSession()
         saveCanvasSession()
@@ -3334,14 +3357,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         RetiredEditors.inProcess.add(background)
     }
 
+    /** One at a time and in order, so a session cleared is not written back by one asked for before it. */
+    private val sessionIo = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)
+
     /** Persist the open canvas, or clear the stored one when a canvas is not what is open. */
     private fun saveCanvasSession() {
         val canvas = infiniteOrNull
         if (!canvasOpen || canvas == null) {
-            canvasSession.clear()
+            autosaveScope.launch(sessionIo) { canvasSession.clear() }
             return
         }
-        canvasSession.save(canvas.document, writeDocument = true)
+        val copy = canvas.document.snapshotForWrite()
+        autosaveScope.launch(sessionIo) { canvasSession.save(copy, writeDocument = true) }
     }
 
     /** Persist the working session (open document + zoom/scroll) so the next launch
@@ -3405,7 +3432,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             canvasSession.clear()
         }
         // A save a cut left half done is finished before anything is written over its note again.
-        if (pane == Pane.PRIMARY) autosaveScope.launch(kotlinx.coroutines.Dispatchers.IO) { synchronized(saveLock) { recoverPendingWrites() } }
+        if (pane == Pane.PRIMARY) autosaveScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            synchronized(saveLock) { writer.recover(); pendingWrites.sweep() }
+        }
         sessionLoaded = true
     }
 
@@ -4193,6 +4222,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             opened = false
             holding = uri.takeIf { pdf }
             val doc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                finishPendingWrite(uri)
                 fileBytes = fileSizeOf(uri)
                 read(timing)?.also {
                     it.created = settleCreated(uri, it.created)
@@ -4230,6 +4260,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         } catch (e: PdfChangedElsewhere) {
             // Not opened yet: which version it opens as is the user's to say.
             pdfConflict = PdfConflict(uri, name, e.staged)
+        } catch (e: com.atlasnotes.format.NewerFormatException) {
+            message = appContext.getString(R.string.err_newer_version)
         } catch (e: XNoteFormatException) {
             message = appContext.getString(R.string.err_not_atlasnotes)
         } catch (e: PdfUnreadable) {
@@ -4501,38 +4533,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * a cloud provider is an untimed binder call into that provider's process.
      */
     fun saveToThen(uri: String, onDone: (Boolean) -> Unit) {
-        noteDebounceJob?.cancel() // this write supersedes a pending debounce
-        val doc = state.document
-        val startNs = System.nanoTime()
-        // Pointers, on the main thread: the writer gets its own page lists over the live items.
-        val snapshot = doc.snapshot()
-        state.lastSaveSnapshotMs = msSince(startNs)
-        // Clean from here, not once the bytes land; see [startNoteWrite] for why.
-        val wasDirty = doc.dirty
-        doc.dirty = false
-        dirty = false
+        saveExplicitly(state.document, uri, { at, copy -> writeNoteSafely(at, copy) }, onDone)
+    }
+
+    /** Save the open note [doc] to [uri] with [write], and bind it there once it has landed. A failure shows a message. */
+    private fun saveExplicitly(doc: Document, uri: String, write: (String, Document) -> Boolean, onDone: (Boolean) -> Unit) {
+        var landed: String? = null
         savingNote = true
-        val pending = noteWriteJob // captured, so the join below is on the previous write, not itself
-        noteWriteJob = autosaveScope.launch {
-            pending?.join() // a write already going out finishes first rather than racing this one
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                writeNoteSafely(uri, snapshot)
-            }
+        noteSaver.save(doc, uri, { at, copy -> if (write(at, copy)) SaveResult(at, null).also { landed = at } else null }) { ok ->
             savingNote = false
-            if (ok) {
-                // The note may have been switched while the bytes were going out; only the document
-                // this save belongs to may have its path and autosave binding touched.
-                if (state.document === doc) {
-                    doc.path = uri
-                    maybeBindAutosave(uri)
-                    refreshContent()
-                }
-                invalidateThumb(uri)
-            } else {
-                if (wasDirty && state.document === doc) { doc.dirty = true; dirty = true }
-                message = appContext.getString(R.string.err_save_note)
+            // The note may have been switched while the bytes were going out; only the document
+            // this save belongs to may have its path and autosave binding touched.
+            landed?.takeIf { state.document === doc }?.let { at ->
+                doc.path = at
+                maybeBindAutosave(at)
+                refreshContent()
             }
-            state.lastSaveTotalMs = msSince(startNs)
+            if (!ok) message = appContext.getString(R.string.err_save_note)
             onDone(ok)
         }
     }
@@ -4560,7 +4577,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (!noteOpen || canvasOpen || !openIsPdf) return
         releaseOpenPdf(com.atlasnotes.platform.PdfExports.LEAVE_HOLD_MS)
         // The save the pause began may still be on its way to leaving the pages behind.
-        val saving = state.document.dirty || noteWriteJob?.isActive == true
+        val saving = state.document.dirty || writingNote
         if (saving || com.atlasnotes.platform.PdfExports.isWaiting(uri)) com.atlasnotes.platform.PdfExports.kick(expecting = true)
     }
 
@@ -4587,35 +4604,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * too, written whole, and the open note follows it there. [onDone] gets whether it landed.
      */
     fun savePdfAs(uri: String, name: String?, onDone: (Boolean) -> Unit = {}) {
-        noteDebounceJob?.cancel()
         val doc = state.document
-        val snapshot = doc.snapshot() // main thread: its own page lists over the live items
-        val wasDirty = doc.dirty
-        doc.dirty = false
-        dirty = false
-        savingNote = true
-        val pending = noteWriteJob
-        noteWriteJob = autosaveScope.launch {
-            pending?.join()
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                synchronized(saveLock) {
-                    com.atlasnotes.platform.PdfExports.locked(uri) { runCatching { writePdfWhole(uri, snapshot, name) }.getOrDefault(false) }
-                }
-            }
-            savingNote = false
-            if (ok) {
-                if (state.document === doc) {
-                    doc.path = uri
-                    if (name != null) doc.displayName = name
-                    maybeBindAutosave(uri)
-                    refreshContent()
-                }
-            } else {
-                if (wasDirty && state.document === doc) { doc.dirty = true; dirty = true }
-                message = appContext.getString(R.string.err_save_note)
-            }
-            onDone(ok)
-        }
+        saveExplicitly(doc, uri, { at, copy ->
+            com.atlasnotes.platform.PdfExports.locked(at) { runCatching { writePdfWhole(at, copy, name) }.getOrDefault(false) }
+                .also { if (it && name != null) doc.displayName = name }
+        }, onDone)
     }
 
     // --- explorer thumbnails & document identity ---
@@ -4978,30 +4971,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         thumbCache.remove(pageThumbKey(uri))
     }
 
-    /**
-     * Render the just-closed note's tile from the in-memory document and cache it (memory + disk), so
-     * the grid shows it instantly and current. Runs on the low-priority [thumbDispatcher]; identity-
-     * guarded so that if the user has already opened another note (state.document changed) it bails
-     * rather than caching the wrong pixels. Called from [goHome] — never during editing.
-     */
-    private suspend fun regenerateClosedNoteThumb(uri: String) {
-        val generation = thumbnailGeneration
-        val doc = state.document
-        // A PDF's tile is asked for by the file's modified time, which the save just made has set.
-        val key = thumbKey(uri, doc.displayName, knownStamps[uri]?.modified ?: -1L)
-        // The closing note's own filter + rotation, captured before any swap.
-        val filter = pdfPageFilter()
-        val rotation = viewSettings.rotation
-        withContext(thumbDispatcher) {
-            if (state.document !== doc) return@withContext // a new note was opened; don't cache stale pixels
-            val bmp = runCatching { renderDocThumbnailSquare(doc, tilePx, filter, rotation) }.getOrNull() ?: return@withContext
-            thumbCache.store(key, bmp, generation)
-            // The whole-page tile is drawn again the next time it's shown.
-            synchronized(noteThumbs) { noteThumbs.remove(pageThumbKey(key)) }
-            thumbCache.remove(pageThumbKey(key))
-            publishThumbnail(key, bmp, generation)
-        }
-    }
 
     /** Whether the next launch should open the home screen (true) or the last-open note (false). */
     val startOnHome: Boolean get() = settings.startOnHome
@@ -5291,9 +5260,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             android.provider.DocumentsContract.createDocument(appContext.contentResolver, parent, mime, name)
         }.getOrNull() ?: return null
         return runCatching {
-            appContext.contentResolver.openOutputStream(uri, "wt")?.use { write(it) }
+            appContext.contentResolver.openOutputStream(uri, "wt")!!.use { write(it) }
             uri.toString()
         }.getOrElse {
+            android.util.Log.w("atlasnotes.save", "file not made", it)
             runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, uri) }
             null
         }
@@ -5678,7 +5648,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 DocumentKind.PDF -> false
                 else -> return@launch onDone(null)
             }
-            noteWriteJob?.join() // a save of this very file may still be going out
+            noteSaver.settle() // a save of this very file may still be going out
             busyWith = if (toPdf) R.string.converting_to_pdf else R.string.converting_to_note
             importing = true
             val made = try {
@@ -5786,7 +5756,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** Renames a document (file or folder) to [newName]; follows the open note. IO, call off-thread. */
-    fun renameDocument(docUri: String, newName: String): Boolean {
+    fun renameDocument(docUri: String, newName: String): Boolean = synchronized(saveLock) {
         val result = runCatching {
             android.provider.DocumentsContract.renameDocument(appContext.contentResolver, android.net.Uri.parse(docUri), newName)
         }
@@ -5819,6 +5789,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             pdfTails.remove(oldUri)?.let { pdfTails[newUri] = it }
             com.atlasnotes.platform.PdfExports.moved(oldUri, newUri, newName ?: queryDisplayName(android.net.Uri.parse(newUri)).orEmpty())
             invalidateThumb(oldUri)
+            // Last, with every binding on the new address: saves still aimed at the old one follow.
+            FileKnowledge.saves.moved(oldUri, newUri)
+            pendingWrites.follow { FileKnowledge.followed(it, oldUri, newUri) ?: it }
         }
         val tree = browseRoot?.let { android.net.Uri.parse(it) } ?: return
         fun follow(uri: String): String? {
@@ -5854,31 +5827,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /**
      * Renames the currently open note. With a backing file it renames the file (and
      * follows it, like [renameDocument]); with none it just sets the in-memory title
-     * the next save will use. Main thread — touches Compose state; the file rename is
-     * a quick provider call. Returns false on a blank name or a failed file rename.
+     * the next save will use. Main thread; the file is renamed off it, since a save of it may be
+     * going out. [onDone] hears false on a blank name or a failed file rename.
      */
-    fun renameCurrentDocument(rawName: String): Boolean {
+    fun renameCurrentDocument(rawName: String, onDone: (Boolean) -> Unit) {
         val name = rawName.trim()
-        if (name.isEmpty()) return false
+        if (name.isEmpty()) return onDone(false)
         // The file keeps the kind it has: renaming an open PDF must not turn its name into a note's.
         val kind = DocumentKind.ofName(state.document.displayName.orEmpty())?.takeIf { it != DocumentKind.CANVAS } ?: DocumentKind.NOTE
         val fileName = DocumentKind.withSuffix(DocumentKind.stripSuffix(name), kind)
         val uri = currentUri
-        return if (uri != null) {
-            renameDocument(uri, fileName)
+        if (uri != null) {
+            autosaveScope.launch { onDone(withContext(Dispatchers.IO) { renameDocument(uri, fileName) }) }
         } else {
             state.document.displayName = fileName
             title = state.document.title
-            true
+            onDone(true)
         }
     }
 
     /** Deletes a document (file or folder), then erases every trace of it. IO, call off-thread. */
-    fun deleteDocument(docUri: String): Boolean = runCatching {
-        val ok = android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(docUri))
-        if (ok) purgeDeleted(docUri)
-        ok
-    }.getOrDefault(false)
+    fun deleteDocument(docUri: String): Boolean = synchronized(saveLock) {
+        runCatching {
+            val ok = android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.net.Uri.parse(docUri))
+            if (ok) purgeDeleted(docUri)
+            ok
+        }.onFailure { android.util.Log.w("atlasnotes.save", "not deleted", it) }.getOrDefault(false)
+    }
 
     /**
      * Erase every trace of a just-deleted document — or, when it's a folder, everything beneath
@@ -5912,6 +5887,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         invalidateThumb(docUri)
         dropPinsWithin(docUri)
         dropRecentsWithin(docUri)
+        FileKnowledge.saves.gone(docUri)
+        pendingWrites.follow { uri -> uri.takeIf { FileKnowledge.followed(it, docUri, docUri) == null } }
     }
 
     /** Drop every pin at or under [docUri], a deleted or trashed folder. */
@@ -5942,7 +5919,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         if (currentUri?.let { matches(it) } == true) {
             val deleted = state.document
-            noteDebounceJob?.cancel()
             autosaveUri = null
             deleted.path = null
             deleted.dirty = false
@@ -5958,14 +5934,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (canvasOpen) {
             val doc = infiniteOrNull?.document ?: return
             if (doc.path?.let(matches) != true) return
-            canvasDebounceJob?.cancel()
             canvasAutosaveUri = null
             doc.path = null
             doc.dirty = false
             return
         }
         if (state.document.path?.let(matches) != true) return
-        noteDebounceJob?.cancel()
         autosaveUri = null
         state.document.path = null
         state.document.dirty = false
@@ -6003,6 +5977,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val tree = android.net.Uri.parse(treeUri)
         val target = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, targetParentDocId)
         val src = android.net.Uri.parse(sourceUri)
+        // A folder copied into itself would copy the copy, without end.
+        if (com.atlasnotes.core.util.DocKeys.within(targetParentDocId, browseDocId(sourceUri))) return@runCatching null
         val srcName = queryDisplayName(src) ?: return@runCatching null
         // Native copy first: it succeeds outright when there's no name clash (e.g. a different folder).
         // Wrapped on its own, because providers *throw* (rather than return null) on a same-name clash —
@@ -6132,17 +6108,17 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Moves [sourceUri] into [targetParentDocId], as "Name (2)" when its [name] is taken there; returns the name it landed under. IO. */
     private fun moveDocumentAs(
         treeUri: String, sourceUri: String, name: String, isDir: Boolean, sourceParentDocId: String, targetParentDocId: String,
-    ): String? = runCatching {
+    ): String? = synchronized(saveLock) { runCatching {
         if (sourceParentDocId == targetParentDocId) return@runCatching name
         val tree = android.net.Uri.parse(treeUri)
         val resolver = appContext.contentResolver
         val sourceParent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, sourceParentDocId)
         val target = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, targetParentDocId)
         var uri = android.net.Uri.parse(sourceUri)
-        val taken = childRows(tree, targetParentDocId).mapTo(HashSet()) { it.second.lowercase() }
+        val taken = (childRows(tree, targetParentDocId) ?: return@runCatching null).mapTo(HashSet()) { it.name.lowercase() }
         // The rename happens where the file is now, so the new name has to be free in both folders.
         val free = if (name.lowercase() in taken) {
-            freeName(name, taken + childRows(tree, sourceParentDocId).map { it.second.lowercase() }, splitExtension = !isDir)
+            freeName(name, taken + (childRows(tree, sourceParentDocId) ?: return@runCatching null).map { it.name.lowercase() }, splitExtension = !isDir)
         } else {
             name
         }
@@ -6161,7 +6137,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         onDocumentMoved(sourceUri, newUri.toString(), landed.takeIf { it != name })
         landed
-    }.getOrNull()
+    }.getOrNull() }
 
     // --- autosave (notes living in the granted folder write back automatically) ---
 
@@ -6230,10 +6206,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }.getOrNull()
 
-    /** The zip directory of [temp], the file a save was just copied from, or null when it cannot be read. */
-    private fun entriesIn(temp: java.io.File): com.atlasnotes.format.ZipTail.Directory? =
-        runCatching { java.io.FileInputStream(temp).use { com.atlasnotes.format.ZipTail.read(it.channel) } }.getOrNull()
-
     /**
      * Keep what [uri] holds now as the file this editor knows: the stamp its provider reports, and
      * its zip directory, which is [entries] when the caller has just written the file and is read
@@ -6293,8 +6265,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return DocumentKind.ofName(name.orEmpty()) == DocumentKind.PDF
     }
 
-    /** The PDF at [uri] as one channel that reads and writes, handed to [block]; null when its provider will not open it so. */
-    private fun <T> withPdfFile(uri: String, block: (java.nio.channels.FileChannel) -> T): T? =
+    /** The file at [uri] as one channel that reads and writes, handed to [block]; null when its provider will not open it so. */
+    private fun <T : Any> withNoteFile(uri: String, block: (java.nio.channels.FileChannel) -> T?): T? =
         appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "rw")?.use { pfd ->
             // As in [entriesOf], the streams built on the descriptor are never closed.
             block(
@@ -6380,6 +6352,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val base = forks.base(target, DocumentKind.stripSuffix(title))
                 val fork = forkNote(target, doc, base) ?: return null
                 forks.record(target, fork.uri, owner, DocumentKind.stripSuffix(fork.name), base)
+                owner.path = fork.uri // set aside or on screen, this is its file now
+                owner.displayName = fork.name
                 return SaveResult(fork.uri, fork)
             }
             if (!writeNoteSafely(target, doc)) return null
@@ -6402,6 +6376,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val base = forks.base(target, DocumentKind.stripSuffix(title))
             val fork = forkCanvas(target, doc, base) ?: return null
             forks.record(target, fork.uri, owner, DocumentKind.stripSuffix(fork.name), base)
+            owner.path = fork.uri
+            owner.displayName = fork.name
             return SaveResult(fork.uri, fork)
         }
         if (!writeCanvasSafely(target, doc)) return null
@@ -6445,7 +6421,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Replace only the manifest when everything ahead of it is already right. A splice that
         // fails part way leaves a file that is not a valid zip, and falling through to the full
         // rewrite below is what puts it right, so this must stay ordered this way.
-        if (writeNoteInPlace(uri, doc)) { pendingWrites.clear(uri); return true }
+        if (writeNoteInPlace(uri, doc)) return true
         runCatching {
             val tmp = java.io.File.createTempFile("save", ".xnote", pendingWrites.dir)
             var keep = false
@@ -6454,67 +6430,44 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val timing = com.atlasnotes.format.DocumentCodec.WriteTiming()
                 java.io.FileOutputStream(tmp).use { codec.write(doc, it, timing = timing) }
                 val copyStart = System.nanoTime()
-                if (!copyDurably(uri, tmp)) { keep = true; return@runCatching false }
+                val bytes = tmp.length()
+                val entries = writer.directoryIn(tmp)
+                keep = true // from here it is the writer's, which clears it once it has landed
+                if (!writer.replace(uri, tmp)) return@runCatching false
                 state.lastSaveEncodeMs = msBetween(encodeStart, copyStart) // all four for the debug overlay
                 state.lastSaveCopyMs = msSince(copyStart)
                 state.lastSaveManifestMs = timing.manifestMs
                 state.lastSaveAssetsMs = timing.assetsMs
                 state.lastSaveDeflateMs = timing.deflateMs
                 state.lastSaveManifestBytes = timing.manifestBytes
-                state.lastSaveBytes = tmp.length() // live file size for the debug overlay
+                state.lastSaveBytes = bytes // live file size for the debug overlay
                 // The stamp is read back from the provider; the directory is the temp's, whose bytes the file now is.
-                rememberStamp(uri, entriesIn(tmp))
-                pendingWrites.clear(uri)
+                rememberStamp(uri, entries)
                 true
             } finally {
                 if (!keep) tmp.delete()
             }
-        }.getOrDefault(false)
+        }.onFailure { android.util.Log.w("atlasnotes.save", "note not written", it) }.getOrDefault(false)
     }
 
-    /**
-     * Copy the finished encode [tmp] over the note at [uri] and check it landed, twice at most. The
-     * note is emptied when it is opened, so [tmp] and a marker stay in [pendingWrites] until the copy
-     * is confirmed: a cut in between, or a copy that did not land, is put right by [recoverPendingWrites]
-     * at the next launch. False leaves both in place.
-     */
-    private fun copyDurably(uri: String, tmp: java.io.File): Boolean {
-        pendingWrites.begin(uri, tmp)
-        repeat(2) {
-            val copied = runCatching {
-                com.atlasnotes.core.util.copyOver(tmp, copyBuffer) {
-                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
-                }
-            }.getOrDefault(false)
-            if (copied && landed(uri, tmp)) return true
-        }
-        return false
+    /** The stored notes as [writer] reaches them, through their provider. */
+    private val storedFiles = object : com.atlasnotes.platform.NoteFiles {
+        override fun overwrite(uri: String): OutputStream? = appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+
+        // As in [entriesOf], the streams built on the provider's descriptor are never closed.
+        override fun <T : Any> read(uri: String, block: (java.nio.channels.FileChannel) -> T?): T? =
+            appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "r")?.use { block(java.io.FileInputStream(it.fileDescriptor).channel) }
+
+        override fun <T : Any> edit(uri: String, block: (java.nio.channels.FileChannel) -> T?): T? =
+            com.atlasnotes.platform.PdfExports.locked(uri) { withNoteFile(uri, block) }
     }
 
-    /** Whether the note at [uri] is [temp]'s length and ends in a readable zip directory. */
-    private fun landed(uri: String, temp: java.io.File): Boolean = lengthOf(uri) == temp.length() && entriesOf(uri) != null
+    /** Puts a save's bytes in the note so a cut can be put right; to be used holding [saveLock]. */
+    private val writer = com.atlasnotes.platform.NoteWriter(storedFiles, pendingWrites, copyBuffer)
 
-    private fun lengthOf(uri: String): Long? = runCatching {
-        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "r")?.use { it.statSize }
-    }.getOrNull()
-
-    /**
-     * Finish the saves a cut left half done: for each record, when its temp is a whole note and the
-     * note at its address is not that (short, unreadable, or the older text), copy the temp over it.
-     * A note that cannot be reached now keeps its record for a later launch. IO.
-     */
-    private fun recoverPendingWrites() {
-        for (e in pendingWrites.entries()) {
-            if (entriesIn(e.temp) == null) { pendingWrites.drop(e); continue } // the encode itself was cut: nothing to restore from
-            val length = lengthOf(e.uri) ?: continue
-            if (length == e.temp.length() && entriesOf(e.uri) != null) { pendingWrites.drop(e); continue } // it landed after all
-            val copied = runCatching {
-                com.atlasnotes.core.util.copyOver(e.temp, copyBuffer) {
-                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(e.uri), "wt")
-                }
-            }.getOrDefault(false)
-            if (copied && landed(e.uri, e.temp)) pendingWrites.drop(e)
-        }
+    /** Before the note at [uri] is read: a save of it that was cut, or found no room, is finished if it can be now. IO. */
+    private fun finishPendingWrite(uri: String) {
+        if (pendingWrites.entries().any { it.uri == uri }) synchronized(saveLock) { writer.recover(uri) }
     }
 
     /** Elapsed milliseconds since a [System.nanoTime] mark, for the debug overlay's save timings. */
@@ -6537,7 +6490,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val expected = codec.storedEntries(doc, assets, audio).map { (name, file) -> name to file.length() }
         if (expected.isEmpty()) return@runCatching false
 
-        val target = android.net.Uri.parse(uri)
         val existing = entriesOf(uri) ?: return@runCatching false
         val (keep, tailStart) = splicePoint(existing, expected) ?: return@runCatching false
 
@@ -6550,19 +6502,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val length = java.io.FileInputStream(tmp).use { tail ->
                 val tailDir = com.atlasnotes.format.ZipTail.read(tail.channel)
                     ?: return@runCatching false
-                // As in [entriesOf], the streams built on the provider's descriptor are never closed.
-                appContext.contentResolver.openFileDescriptor(target, "rw")?.use { pfd ->
-                    val written = com.atlasnotes.format.ZipTail.splice(
-                        java.io.FileOutputStream(pfd.fileDescriptor).channel,
-                        tailStart,
-                        keep,
-                        tail.channel,
-                        tailDir,
-                    )
+                withNoteFile(uri) { ch ->
+                    val written = writer.patch(uri, ch, tailStart) {
+                        com.atlasnotes.format.ZipTail.splice(it, tailStart, keep, tail.channel, tailDir).takeIf { n -> n >= 0L }
+                    }
                     // The directory the file now ends in, read while its descriptor is still open.
-                    if (written >= 0L) entries = runCatching {
-                        com.atlasnotes.format.ZipTail.read(java.io.FileInputStream(pfd.fileDescriptor).channel)
-                    }.getOrNull()
+                    if (written != null) entries = runCatching { com.atlasnotes.format.ZipTail.read(ch) }.getOrNull()
                     written
                 } ?: -1L
             }
@@ -6644,7 +6589,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val timing = com.atlasnotes.format.DocumentCodec.WriteTiming()
         // A provider that will not open the file to be written in place still takes it whole,
         // and so does a file a failed tail left unfinished. One whose end never read is left alone.
-        val tailed = runCatching { withPdfFile(uri) { ch -> writePdfTail(uri, ch, doc, timing) } }.getOrNull()
+        val tailed = runCatching { withNoteFile(uri) { ch -> writePdfTail(uri, ch, doc, timing) } }.getOrNull()
             ?: if (inspectPdf(uri) is AtlasNotesPdf.Inspection.Unreadable) PdfSave.FAILED else PdfSave.NOT_OURS
         val saved = when (tailed) {
             PdfSave.SAVED -> true
@@ -6672,14 +6617,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             found is AtlasNotesPdf.Inspection.Ours && found.tailStart == it.start && it.end == ch.size()
         }
         val tail = if (session != null) {
-            spliceIntoTail(ch, session, doc, timing) ?: wholeNote(doc, timing) { AtlasNotesPdf.rewriteTail(ch, session, it) }
+            spliceIntoTail(uri, ch, session, doc, timing) ?: wholeNote(doc, timing) { zip -> writer.patch(uri, ch, session.start) { AtlasNotesPdf.rewriteTail(it, session, zip) } }
         } else {
             when (found) {
-                is AtlasNotesPdf.Inspection.Ours -> wholeNote(doc, timing) { AtlasNotesPdf.appendTail(ch, it) }
+                is AtlasNotesPdf.Inspection.Ours -> wholeNote(doc, timing) { zip -> writer.patch(uri, ch, ch.size()) { AtlasNotesPdf.appendTail(it, zip) } }
                 is AtlasNotesPdf.Inspection.Torn -> {
                     // A save that never finished: cut back to what is whole, then save as onto any file of ours.
                     ch.truncate(found.ownLength)
-                    wholeNote(doc, timing) { AtlasNotesPdf.appendTail(ch, it) }
+                    wholeNote(doc, timing) { zip -> writer.patch(uri, ch, ch.size()) { AtlasNotesPdf.appendTail(it, zip) } }
                 }
                 is AtlasNotesPdf.Inspection.Appended, AtlasNotesPdf.Inspection.Plain -> return PdfSave.NOT_OURS
                 AtlasNotesPdf.Inspection.Unreadable -> return PdfSave.FAILED
@@ -6714,6 +6659,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * [AtlasNotesPdf.rewriteTail] to put right, when the note's assets are not the ones the tail holds.
      */
     private fun spliceIntoTail(
+        uri: String,
         ch: java.nio.channels.FileChannel,
         tail: AtlasNotesPdf.Tail,
         doc: Document,
@@ -6729,10 +6675,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         try {
             return java.io.FileInputStream(tmp).use { zip ->
                 val tailDir = com.atlasnotes.format.ZipTail.read(zip.channel) ?: return null
-                // From here until the tail is closed the file has no end, which is how a save cut short is told.
-                val note = AtlasNotesPdf.openTail(ch, tail)
-                val length = com.atlasnotes.format.ZipTail.splice(note, tailStart, keep, zip.channel, tailDir)
-                if (length < 0L) null else AtlasNotesPdf.closeTail(ch, tail, length)
+                writer.patch(uri, ch, tail.zipStart + tailStart) { end ->
+                    val note = AtlasNotesPdf.openTail(end, tail)
+                    val length = com.atlasnotes.format.ZipTail.splice(note, tailStart, keep, zip.channel, tailDir)
+                    if (length < 0L) null else AtlasNotesPdf.closeTail(end, tail, length)
+                }
             }
         } finally {
             tmp.delete()
@@ -6748,6 +6695,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             // Kept in app storage until the copy over the file is seen whole; see [PdfExports.replace].
             if (!com.atlasnotes.platform.PdfExports.replace(uri, pdfName, pdf)) return false
             pdfTails.remove(uri) // whole again: the next save starts a tail of its own
+            pendingWrites.clear(uri) // and nothing an earlier save left waiting belongs in it
             rememberStamp(uri)
             com.atlasnotes.platform.PdfExports.fresh(uri)
             return true
@@ -6818,112 +6766,41 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     private fun scheduleAutosave() {
         val uri = autosaveUri ?: return
-        noteDebounceJob?.cancel()
         state.autosaveStatus = "pending" // debounce running; drives the debug overlay
-        noteDebounceJob = autosaveScope.launch {
-            kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
-            noteWriteJob?.join() // wait out a write already going out rather than racing it
-            val startNs = System.nanoTime() // the debug overlay's save timings start once the debounce fires
-            // Pointers, on the main thread: the writer gets its own page lists over the live items
-            // (see [snapshot]), so it never iterates a list the pen is adding to.
-            val snapshot = state.document.snapshot()
-            state.lastSaveSnapshotMs = msSince(startNs)
-            startNoteWrite(uri, snapshot, state.document.displayName ?: state.document.title, startNs)
-        }
-    }
-
-    /**
-     * Write [snapshot] to [uri] off the main thread and do the bookkeeping after it, tracked as
-     * [noteWriteJob]. Launched into [autosaveScope] rather than as a child of the caller, so that
-     * cancelling a debounce (or a flush) can never cancel a write that is already going out.
-     * [startNs] is when the caller began the save, for the debug overlay's total.
-     */
-    private fun startNoteWrite(
-        uri: String,
-        snapshot: Document,
-        title: String,
-        startNs: Long,
-        onDone: (() -> Unit)? = null,
-    ) {
-        val doc = state.document
-        // Clean from here, not once the bytes land: [snapshot] already holds these edits, so an edit
-        // arriving mid-write has to mark the document again and be carried by the next autosave.
-        // Clearing the flag afterwards instead would swallow that edit until something else set it.
-        val wasDirty = doc.dirty
-        doc.dirty = false
-        dirty = false
-        state.autosaveStatus = "in progress"
-        noteWriteJob = autosaveScope.launch {
-            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                saveNoteGuarded(uri, snapshot, title, doc)
-            }
-            if (res != null) {
-                // The note may have been closed or switched while the bytes were going out. The write
-                // still counts, but only the document it belongs to may have its flags touched.
-                if (state.document === doc) res.fork?.let { adoptNoteFork(it) }
-                invalidateThumb(res.uri) // file changed on disk; drop the stale tile so the grid re-renders it
-                com.atlasnotes.platform.PdfExports.kick() // nothing to do while the note is on screen, which holds its file
-            } else if (wasDirty) {
-                doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
-                if (state.document === doc) dirty = true
-            }
-            state.autosaveStatus = if (res != null) "done" else "failed"
-            autosaveEnded(doc, res != null)
-            state.lastSaveTotalMs = msSince(startNs)
-            android.util.Log.i(
-                "atlasnotes.save",
-                "save ${state.lastSaveTotalMs}ms = snapshot ${state.lastSaveSnapshotMs}" +
-                    " + encode ${state.lastSaveEncodeMs} (json ${state.lastSaveManifestMs}" +
-                    " of which deflate ${state.lastSaveDeflateMs} over" +
-                    " ${state.lastSaveManifestBytes} raw bytes, assets ${state.lastSaveAssetsMs})" +
-                    " + saf ${state.lastSaveCopyMs}" +
-                    ", ${state.lastSaveBytes} bytes, ${res != null}",
-            )
-            onDone?.invoke()
-        }
+        noteSaver.schedule(state.document, uri)
     }
 
     /**
      * Start writing the current note to its autosave file; a no-op when not autosaving or clean.
-     * Returns as soon as the snapshot is taken, so a document swap never blocks the main thread on
-     * SAF; the bytes go out through [startNoteWrite]. That is safe for the swap callers because the
-     * snapshot already holds every edit. Callers that must see the write *finish* use [flushThen].
-     *
-     * No join on a write already going out: [saveLock] serializes the two, so this one cannot land
-     * before the earlier one has finished with the file.
+     * Returns as soon as the snapshot is taken, so a document swap never blocks the main thread on SAF.
      */
     fun flushAutosave() {
-        noteDebounceJob?.cancel() // only the debounce; a write already going out is left to finish
-        val uri = autosaveUri ?: return
-        if (!state.document.dirty) return
-        val startNs = System.nanoTime()
-        val snapshot = state.document.snapshot() // main thread: its own page lists over the live items
-        state.lastSaveSnapshotMs = msSince(startNs)
-        startNoteWrite(uri, snapshot, state.document.displayName ?: state.document.title, startNs)
+        noteSaver.flush(state.document, autosaveUri ?: return)
     }
 
-    /**
-     * Flush the open note to its folder file off the main thread, then run [onDone] on the main thread.
-     * Shows the "Saving your notes…" overlay while it runs when [showOverlay]. Runs [onDone] at once
-     * (no save) when the note isn't a folder note or isn't dirty, so the common case stays instant.
-     * Off-threading the write is what stops a large note from freezing the UI (ANR) on close/pause.
-     */
-    private fun flushThen(showOverlay: Boolean, onDone: () -> Unit) {
-        noteDebounceJob?.cancel()
-        val uri = autosaveUri
-        if (uri == null || !state.document.dirty) { onDone(); return }
-        if (showOverlay) savingNote = true
-        autosaveScope.launch {
-            noteWriteJob?.join() // a write already going out finishes first; it may be all there was
-            if (!state.document.dirty) { savingNote = false; onDone(); return@launch }
-            val startNs = System.nanoTime()
-            val snapshot = state.document.snapshot() // main thread: its own page lists over the live items
-            state.lastSaveSnapshotMs = msSince(startNs)
-            startNoteWrite(uri, snapshot, state.document.displayName ?: state.document.title, startNs) {
-                savingNote = false
-                onDone()
-            }
+    /** Writes out what every open document has unsaved and waits for it; false when some file did not take it. */
+    private suspend fun settleSaves(): Boolean = withContext(Dispatchers.Main) {
+        listOfNotNull(this@Editor, secondary, sibling).distinct().map { it.settleOwnSaves() }.all { it }
+    }
+
+    /** The files of the documents open in panes and tabs whose edits did not make it into them. Main thread. */
+    private fun unsavedFiles(): List<String> {
+        val panes = listOfNotNull(this, secondary, sibling).distinct().flatMap { e ->
+            listOfNotNull(
+                e.autosaveUri?.takeIf { e.state.document.dirty },
+                e.canvasAutosaveUri?.takeIf { e.infiniteOrNull?.document?.dirty == true },
+            )
         }
+        return panes + app.tabsOrNull?.unsavedFiles().orEmpty()
+    }
+
+    private suspend fun settleOwnSaves(): Boolean {
+        val noteUri = autosaveUri
+        val canvas = infiniteOrNull?.document
+        val canvasUri = canvasAutosaveUri
+        val note = if (noteUri != null) noteSaver.saved(state.document, noteUri) else { noteSaver.settle(); true }
+        val board = if (canvas != null && canvasUri != null) canvasSaver.saved(canvas, canvasUri) else { canvasSaver.settle(); true }
+        return note && board
     }
 
     // --- per-document view state (folder notes remember their own zoom + scroll) ---
@@ -7131,7 +7008,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(documentUri))
 
     /** Lists folders and `.xnote` files under [parentDocId] within tree [treeUri]; IO, call off-thread. */
-    fun browseChildren(treeUri: String, parentDocId: String): List<BrowseEntry> {
+    fun browseChildren(treeUri: String, parentDocId: String): List<BrowseEntry> =
+        listChildren(treeUri, parentDocId) ?: cachedChildren(treeUri, parentDocId).orEmpty()
+
+    /** [browseChildren], or null when the folder could not be read, which is not the same as an empty one. */
+    private fun listChildren(treeUri: String, parentDocId: String): List<BrowseEntry>? {
         val tree = android.net.Uri.parse(treeUri)
         val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentDocId)
         val out = ArrayList<BrowseEntry>()
@@ -7165,7 +7046,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val modified = if (!c.isNull(4)) c.getLong(4) else 0L
                     out.add(BrowseEntry(name, docUri, isDir, size, modified, parentDocId = parentDocId))
                 }
-            }
+            } ?: error("no listing")
+        }.onFailure {
+            android.util.Log.w("atlasnotes.save", "folder not read", it)
+            return null
         }
         val colors = sidecarDocId?.let { readSidecarColors(tree, it) }.orEmpty()
         // SAF reports no creation time, so an item seen for the first time is stamped with the earlier of
@@ -7580,9 +7464,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** (id, name, is a folder) for each child of [docId]. */
-    private fun childRows(tree: android.net.Uri, docId: String): List<Triple<String, String, Boolean>> {
-        val out = ArrayList<Triple<String, String, Boolean>>()
-        runCatching {
+    private fun childRows(tree: android.net.Uri, docId: String): List<com.atlasnotes.core.util.FolderRow>? {
+        val out = ArrayList<com.atlasnotes.core.util.FolderRow>()
+        return runCatching {
             appContext.contentResolver.query(
                 android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId),
                 arrayOf(
@@ -7591,29 +7475,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
                 ),
                 null, null, null,
-            )?.use { c ->
+            )!!.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getString(0) ?: continue
-                    out.add(Triple(id, c.getString(1) ?: continue, c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR))
+                    out.add(com.atlasnotes.core.util.FolderRow(id, c.getString(1) ?: continue, c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR))
                 }
             }
-        }
-        return out
+            out
+        }.onFailure { android.util.Log.w("atlasnotes.save", "folder not read", it) }.getOrNull()
     }
 
     /**
      * Moves [entries] into Trash, each into a folder of its own with a note of where it was, when and in what
-     * colour. Returns what went in, for an undo, and what couldn't (a provider that can't move, say). IO.
+     * colour. A note open with unsaved edits is saved first, so Trash holds them. Returns what went in, for an
+     * undo, and what couldn't (a provider that can't move, say, or edits that did not save). IO.
      */
-    fun trashEntries(treeUri: String, entries: List<BrowseEntry>): Pair<List<TrashItem>, List<BrowseEntry>> {
+    suspend fun trashEntries(treeUri: String, entries: List<BrowseEntry>): Pair<List<TrashItem>, List<BrowseEntry>> {
         val tree = android.net.Uri.parse(treeUri)
         val resolver = appContext.contentResolver
         val trash = runCatching { trashDir(treeUri, create = true) }.getOrNull() ?: return emptyList<TrashItem>() to entries
         val trashed = ArrayList<TrashItem>()
         val failed = ArrayList<BrowseEntry>()
         val cleared = HashMap<String, HashMap<String, Rgba?>>()
+        settleSaves()
+        val unsaved = withContext(Dispatchers.Main) { unsavedFiles() }
         for (e in entries) {
-            val item = runCatching {
+            if (unsaved.any { FileKnowledge.followed(it, e.documentUri, e.documentUri) != null }) { failed.add(e); continue }
+            val item = synchronized(saveLock) { runCatching {
                 val now = System.currentTimeMillis()
                 val wrapper = android.provider.DocumentsContract.createDocument(
                     resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, trash),
@@ -7645,7 +7533,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 dropPinsWithin(moved.toString())
                 dropRecentsWithin(moved.toString())
                 TrashItem(wrapperId, e.copy(documentUri = moved.toString(), parentDocId = wrapperId), path, now)
-            }.getOrNull()
+            }.onFailure { android.util.Log.w("atlasnotes.save", "not moved to trash", it) }.getOrNull() }
             if (item == null) {
                 failed.add(e)
             } else {
@@ -7663,23 +7551,26 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val tree = android.net.Uri.parse(treeUri)
         val trash = trashDir(treeUri, create = false) ?: run { trashCount = 0; return emptyList() }
         val out = ArrayList<TrashItem>()
-        for ((wrapperId, wrapperName, isDir) in childRows(tree, trash)) {
-            if (!isDir) continue
-            val children = childRows(tree, wrapperId)
-            val info = children.firstOrNull { !it.third && it.second == TRASH_INFO }?.let { (id, _, _) ->
+        val scan = com.atlasnotes.core.util.TrashScan.read(trash, TRASH_INFO) { childRows(tree, it) }
+        for (wrapperId in scan.empty) {
+            runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, wrapperId)) }
+        }
+        if (!scan.complete) message = appContext.getString(R.string.err_read_trash)
+        for (found in scan.items) {
+            val wrapperId = found.wrapperId
+            val info = found.infoId?.let { id ->
                 runCatching {
                     appContext.contentResolver.openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id))
                         ?.use { org.json.JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
                 }.getOrNull()
             }
-            val (itemId, itemName, itemIsDir) = children.firstOrNull { it.third || it.second != TRASH_INFO } ?: run {
-                runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, wrapperId)) }
-                continue
-            }
+            val itemId = found.item.id
+            val itemName = found.item.name
+            val itemIsDir = found.item.isDir
             val itemUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, itemId).toString()
             val stamp = stampOf(itemUri)
             val deleted = info?.optString("deleted")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
-                ?: wrapperName.substringBefore('-').toLongOrNull() ?: 0L
+                ?: found.wrapperName.substringBefore('-').toLongOrNull() ?: 0L
             val path = info?.optJSONArray("path")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifEmpty { null } } }.orEmpty()
             val entry = BrowseEntry(
                 name = itemName, documentUri = itemUri, isDir = itemIsDir,
@@ -7689,28 +7580,28 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             )
             out.add(TrashItem(wrapperId, entry, path, deleted))
         }
-        trashCount = out.size
+        if (scan.complete) trashCount = out.size
         return out.sortedByDescending { it.deleted }
     }
 
     /** Recount Trash for the sidebar. IO. */
     fun refreshTrashCount(treeUri: String) {
         val trash = trashDir(treeUri, create = false)
-        trashCount = if (trash == null) 0 else childRows(android.net.Uri.parse(treeUri), trash).count { it.third }
+        trashCount = if (trash == null) 0 else childRows(android.net.Uri.parse(treeUri), trash)?.count { it.isDir } ?: return
     }
 
     /**
      * Puts [item] back in the folder it came from, or in the top folder when that one is gone, under a free
      * name if its own is taken there, colour code and all. IO.
      */
-    fun restoreTrash(treeUri: String, item: TrashItem): Boolean = runCatching {
+    fun restoreTrash(treeUri: String, item: TrashItem): Boolean = synchronized(saveLock) { runCatching {
         val tree = android.net.Uri.parse(treeUri)
         val resolver = appContext.contentResolver
         val rootId = browseRootDocId(treeUri)
         val dest = item.path.fold<String, String?>(rootId) { at, name -> at?.let { findChildDocId(tree, it, name, dir = true) } } ?: rootId
         var uri = android.net.Uri.parse(item.entry.documentUri)
         var name = item.entry.name
-        val taken = childRows(tree, dest).mapTo(HashSet()) { it.second.lowercase() }
+        val taken = (childRows(tree, dest) ?: return@runCatching false).mapTo(HashSet()) { it.name.lowercase() }
         if (name.lowercase() in taken) {
             name = freeName(name, taken, splitExtension = !item.entry.isDir)
             uri = android.provider.DocumentsContract.renameDocument(resolver, uri, name) ?: return@runCatching false
@@ -7724,7 +7615,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, item.wrapperDocId)) }
         refreshTrashCount(treeUri)
         true
-    }.getOrDefault(false)
+    }.onFailure { android.util.Log.w("atlasnotes.save", "not restored from trash", it) }.getOrDefault(false) }
 
     /** "Name (2).xnote": [name] made free among [taken] (lowercased). */
     private fun freeName(name: String, taken: Set<String>, splitExtension: Boolean): String {
@@ -7740,19 +7631,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Takes [items] back out of Trash, off the screen that trashed them, and has the explorer list again. */
     fun undoTrash(treeUri: String, items: List<TrashItem>) {
         autosaveScope.launch {
-            withContext(Dispatchers.IO) { items.forEach { restoreTrash(treeUri, it) } }
+            val back = withContext(Dispatchers.IO) { items.count { restoreTrash(treeUri, it) } }
+            if (back < items.size) message = appContext.getString(R.string.err_restore_trash)
             treeVersion++
         }
     }
 
     /** Deletes [item] for good. IO. */
-    fun deleteTrash(treeUri: String, item: TrashItem, recount: Boolean = true): Boolean = runCatching {
+    fun deleteTrash(treeUri: String, item: TrashItem, recount: Boolean = true): Boolean = synchronized(saveLock) { runCatching {
         val wrapper = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), item.wrapperDocId)
         val ok = android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, wrapper)
         if (ok) purgeDeleted(item.entry.documentUri)
         if (recount) refreshTrashCount(treeUri)
         ok
-    }.getOrDefault(false)
+    }.onFailure { android.util.Log.w("atlasnotes.save", "not deleted from trash", it) }.getOrDefault(false) }
 
     /** Deletes everything in Trash for good; returns how many items went. IO. */
     fun emptyTrash(treeUri: String): Int {
@@ -7795,6 +7687,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Whether two uris name the same document, however each was reached. */
     fun isSameDocument(a: String, b: String): Boolean = documentKey(a) == documentKey(b)
 
+    /** The address of the document at [uri] once what was at [from] is at [to]; null when that does not touch it. */
+    internal fun followed(uri: String, from: String, to: String): String? = FileKnowledge.followed(uri, from, to)
+
     /** Warm the backstage caches off-thread (after launch) so its first open paints instantly. */
     fun prewarmBackstage() {
         autosaveScope.launch {
@@ -7813,7 +7708,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Streams a stored note's raw bytes to [out] (share-as-.xnote / save-a-copy). */
     fun copyFileTo(srcUri: String, out: OutputStream) {
-        appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri))?.use { it.copyTo(out) }
+        (appContext.contentResolver.openInputStream(android.net.Uri.parse(srcUri)) ?: throw java.io.FileNotFoundException(srcUri)).use { it.copyTo(out) }
     }
 
     /**
@@ -7941,6 +7836,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     suspend fun exportPdfsAsync(treeUri: String, picked: List<BrowseEntry>, dest: String): com.atlasnotes.platform.PdfBatch.Result {
         val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
         batchCancel = cancel
+        settleSaves() // what is open goes out as it is now
         batchExport = lonePdf(picked)?.let { com.atlasnotes.platform.PdfBatch.Progress(0, 1, it.name, 0, 0) }
             ?: com.atlasnotes.platform.PdfBatch.Progress.GATHERING
         try {
@@ -7955,7 +7851,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     if (lone != null) {
                         batch.single(lone.documentUri, lone.name, target)
                     } else {
-                        batch.zip(com.atlasnotes.core.util.ExportZip.plan(picked.map { exportNode(treeUri, it, stop) }), target)
+                        val nodes = picked.map { exportNode(treeUri, it, stop) }
+                        batch.zip(com.atlasnotes.core.util.ExportZip.plan(nodes), target, unread = com.atlasnotes.core.util.ExportZip.unread(nodes))
                     }
                 }
             }
@@ -7978,13 +7875,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /**
      * Writes explorer picks under [treeUri] into [dest] as a folder backup (`.atlasnotes`, docs/FORMAT.md §9): folders and
-     * documents copied byte for byte. Behind the batch dialog and cancellable like a PDF batch; a cancel discards [dest].
+     * documents copied byte for byte, with their colours and covers, once what is open has been saved. The result says
+     * how much could not be read or copied. Behind the batch dialog and cancellable like a PDF batch; a cancel discards [dest].
      */
     suspend fun backupAsync(treeUri: String, picked: List<BrowseEntry>, dest: String): com.atlasnotes.platform.PdfBatch.Result {
         val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
         batchCancel = cancel
         batchKind = BatchKind.BACKUP
         batchExport = com.atlasnotes.platform.PdfBatch.Progress.GATHERING
+        settleSaves()
+        val unsaved = withContext(Dispatchers.Main) { unsavedFiles() }
         try {
             return batchLock.withLock {
                 withContext(Dispatchers.IO) {
@@ -7994,13 +7894,24 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val batch = com.atlasnotes.platform.PdfBatch(batchDir, copy, stop) { p -> synchronized(cancel) { if (!cancel.get()) batchExport = p } }
                     // Only folders and documents: anything else in the tree is not the app's to restore.
                     fun docs(n: com.atlasnotes.core.util.ExportZip.Node): com.atlasnotes.core.util.ExportZip.Node? = when {
-                        n.isDir -> com.atlasnotes.core.util.ExportZip.Node(n.name, n.key, n.source, true, n.children.mapNotNull(::docs))
+                        n.isDir -> com.atlasnotes.core.util.ExportZip.Node(n.name, n.key, n.source, true, n.children.mapNotNull(::docs), n.unread)
                         com.atlasnotes.core.util.DocumentKind.isDocument(n.name) -> n
                         else -> null
                     }
-                    val nodes = picked.map { exportNode(treeUri, it, stop) }.mapNotNull(::docs)
+                    val tints = HashMap<String, String>()
+                    val nodes = picked.map { p -> exportNode(treeUri, p, stop) { e -> e.color?.let { tints[documentKey(e.documentUri)] = Rgba.toHex(it) } } }.mapNotNull(::docs)
+                    val colors = HashMap<String, String>()
+                    val dressed = HashMap<String, com.atlasnotes.platform.FolderBackup.Cover>()
+                    val plan = com.atlasnotes.core.util.ExportZip.plan(nodes, keepNames = true) { n, path ->
+                        tints[n.key]?.let { colors[path] = it }
+                        covers.read(n.key)?.let { dressed[path] = it }
+                    }
+                    // A note whose last edits did not save is copied as its file is, and told as missing something.
+                    val stale = plan.count { e -> e.source != null && unsaved.any { isSameDocument(it, e.source) } }
                     val header = com.atlasnotes.platform.FolderBackup.INDEX to com.atlasnotes.platform.FolderBackup.index(java.time.Instant.now().toString())
-                    batch.zip(com.atlasnotes.core.util.ExportZip.plan(nodes, keepNames = true), exportDestination(dest), header)
+                    batch.zip(plan, exportDestination(dest), header, com.atlasnotes.core.util.ExportZip.unread(nodes) + stale) {
+                        com.atlasnotes.platform.FolderBackup.extras(colors, dressed)
+                    }
                 }
             }
         } finally {
@@ -8094,6 +8005,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val ids = HashMap<String, String>().apply { put("", topId) }
         var restored = 0
         var skipped = staged.skipped
+        val (colors, dressed) = com.atlasnotes.platform.FolderBackup.readExtras(staged.root)
         try {
             for (path in staged.folders) {
                 val parentId = ids[path.substringBeforeLast('/', "")] ?: continue
@@ -8106,6 +8018,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val parentId = ids[path.substringBeforeLast('/', "")]
                 val made = parentId?.let { createNoteFile(treeUri, it, fileName) { out -> java.io.File(staged.root, path).inputStream().use { s -> s.copyTo(out) } } }
                 if (made != null) restored++ else skipped++
+                if (made != null) dressed[path]?.let { covers.put(documentKey(made), it) }
+            }
+            colors.entries.groupBy { it.key.substringBeforeLast('/', "") }.forEach { (folder, tinted) ->
+                ids[folder]?.let { id -> setItemColors(treeUri, id, tinted.associate { it.key.substringAfterLast('/') to Rgba.fromHex(it.value) }) }
             }
         } catch (_: InterruptedException) {
             // Half a restore is worse than none: the new folder goes; nothing outside it was touched.
@@ -8116,15 +8032,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** [e] as a batch export sees it: a folder carries everything under it, as the explorer lists it. IO. */
-    private fun exportNode(treeUri: String, e: BrowseEntry, stop: () -> Boolean, seen: MutableSet<String> = HashSet()): com.atlasnotes.core.util.ExportZip.Node {
-        val key = documentKey(e.documentUri)
-        val children = if (e.isDir && seen.add(key) && !stop()) {
-            runCatching { browseChildren(treeUri, browseDocId(e.documentUri)) }.getOrDefault(emptyList())
-                .map { exportNode(treeUri, it, stop, seen) }
-        } else {
-            emptyList()
+    private fun exportNode(treeUri: String, e: BrowseEntry, stop: () -> Boolean, seenAs: (BrowseEntry) -> Unit = {}): com.atlasnotes.core.util.ExportZip.Node {
+        fun node(it: BrowseEntry): com.atlasnotes.core.util.ExportZip.Node {
+            seenAs(it)
+            return com.atlasnotes.core.util.ExportZip.Node(it.name, documentKey(it.documentUri), it.documentUri, it.isDir)
         }
-        return com.atlasnotes.core.util.ExportZip.Node(e.name, key, e.documentUri, e.isDir, children)
+        return com.atlasnotes.core.util.ExportZip.gather(node(e), stop = stop) { n -> listChildren(treeUri, browseDocId(n.source))?.map(::node) }
     }
 
     /** The file a batch export was asked to fill; deleted when the export doesn't keep it, or at least emptied. IO. */
@@ -8140,7 +8053,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
         override fun open(): OutputStream {
             opened = true
-            return resolver.openOutputStream(u) ?: throw java.io.FileNotFoundException(uri)
+            return resolver.openOutputStream(u, "wt") ?: throw java.io.FileNotFoundException(uri)
         }
 
         override fun discard() {
@@ -8422,7 +8335,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun undo() {
         flowText.flushBurst() // the open typing burst is the first thing Ctrl+Z takes back
         if (controller.isEditingLabel) controller.commitTextEdit() // and so is a label being typed
-        val command = history.nextUndo
+        val command = history.nextUndo ?: return
         val pagesBefore = state.document.pages.toList()
         val viewed = viewedPage()
         val was = touchedRegions(command)
@@ -8434,7 +8347,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun redo() {
         flowText.flushBurst()
         if (controller.isEditingLabel) controller.commitTextEdit()
-        val command = history.nextRedo
+        val command = history.nextRedo ?: return
         val pagesBefore = state.document.pages.toList()
         val viewed = viewedPage()
         val was = touchedRegions(command)
@@ -11278,8 +11191,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** The file name of the document on screen. */
     val shownName: String? get() = if (canvasOpen) infiniteOrNull?.document?.displayName else state.document.displayName
 
-    /** Whether the document on screen has edits that only a prompt can keep: no autosave carries them. */
-    val needsSaving: Boolean get() = noteOpen && !canvasOpen && holding && dirty && autosaveUri == null
+    /** Whether the document on screen has edits that only a prompt can keep: no autosave carries them, or its last one failed. */
+    val needsSaving: Boolean get() = noteOpen && holding && (saveFailed || !canvasOpen && dirty && autosaveUri == null)
 
     /** Whether a document at [uri] autosaves: it lives under the explorer's folder. */
     fun autosaves(uri: String?): Boolean = uri != null && browseRoot?.let { isUnderTree(uri, it) } == true
@@ -11376,6 +11289,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             is ParkedNote -> unparkNote(parked)
             is ParkedCanvas -> unparkCanvas(parked)
         }
+        if (parked.saveFailed) autosaveEnded(if (parked is ParkedNote) parked.document else (parked as ParkedCanvas).document, ok = false)
         val owner: RecordOwner = if (parked is ParkedCanvas) infinite else this
         AudioRecording.handOver(parked.recorder, owner)
         for (f in parked.recorder.finished) {
@@ -11412,14 +11326,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /**
      * A closed tab's [parked] document goes: its PDF file once the last write that streams from it
-     * is out. Its pictures wait for the launch purge, as a closed note's always have.
+     * is out. Its pictures wait for the launch purge, as a closed note's always have. When that write
+     * failed the document is all there is of its edits, so it stays whole and [onUnsaved] is told.
      */
-    fun dropParked(parked: Parked) {
-        val pdf = (parked as? ParkedNote)?.document?.pdfFile ?: return
-        val writes = listOfNotNull(noteWriteJob, secondary?.noteWriteJob, sibling?.noteWriteJob)
+    fun dropParked(parked: Parked, onUnsaved: () -> Unit) {
+        val pdf = (parked as? ParkedNote)?.document?.pdfFile
         autosaveScope.launch {
-            writes.forEach { it.join() }
-            pdf.delete()
+            for (e in listOfNotNull(this@Editor, secondary, sibling)) { e.noteSaver.settle(); e.canvasSaver.settle() }
+            if (parked.autosaved && parked.dirty && parked.path != null) onUnsaved() else pdf?.delete()
         }
     }
 
@@ -11430,22 +11344,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun saveParked(parked: ParkedNote, onDone: (Boolean) -> Unit) {
         val doc = parked.document
         val uri = doc.path ?: return onDone(false)
-        val snapshot = doc.snapshot()
-        val wasDirty = doc.dirty
-        doc.dirty = false
-        val pending = noteWriteJob
-        noteWriteJob = autosaveScope.launch {
-            pending?.join()
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeNoteSafely(uri, snapshot) }
-            if (ok) invalidateThumb(uri) else {
-                if (wasDirty) doc.dirty = true
-                message = appContext.getString(R.string.err_save_note)
-            }
+        noteSaver.save(doc, uri, { at, copy -> if (writeNoteSafely(at, copy)) SaveResult(at, null) else null }) { ok ->
+            if (!ok) message = appContext.getString(R.string.err_save_note)
             onDone(ok)
         }
     }
 
     // --- tab sessions: the edits a tab holds that its file does not, kept across a restart ---
+
+    /** The user lets go of what the document on screen has unsaved. */
+    fun discardEdits() {
+        if (canvasOpen) infiniteOrNull?.document?.dirty = false
+        else { state.document.dirty = false; dirty = false }
+    }
+
+    /** Saves the open canvas to its file; [onDone] hears whether it landed, and a failure shows a message. */
+    fun saveCanvasThen(onDone: (Boolean) -> Unit) {
+        val doc = infiniteOrNull?.document ?: return onDone(false)
+        val uri = canvasAutosaveUri ?: return onDone(false)
+        autosaveScope.launch {
+            val ok = canvasSaver.saved(doc, uri)
+            if (!ok) message = appContext.getString(R.string.err_save_note)
+            onDone(ok)
+        }
+    }
 
     /** Where the app keeps its own files. */
     internal val filesDir: java.io.File get() = appContext.filesDir
@@ -11465,11 +11387,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 ({ com.atlasnotes.platform.SessionStore(dir, codec, pdfDir, imageDir).save(doc, parked.zoom, parked.scrollX, parked.scrollY, parked.zoomLocked, parked.overrides, writeDocument = true) })
             }
             parked is ParkedCanvas -> {
-                val doc = parked.document
+                val doc = parked.document.snapshotForWrite()
                 ({ com.atlasnotes.platform.CanvasSessionStore(dir, canvasCodec, imageDir).save(doc, writeDocument = true) })
             }
             canvasOpen -> {
-                val doc = infinite.document
+                val doc = infinite.document.snapshotForWrite()
                 ({ com.atlasnotes.platform.CanvasSessionStore(dir, canvasCodec, imageDir).save(doc, writeDocument = true) })
             }
             else -> {
@@ -11543,49 +11465,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         secondary = null
         secondaryStarted = false
         focusedPane = Pane.PRIMARY
-    }
-
-    /** Close every open pane, so the backstage is what's left. */
-    fun goHomeAll() {
-        secondary?.goHome()
-        goHome()
-    }
-
-    /** Pop back to backstage: detach the current note (flush autosave, drop the binding) and clear
-     *  [noteOpen] so the editor is removed from the stack. The document stays as an inert buffer. */
-    fun goHome() {
-        if (!noteOpen) return
-        setAutoScroll(false)
-        // Closing the note places a recording still going, before the note is saved.
-        AudioRecording.stopFor(this)
-        infiniteOrNull?.let { AudioRecording.stopFor(it) }
-        AudioPlayback.closeFor(this)
-        infiniteOrNull?.let { AudioPlayback.closeFor(it) }
-        // A canvas has none of the paged note's text sessions, autosave binding or thumbnails yet,
-        // so leaving one is just popping the layer.
-        if (canvasOpen) {
-            infinite.commitText() // an open label goes down with what was typed
-            flushCanvasThen(showOverlay = true) {
-                canvasAutosaveUri = null
-                canvasOpen = false
-                noteOpen = false
-            }
-            return
-        }
-        commitText() // commit an open text box before leaving (also hides its keyboard)
-        flowText.endSession() // end any live flow caret (flushes typing, hides the keyboard)
-        saveViewState() // remember this folder note's view before leaving
-        flushThen(showOverlay = true) {
-            // Regenerate this folder note's grid tile now that editing is done (off-thread, low priority);
-            // a non-folder note (no autosave binding) isn't in the explorer, so there's nothing to do.
-            autosaveUri?.let { uri -> autosaveScope.launch { regenerateClosedNoteThumb(uri) } }
-            autosaveUri = null
-            noteOpen = false
-            endReadOnly()
-            // Off the screen, with its last save in the file: a PDF's pages are drawn again now.
-            releaseOpenPdf()
-            com.atlasnotes.platform.PdfExports.kick()
-        }
     }
 }
 

@@ -114,7 +114,7 @@
     <string name="caption_intensity">Intensity</string>
     <string name="caption_straight_line">Straight line</string>
     <string name="caption_inverse">Inverse</string>
-    <string name="caption_stabilization">Stabilization</string>
+    <string name="caption_stabilization">Stabilized</string>
     <string name="caption_strength">Strength</string>
     <string name="caption_crossover">Crossover</string>
     <string name="caption_neon">Neon</string>
@@ -974,6 +974,7 @@
     <string name="copy_version">Copy version</string>
     <string name="atlasnotes_repository" translatable="false">Pakitoh0/Atlasnotes</string>
     <string name="mit_license">MIT License</string>
+    <string name="third_party_licenses">Third-party licenses</string>
     <string name="version_n">Version %1$s</string>
     <string name="version_copied">Version copied</string>
     <string name="icon_bubblegum">AtlasNotes</string>
@@ -1318,12 +1319,6 @@
     <string name="corners_sharp">Sharp</string>
     <string name="corners_rounded">Rounded</string>
     <string name="corners_soft">Soft</string>
-    <string name="pref_liquid_glass">Liquid glass (experimental)</string>
-    <string name="pref_glass_intensity">"Intensity  %1$s"</string>
-    <string name="glass_more_clear">More clear</string>
-    <string name="glass_default">Default</string>
-    <string name="glass_more_tinted">More tinted</string>
-    <string name="glass_blur_only">This version of Android blurs the page but cannot bend it; the full effect needs Android 13.</string>
     <string name="pref_toolbar_style">Style</string>
     <string name="toolbar_docked">Docked</string>
     <string name="toolbar_floating">Floating</string>
@@ -1346,11 +1341,12 @@
     <string name="focus_folders_section">Subjects and folders</string>
     <string name="focus_folder">Folder</string>
     <string name="focus_boards">Boards</string>
-    <string name="focus_show_all">Show all</string>
+    <string name="focus_show_all">See all</string>
+    <string name="focus_by_date">By date</string>
+    <string name="focus_by_name">By name</string>
     <string name="focus_no_boards">No notes or boards in this view.</string>
     <string name="focus_search_boards">Search boards…</string>
     <string name="focus_tool_pen">Pen</string>
-    <string name="focus_tool_pencil">Pencil</string>
     <string name="focus_tool_highlighter">Highlighter</string>
     <string name="focus_tool_eraser">Eraser</string>
     <string name="focus_tool_lasso">Lasso</string>
@@ -1396,6 +1392,14 @@
         <item quantity="one">Backed up %d document.</item>
         <item quantity="other">Backed up %d documents.</item>
     </plurals>
+    <plurals name="backup_incomplete">
+        <item quantity="one">Incomplete backup: %1$d item could not be copied.</item>
+        <item quantity="other">Incomplete backup: %1$d items could not be copied.</item>
+    </plurals>
+    <string name="err_newer_version">This was made with a newer version of AtlasNotes. Update the app to open it.</string>
+    <string name="err_save_closed">Could not save “%1$s”. Its tab is still open with your changes.</string>
+    <string name="err_read_trash">Part of Trash could not be read. Nothing was deleted.</string>
+    <string name="err_restore_trash">Some items could not be restored.</string>
     <string name="err_backup">Could not make the backup.</string>
     <string name="nothing_to_back_up">Nothing to back up.</string>
     <string name="restored_backup">Restored %1$d documents into “%2$s”.</string>

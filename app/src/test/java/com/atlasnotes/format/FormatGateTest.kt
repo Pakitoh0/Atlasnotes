@@ -84,19 +84,26 @@ class FormatGateTest {
 
     // --- a manifest from the future ---
 
-    @Test fun aNoteFromANewerVersionIsReadAsFarAsItIsUnderstood() {
+    // What a later version adds is unknown here, so opening it and saving would drop it: it is refused.
+
+    @Test fun aNoteFromANewerVersionIsRefusedSoItIsNeverSavedOver() {
         val newer = withoutWriter(manifestOf(fixture("golden-note-v1.xnote")))
             .replace("\"version\":1", "\"version\":99,\"from_the_future\":{\"a\":[1,2,{\"b\":null}]}")
         assertTrue("the version is replaced", newer.contains("\"version\":99"))
-        val doc: Document = notes.read(ByteArrayInputStream(bundleOf(newer)))
-        assertEquals(listOf(4, 4), doc.pages.map { it.items.size })
+        assertTrue(runCatching { notes.read(ByteArrayInputStream(bundleOf(newer))) }.exceptionOrNull()?.message.orEmpty().contains("99"))
     }
 
-    @Test fun aCanvasFromANewerVersionIsReadAsFarAsItIsUnderstood() {
+    @Test fun aCanvasFromANewerVersionIsRefusedSoItIsNeverSavedOver() {
         val newer = withoutWriter(manifestOf(fixture("golden-canvas-v1.xcanvas")))
             .replace("\"version\":1", "\"version\":99,\"from_the_future\":[{\"x\":1}]")
         assertTrue(newer.contains("\"version\":99"))
-        assertEquals(4, canvases.read(ByteArrayInputStream(bundleOf(newer))).itemCount)
+        assertTrue(runCatching { canvases.read(ByteArrayInputStream(bundleOf(newer))) }.exceptionOrNull()?.message.orEmpty().contains("99"))
+    }
+
+    @Test fun unknownFieldsOfThisVersionAreStillPassedOver() {
+        val note = withoutWriter(manifestOf(fixture("golden-note-v1.xnote"))).replace("\"version\":1", "\"version\":1,\"extra\":{\"a\":[1]}")
+        val doc: Document = notes.read(ByteArrayInputStream(bundleOf(note)))
+        assertEquals(listOf(4, 4), doc.pages.map { it.items.size })
     }
 
     // --- corruption of a canvas ---

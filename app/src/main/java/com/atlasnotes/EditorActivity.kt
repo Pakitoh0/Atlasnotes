@@ -495,7 +495,7 @@ private fun EditorScreen(
         val temp = pendingExportTemp; pendingExportTemp = null
         if (temp != null) {
             if (uri != null) {
-                val ok = runCatching { resolver.openOutputStream(uri)?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
+                val ok = runCatching { resolver.openOutputStream(uri, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
                 editor.message = if (ok) context.getString(R.string.exported_pdf) else context.getString(R.string.err_export_pdf)
             }
             temp.delete() // discard the temp whether saved or the picker was dismissed
@@ -510,7 +510,7 @@ private fun EditorScreen(
         val temp = pendingExportTemp; pendingExportTemp = null
         if (temp != null) {
             if (uri != null) {
-                val ok = runCatching { resolver.openOutputStream(uri)?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
+                val ok = runCatching { resolver.openOutputStream(uri, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
                 editor.message = if (ok) exportedImage else errExportImage
             }
             temp.delete()
@@ -533,6 +533,7 @@ private fun EditorScreen(
             val r = editor.exportPdfsAsync(root, pending.picked, uri.toString())
             when {
                 r.cancelled -> null
+                r.found == 0 && r.unread > 0 -> context.getString(R.string.err_export_pdf)
                 r.found == 0 -> context.getString(R.string.no_notes_to_export)
                 !r.kept -> context.getString(R.string.err_export_pdf)
                 com.atlasnotes.ui.lonePdf(pending.picked) != null -> context.getString(R.string.exported_pdf)
@@ -555,8 +556,9 @@ private fun EditorScreen(
             val r = editor.backupAsync(root, pending.picked, uri.toString())
             when {
                 r.cancelled -> null
-                r.found == 0 -> context.getString(R.string.nothing_to_back_up)
+                r.found == 0 && r.missing == 0 -> context.getString(R.string.nothing_to_back_up)
                 !r.kept -> context.getString(R.string.err_backup)
+                r.missing > 0 -> context.resources.getQuantityString(R.plurals.backup_incomplete, r.missing, r.missing)
                 else -> context.resources.getQuantityString(R.plurals.backup_saved, r.written, r.written)
             }?.let { editor.message = it }
         }
@@ -583,7 +585,7 @@ private fun EditorScreen(
     ) { uri ->
         val src = pendingSaveCopyUri; pendingSaveCopyUri = null
         if (uri != null && src != null) {
-            runCatching { resolver.openOutputStream(uri)?.use { o -> editor.copyFileTo(src, o) } }
+            runCatching { resolver.openOutputStream(uri, "wt")!!.use { o -> editor.copyFileTo(src, o) } }
                 .onFailure { editor.message = context.getString(R.string.err_save_copy) }
         }
     }
@@ -598,7 +600,7 @@ private fun EditorScreen(
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val ok = runCatching {
                     val png = pending.editor.pageImagePng(index) ?: return@runCatching false
-                    resolver.openOutputStream(uri)?.use { it.write(png) } != null
+                    resolver.openOutputStream(uri, "wt")?.use { it.write(png) } != null
                 }.getOrDefault(false)
                 if (!ok) editor.message = context.getString(R.string.err_save_image)
             }
@@ -622,12 +624,11 @@ private fun EditorScreen(
                         val png = pending.editor.pageImagePng(index) ?: continue
                         val name = "%s-p%02d.png".format(stem, index + 1)
                         val file = android.provider.DocumentsContract.createDocument(resolver, parent, "image/png", name) ?: continue
-                        resolver.openOutputStream(file)?.use { it.write(png) }
-                        n++
+                        if (runCatching { resolver.openOutputStream(file, "wt")!!.use { it.write(png) } }.isSuccess) n++
                     }
                     n
                 }.getOrDefault(0)
-                editor.message = if (saved > 0) context.resources.getQuantityString(R.plurals.saved_images, saved, saved) else context.getString(R.string.err_save_images)
+                editor.message = if (saved == pending.pages.size) context.resources.getQuantityString(R.plurals.saved_images, saved, saved) else context.getString(R.string.err_save_images)
             }
         }
     }
@@ -690,7 +691,7 @@ private fun EditorScreen(
         val file = item.audio.file
         scope.launch {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
+                runCatching { resolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
             }
             pane.say(context.getString(if (ok) R.string.audio_saved else R.string.err_save_audio))
         }
@@ -776,6 +777,7 @@ private fun EditorScreen(
         when {
             // A canvas keeps its own autosave, and dirty/autosaveUri describe the paged buffer
             // underneath it, so asking about those here would prompt over a note nobody is looking at.
+            target.saveFailed -> guardAction = GuardRequest(target, action) // its file did not take the last edits
             target.canvasOpen -> action()
             target.autosaveUri != null -> action() // autosaved notes are flushed on doc-swap; no prompt
             target.dirty -> guardAction = GuardRequest(target, action)
@@ -1499,17 +1501,23 @@ private fun EditorScreen(
         com.atlasnotes.ui.SheetDialog(
             title = stringResource(R.string.unsaved_changes),
             onDismiss = { guardAction = null },
-            text = stringResource(R.string.unsaved_changes_prompt, guarded.title),
+            text = stringResource(R.string.unsaved_changes_prompt, guarded.shownTitle),
             foot = {
                 com.atlasnotes.ui.DialogButtons {
-                    DialogButton(stringResource(R.string.discard), com.atlasnotes.ui.ButtonKind.DISCARD) { guardAction = null; action() }
+                    DialogButton(stringResource(R.string.discard), com.atlasnotes.ui.ButtonKind.DISCARD) {
+                        guardAction = null
+                        if (guarded.saveFailed) guarded.discardEdits() // or closing would only try the same save again
+                        action()
+                    }
                     DialogButton(stringResource(R.string.cancel)) { guardAction = null }
                     DialogButton(stringResource(R.string.save), com.atlasnotes.ui.ButtonKind.CONFIRM) {
                         guardAction = null
                         val uri = guarded.currentUri
-                        if (uri != null) {
-                            // Off-thread: what the prompt was guarding runs once the bytes have landed.
-                            guarded.saveToThen(uri) { action() }
+                        if (guarded.canvasOpen) {
+                            guarded.saveCanvasThen { ok -> if (ok) action() }
+                        } else if (uri != null) {
+                            // Off-thread: what the prompt was guarding runs once the bytes have landed, and only then.
+                            guarded.saveToThen(uri) { ok -> if (ok) action() else { pendingAfterSave = action; launchSaveAs(guarded) } }
                         } else {
                             pendingAfterSave = action
                             launchSaveAs(guarded)
