@@ -104,6 +104,8 @@ class TapeItem(
     override val resizable = true
     override var locked = false
     override var group: Int? = null
+    override var fixedId: Long = FixedId.NONE
+    override var link: ItemLink? = null
 
     /** Swapped whole on every edit, never changed in place, so other threads see one shape or the next. */
     @Volatile

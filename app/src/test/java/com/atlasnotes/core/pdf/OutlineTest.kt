@@ -88,4 +88,14 @@ class OutlineTest {
         }
         assertEquals(listOf("Real"), FlowHeadings.find(flow, frame(flow)).map { it.title })
     }
+
+    @Test
+    fun aPagesBookmarksSitUnderItsFirstHeading() {
+        fun h(title: String, level: Int) = Heading(0, level, title, 0, 0.0)
+        val page = Outline.withMarks(listOf(h("a", 1), h("b", 2)), listOf(h("mark", Outline.MARK_LEVEL)))
+        val loose = Outline.withMarks(emptyList(), listOf(h("m1", Outline.MARK_LEVEL), h("m2", Outline.MARK_LEVEL)))
+        fun names(l: List<Heading>) = shape(Outline.remap(Outline.nest(l) { it.level }) { it.title })
+        assertEquals("a(mark b)", names(page))
+        assertEquals("m1 m2", names(loose))
+    }
 }

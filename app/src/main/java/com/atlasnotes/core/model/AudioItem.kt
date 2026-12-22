@@ -29,6 +29,8 @@ class AudioItem(
     override val exported = false
     override var locked = false
     override var group: Int? = null
+    override var fixedId: Long = FixedId.NONE
+    override var link: ItemLink? = null
 
     /** Where the open player stands on this recording, in ms, or -1 while none is open on it. Never saved. */
     @Volatile

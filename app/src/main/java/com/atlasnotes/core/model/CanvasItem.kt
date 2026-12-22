@@ -42,6 +42,16 @@ interface CanvasItem {
         get() = null
         set(_) {}
 
+    /** Its id for good, saved with it: given at the first save, kept through every edit and undo, never shared by a copy. [FixedId.NONE] until then. */
+    var fixedId: Long
+        get() = FixedId.NONE
+        set(_) {}
+
+    /** Where it leads when it is linked, or null. */
+    var link: ItemLink?
+        get() = null
+        set(_) {}
+
     /** Whether exports draw it: PDFs, page images and captures. Recordings and tape never print. */
     val exported: Boolean get() = true
 

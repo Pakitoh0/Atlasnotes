@@ -3,6 +3,8 @@ package com.atlasnotes.format
 import com.atlasnotes.core.geometry.Flip
 import com.atlasnotes.core.geometry.Pt
 import com.atlasnotes.core.geometry.Rect
+import com.atlasnotes.core.model.FixedId
+import com.atlasnotes.core.model.ItemLink
 import com.atlasnotes.core.model.AudioData
 import com.atlasnotes.core.model.AudioItem
 import com.atlasnotes.core.model.Bookmark
@@ -346,6 +348,7 @@ class DocumentCodec(
         page.pdfPage?.let { j.value(it) } ?: j.nullValue()
         if (page.pdfPage != null && page.pdfTurn != 0) j.name("pdf_turn").value(page.pdfTurn)
         if (page.cover) j.name("cover").value(true)
+        if (page.fixedId != FixedId.NONE) j.name("pid").value(FixedId.write(page.fixedId))
         j.name("items").beginArray()
         // Ids only for what a connector on this page glues to; a page without connectors writes none.
         val ids = GlueIds.of(page.items)
@@ -460,6 +463,7 @@ class DocumentCodec(
         s.sync?.let { writeSync(j, it) }
         if (s.locked) j.name("locked").value(true)
         s.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, s)
         j.endObject()
     }
 
@@ -477,9 +481,11 @@ class DocumentCodec(
         if (item.angle != 0.0) j.name("angle").value(item.angle)
         if (item.flip != Flip.NONE) j.name("flip").value(item.flip.id)
         item.part?.let { j.name("part").beginArray().value(it.x).value(it.y).value(it.w).value(it.h).endArray() }
+        item.latex?.let { j.name("latex").value(it) }
         item.sync?.let { writeSync(j, it) }
         if (item.locked) j.name("locked").value(true)
         item.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, item)
         j.endObject()
     }
 
@@ -494,6 +500,7 @@ class DocumentCodec(
         if (a.audio.peaks.isNotEmpty()) j.name("peaks").value(java.util.Base64.getEncoder().encodeToString(a.audio.peaks))
         if (a.locked) j.name("locked").value(true)
         a.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, a)
         j.endObject()
     }
 
@@ -538,6 +545,7 @@ class DocumentCodec(
         t.sync?.let { writeSync(j, it) }
         if (t.locked) j.name("locked").value(true)
         t.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, t)
         j.endObject()
     }
 
@@ -615,6 +623,7 @@ class DocumentCodec(
         s.sync?.let { writeSync(j, it) }
         if (s.locked) j.name("locked").value(true)
         s.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, s)
         j.endObject()
     }
 
@@ -638,6 +647,7 @@ class DocumentCodec(
         if (t.pattern != TapePattern.SOLID) j.name("pattern").value(t.pattern.id)
         if (t.locked) j.name("locked").value(true)
         t.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, t)
         j.endObject()
     }
 
@@ -698,6 +708,7 @@ class DocumentCodec(
         c.sync?.let { writeSync(j, it) }
         if (c.locked) j.name("locked").value(true)
         c.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, c)
         j.endObject()
     }
 
@@ -782,16 +793,18 @@ class DocumentCodec(
      * Read a `.xnote` from [input]. When [pdfDir] is non-null an embedded source PDF, and when
      * [imageDir] is non-null the inserted images, are streamed out to fresh temp files in those dirs
      * (so neither is ever held in RAM) and the caller owns those files' lifetime. When a dir is null
-     * that asset is skipped, which is what validation-only reads want.
+     * that asset is skipped, which is what validation-only reads want. A [bare] read keeps the
+     * pictures as items without their files and leaves ink as it is, to look through and never to save.
      */
     fun read(
         input: InputStream,
         pdfDir: File? = null,
         imageDir: File? = null,
         timing: ReadTiming? = null,
-    ): Document = TempFiles().dropIfFails { read(input, pdfDir, imageDir, timing, it) }
+        bare: Boolean = false,
+    ): Document = TempFiles().dropIfFails { read(input, pdfDir, imageDir, timing, bare, it) }
 
-    private fun read(input: InputStream, pdfDir: File?, imageDir: File?, timing: ReadTiming?, temps: TempFiles): Document {
+    private fun read(input: InputStream, pdfDir: File?, imageDir: File?, timing: ReadTiming?, bare: Boolean, temps: TempFiles): Document {
         var manifest: ParsedManifest? = null
         var flowBytes: ByteArray? = null
         var markupBytes: ByteArray? = null
@@ -908,7 +921,7 @@ class DocumentCodec(
             var dropped = 0
             for (spec in specs) {
                 val item = when (spec) {
-                    is PendingImage -> materializeImage(spec, imageFiles)
+                    is PendingImage -> materializeImage(spec, imageFiles, bare)
                     is PendingAudio -> materializeAudio(spec, audioFiles, m.dpi)
                 }
                 if (item == null) {
@@ -928,7 +941,7 @@ class DocumentCodec(
         // Ink written before pen-up sample reduction shipped (writer < 43, or no writer field at
         // all) carries far more samples than the ribbon needs; compact it once at load. In-memory
         // only — the file shrinks whenever the user next edits and saves.
-        if (m.writer < SIMPLIFIED_SINCE && StrokeSimplify.enabled) {
+        if (!bare && m.writer < SIMPLIFIED_SINCE && StrokeSimplify.enabled) {
             val compactStart = System.nanoTime()
             doc.compactedOnLoad = true
             for (page in doc.pages) {
@@ -967,7 +980,11 @@ class DocumentCodec(
     }
 
     /** An item parsed before its asset entry has streamed out of the zip, and the slot it goes back to. */
-    private sealed class Pending(val index: Int, val asset: String)
+    private sealed class Pending(val index: Int, val asset: String) {
+        var fixedId = FixedId.NONE
+        var link: ItemLink? = null
+        var latex: String? = null
+    }
 
     private class PendingImage(
         index: Int,
@@ -1108,6 +1125,7 @@ class DocumentCodec(
             var pdfPage: Int? = null
             var pdfTurn = 0
             var cover = false
+            var fixedId = FixedId.NONE
             var style = PageStyle()
             var margins = PageMargins()
             var rooms = emptyList<Room>()
@@ -1122,6 +1140,7 @@ class DocumentCodec(
                     "pdf_page" -> pdfPage = intOrNull(p)
                     "pdf_turn" -> pdfTurn = intOrNull(p) ?: 0
                     "cover" -> cover = boolOr(p, false)
+                    "pid" -> fixedId = TiesJson.readId(p)
                     "style" -> style = parseStyle(p)
                     "margins" -> margins = parseMargins(p)
                     "rooms" -> rooms = parseRooms(p)
@@ -1144,6 +1163,7 @@ class DocumentCodec(
             )
             // Only the first page can be the cover; a flag anywhere else is dropped.
             page.cover = cover && m.pages.isEmpty()
+            page.fixedId = fixedId
             m.pages.add(page)
             m.pageGlue.add(glue)
             if (pending.isNotEmpty()) m.pageImages.add(Triple(page, pending, glue))
@@ -1162,6 +1182,9 @@ class DocumentCodec(
     private class ItemScratch {
         var locked = false
         var group: Int? = null
+        var fixedId = FixedId.NONE
+        var link: ItemLink? = null
+        var latex: String? = null
         var kind: String? = null
         var id: Int? = null
         var connector: ConnectorScratch? = null
@@ -1305,6 +1328,9 @@ class DocumentCodec(
                 "dash_gap" -> s.dashGap = doubleOr(p, 8.0)
                 "locked" -> s.locked = boolOr(p, false)
                 "group" -> s.group = intOrNull(p)
+                "latex" -> s.latex = stringOrNull(p)
+                TiesJson.ID -> s.fixedId = TiesJson.readId(p)
+                TiesJson.LINK -> s.link = TiesJson.readLink(p)
                 "rid" -> s.rid = intOr(p, 0)
                 "name" -> s.name = stringOr(p, "")
                 "duration_ms" -> s.durationMs = intOr(p, 0)
@@ -1320,6 +1346,7 @@ class DocumentCodec(
         }
         p.endObject()
         val before = items.size
+        val waiting = pending.size
         val sync = s.rec?.let { SyncMark(it, s.recMs) }
         when (s.kind) {
             Stroke.KIND -> items.add(buildStroke(s))
@@ -1349,10 +1376,15 @@ class DocumentCodec(
             TapeItem.KIND -> buildTape(s)?.let { items.add(it) }
             else -> {} // unrecognized kind: skipped (forgiving)
         }
+        if (pending.size > waiting) pending.last().also { it.fixedId = s.fixedId; it.link = s.link; it.latex = s.latex }
         if (items.size > before) glue.named(items[before], s.id)
         // Absent on every note written before locking existed, which reads back as unlocked.
         if (s.locked && items.size > before) items[before].locked = true
         if (s.group != null && items.size > before) items[before].group = s.group
+        if (items.size > before) {
+            items[before].fixedId = s.fixedId
+            items[before].link = s.link
+        }
         if (sync != null && items.size > before) items[before].sync = sync
     }
 
@@ -1739,8 +1771,8 @@ class DocumentCodec(
         return size?.let { PageSizeChoice(it, orientation, clamp(width), clamp(height)) }
     }
 
-    private fun materializeImage(spec: PendingImage, imageFiles: Map<String, File>): ImageItem? {
-        val file = imageFiles[spec.asset] ?: return null
+    private fun materializeImage(spec: PendingImage, imageFiles: Map<String, File>, bare: Boolean): ImageItem? {
+        val file = imageFiles[spec.asset] ?: if (bare) File("") else return null
         var w = spec.srcW
         var h = spec.srcH
         if (w <= 0 || h <= 0) {
@@ -1755,6 +1787,9 @@ class DocumentCodec(
                 it.locked = spec.locked
                 it.sync = spec.sync
                 it.group = spec.group
+                it.fixedId = spec.fixedId
+                it.link = spec.link
+                it.latex = spec.latex
             }
     }
 
@@ -1766,6 +1801,8 @@ class DocumentCodec(
             .also {
                 it.locked = spec.locked
                 it.group = spec.group
+                it.fixedId = spec.fixedId
+                it.link = spec.link
             }
     }
 

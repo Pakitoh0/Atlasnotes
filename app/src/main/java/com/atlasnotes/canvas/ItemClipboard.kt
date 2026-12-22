@@ -5,6 +5,7 @@ import com.atlasnotes.core.geometry.Pt
 import com.atlasnotes.core.model.AudioItem
 import com.atlasnotes.core.model.CanvasItem
 import com.atlasnotes.core.model.deepCopyAll
+import com.atlasnotes.core.model.takeIdsOf
 import com.atlasnotes.core.pal.TextMeasurer
 import java.lang.ref.WeakReference
 
@@ -21,7 +22,13 @@ object ItemClipboard {
         val dpi: Int,
         home: Any,
         val cut: Boolean,
+        /** The items they are copies of, whose ids go with a cut. */
+        from: List<CanvasItem> = emptyList(),
     ) {
+        init {
+            if (cut) items.takeIdsOf(from)
+        }
+
         private val home = WeakReference(home)
 
         /** True when the items came from [doc], where a paste behaves as it always has. */
@@ -33,10 +40,11 @@ object ItemClipboard {
 
     /**
      * Fresh copies of [c]'s items for a document at [dpi]: scaled to it, and, unless they go back
-     * [home], with any tie to a recording that did not come along taken off.
+     * [home], with any tie to a recording that did not come along, or to a place in the document they left, taken off.
      */
     fun copiesFor(c: Clip, dpi: Int, home: Boolean, measurer: TextMeasurer): List<CanvasItem> {
         val copies = c.items.deepCopyAll(measurer)
+        if (c.cut) copies.takeIdsOf(c.items)
         val k = dpi.toDouble() / c.dpi
         if (k != 1.0) {
             val t = Affine.scaleAbout(Pt.ZERO, k, k)
@@ -45,6 +53,7 @@ object ItemClipboard {
         if (!home) {
             val rids = copies.filterIsInstance<AudioItem>().mapTo(HashSet()) { it.rid }
             for (item in copies) if (item.sync?.rid?.let { it !in rids } == true) item.sync = null
+            for (item in copies) if (item.link?.doc == null) item.link = null
         }
         return copies
     }

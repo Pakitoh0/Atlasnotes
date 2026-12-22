@@ -9,6 +9,7 @@ import com.atlasnotes.core.model.GeoHandle
 import com.atlasnotes.core.model.GeometrySnapshot
 import com.atlasnotes.core.model.ImageData
 import com.atlasnotes.core.model.ImageItem
+import com.atlasnotes.core.model.ItemLink
 import com.atlasnotes.core.model.Labelled
 import com.atlasnotes.core.model.Page
 import com.atlasnotes.core.model.PageMarks
@@ -461,6 +462,21 @@ class Regroup(private val items: List<CanvasItem>, private val group: Int?) : Co
 
     override fun undo() {
         items.forEachIndexed { i, item -> item.group = before[i] }
+    }
+
+    override fun touched(locate: (CanvasItem) -> Page?): List<Pair<Page, CanvasItem>> = emptyList()
+}
+
+/** Items made to lead to [link], or to nowhere with null. Nothing about the items themselves changes. */
+class Relink(private val items: List<CanvasItem>, private val link: ItemLink?) : Command {
+    private val before = items.map { it.link }
+
+    override fun redo() {
+        for (item in items) item.link = link
+    }
+
+    override fun undo() {
+        items.forEachIndexed { i, item -> item.link = before[i] }
     }
 
     override fun touched(locate: (CanvasItem) -> Page?): List<Pair<Page, CanvasItem>> = emptyList()

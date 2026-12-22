@@ -1,5 +1,8 @@
 package com.atlasnotes.platform
 
+import com.atlasnotes.core.links.LinkBook
+import com.atlasnotes.core.tags.Tag
+import com.atlasnotes.core.tags.TagBook
 import com.atlasnotes.core.util.ExportZip
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -29,7 +32,9 @@ class FolderBackupExtrasTest {
         val out = ByteArrayOutputStream()
         val to = object : PdfBatch.Destination { override fun open() = out; override fun discard() {} }
         val r = PdfBatch(File(tmp, "scratch"), { src, o, _, _ -> if (src == broken) error("unreadable") else o.write(src.toByteArray()) }, { false }) {}
-            .zip(plan, to, FolderBackup.INDEX to FolderBackup.index("2026-12-22T00:00:00Z"), unread) { FolderBackup.extras(colors, covers) }
+            .zip(plan, to, FolderBackup.INDEX to FolderBackup.index("2026-12-22T00:00:00Z"), unread) {
+                FolderBackup.extras(colors, covers, TagBook(listOf(Tag("a", "Examen", TagBook.COLORS[0]))).mark(listOf("Clase/Tema (2).atlas"), "a", true), LinkBook(mapOf("z" to "Clase/Tema.atlas")))
+            }
         return r to out.toByteArray()
     }
 
@@ -43,6 +48,8 @@ class FolderBackupExtrasTest {
         val (colors, covers) = FolderBackup.readExtras(staged.root)
         assertEquals(mapOf("Clase" to "#ff0000", "Clase/Tema (2).atlas" to "#ff0000"), colors)
         assertEquals(setOf("Clase/Tema (2).atlas"), covers.keys)
+        assertEquals(listOf("Examen"), FolderBackup.readTags(staged.root).of("Clase/Tema (2).atlas").map { it.name })
+        assertEquals("Clase/Tema.atlas", FolderBackup.readLinks(staged.root).pathOf("z"))
         assertArrayEquals(byteArrayOf(1, 2), covers.values.first().tile)
         assertArrayEquals(byteArrayOf(3), covers.values.first().page)
     }

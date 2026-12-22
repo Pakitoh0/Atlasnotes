@@ -343,7 +343,7 @@ object PdfExporter {
             if (isCancelled()) return
             ctx.finish()
             PdfBands.moveDestinations(srcDoc, roomPages(doc, srcDoc, frames))
-            PdfBookmarks.write(srcDoc, emptyList(), headingAnchors(doc, flow, ctx, frames, headingBookmarks))
+            PdfBookmarks.write(srcDoc, emptyList(), anchors(doc, flow, ctx, frames, headingBookmarks))
             note?.attachTo(srcDoc)
             // Page work is near-instant on this path, so all the time is in writing the PDF — one
             // opaque PdfBox call. Report it as byte progress (output ≈ the source PDF's size) so the
@@ -388,7 +388,7 @@ object PdfExporter {
             // the headings' are placed where the page shows them already.
             PdfBookmarks.write(outDoc, sources, emptyList())
             PdfBands.moveDestinations(outDoc, roomPages(doc, outDoc, frames))
-            PdfBookmarks.write(outDoc, emptyList(), headingAnchors(doc, flow, ctx, frames, headingBookmarks))
+            PdfBookmarks.write(outDoc, emptyList(), anchors(doc, flow, ctx, frames, headingBookmarks))
             note?.attachTo(outDoc)
             outDoc.save(out)
         } finally {
@@ -408,17 +408,19 @@ object PdfExporter {
     }
 
     /**
-     * Where the bookmark of each heading on the exported pages opens, in [ctx]'s document, whose
-     * pages are [doc]'s in order and were drawn by [frames]. None unless [on].
+     * Where the export's index opens, in [ctx]'s document, whose pages are [doc]'s in order and were
+     * drawn by [frames]: each heading, when [on], and each of the note's own bookmarks.
      */
-    private fun headingAnchors(doc: Document, flow: FlowExport, ctx: PdfExportContext, frames: Array<PageFrame?>, on: Boolean): List<PdfBookmarks.Anchor> {
-        if (!on) return emptyList()
+    private fun anchors(doc: Document, flow: FlowExport, ctx: PdfExportContext, frames: Array<PageFrame?>, on: Boolean): List<PdfBookmarks.Anchor> {
         val out = mutableListOf<PdfBookmarks.Anchor>()
         doc.pages.forEachIndexed { i, page ->
-            val headings = flow.headings(page)
-            val frame = frames[i]
-            if (headings.isEmpty() || frame == null) return@forEachIndexed
+            val marks = doc.bookmarks.filter { it.page == i && it.label.isNotBlank() }
+            val found = if (on && frames[i] != null) flow.headings(page) else emptyList()
+            if (found.isEmpty() && marks.isEmpty()) return@forEachIndexed
             val pd = ctx.doc.getPage(i)
+            val frame = frames[i] ?: sourceFrame(pd, 72.0 / doc.dpi)
+            val top = page.insets(doc).top
+            val headings = Outline.withMarks(found, marks.map { Heading(-1, Outline.MARK_LEVEL, it.label.trim(), i, -top) })
             for (h in headings) {
                 val element = ctx.tags?.let { tags -> flow.structure.textOf(h.para)?.let { tags.elementOf(it) } }
                 // On a turned page the displayed top is a side of the box, so the left edge is pinned too.

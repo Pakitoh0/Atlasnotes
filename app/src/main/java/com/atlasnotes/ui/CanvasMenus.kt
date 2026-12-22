@@ -179,6 +179,12 @@ interface SelectionMenuHost : SwatchHost {
     /** Free every item of the groups in the selection, as one undo step. */
     fun ungroupSelection()
 
+    /** True when something selected leads somewhere. */
+    fun selectionLinked(): Boolean
+
+    /** Make the selection lead to [link], or nowhere with null, as one undo step. */
+    fun linkSelection(link: com.atlasnotes.core.model.ItemLink?)
+
     /** True when the selection is a lone picture, which the bar offers to crop. */
     fun canCropSelection(): Boolean
 
@@ -215,7 +221,13 @@ interface SelectionMenuHost : SwatchHost {
     fun closeFormula() {}
 
     val formulaDarkPaper: Boolean get() = false
-    fun insertFormula(png: ByteArray, width: Int, height: Int): Boolean = false
+    fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String? = null): Boolean = false
+
+    /** Whether the selection is a sum or the like that [calculateSelection] can try. */
+    fun canCalculate(): Boolean
+
+    /** Works the selection out and puts the answer beside it, as one undo step. */
+    fun calculateSelection()
 }
 
 /**
@@ -230,6 +242,7 @@ fun SelectionMenu(
     onSaveAudio: ((com.atlasnotes.core.model.AudioItem) -> Unit)? = null,
     onShareAudio: ((com.atlasnotes.core.model.AudioItem) -> Unit)? = null,
     onShareImage: ((java.io.File) -> Unit)? = null,
+    onLink: (() -> Unit)? = null,
 ) {
     HandwritingDialog(host)
     FormulaDialog(host)
@@ -246,7 +259,7 @@ fun SelectionMenu(
     val crops = host.canCropSelection()
     val textBox = host.selectedTextBox()
     val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0)) * 46 + 8).dp.toPx() }
+    val barWidthPx = with(density) { ((6 + (if (onLink != null) 1 else 0) + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0)) * 46 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     val centerX = ((rect.left + rect.right) / 2.0).toFloat()
     val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
@@ -307,6 +320,7 @@ fun SelectionMenu(
                 }
             }
             ActionIcon(AtlasNotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
+            if (onLink != null) ActionIcon(FocusIcons.link, stringResource(R.string.link_create)) { onLink() }
             Box {
                 ActionIcon(AtlasNotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
                 DropdownMenu(
@@ -344,6 +358,9 @@ fun SelectionMenu(
                     if (host.canReadFormula()) {
                         MenuItem(stringResource(R.string.formula_read), AtlasNotesIcons.textBox) { overflowOpen = false; host.readFormula() }
                     }
+                    if (host.canCalculate()) {
+                        MenuItem(stringResource(R.string.calculate), FocusIcons.sigma) { overflowOpen = false; host.calculateSelection() }
+                    }
                     if (host.canRerouteSelection()) {
                         MenuItem(stringResource(R.string.connector_reroute), AtlasNotesIcons.magicWand) { overflowOpen = false; host.rerouteSelection() }
                     }
@@ -362,6 +379,9 @@ fun SelectionMenu(
                     }
                     if (host.canUngroupSelection()) {
                         MenuItem(stringResource(R.string.ungroup), AtlasNotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
+                    }
+                    if (host.selectionLinked()) {
+                        MenuItem(stringResource(R.string.link_remove), AtlasNotesIcons.unlink) { overflowOpen = false; host.linkSelection(null) }
                     }
                     MenuItem(stringResource(R.string.lock), AtlasNotesIcons.lock) { overflowOpen = false; host.lockSelection() }
                     MenuDivider()

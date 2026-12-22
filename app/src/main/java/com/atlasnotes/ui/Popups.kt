@@ -92,6 +92,7 @@ import com.atlasnotes.platform.TemplateLibrary
 import com.atlasnotes.settings.Preferences
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
@@ -503,6 +504,13 @@ fun TapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MenuAction(stringResource(R.string.tape_reveal_all), AtlasNotesIcons.eye, Modifier.weight(1f)) { editor.setAllTapePeeled(true) }
             MenuAction(stringResource(R.string.tape_cover_all), AtlasNotesIcons.eyeOff, Modifier.weight(1f)) { editor.setAllTapePeeled(false) }
+        }
+        if (editor.tapes().isNotEmpty()) {
+            MenuAction(stringResource(R.string.tape_review), FocusIcons.tape, Modifier.fillMaxWidth()) {
+                editor.setAllTapePeeled(false)
+                editor.reviewingTape = true
+                onDismiss()
+            }
         }
     }
 }

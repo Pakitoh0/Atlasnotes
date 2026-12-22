@@ -1865,7 +1865,7 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean
         indexOn = editor.sidebarVisible,
     ) {
         dual(false)
-        if (canvas != null) com.atlasnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more)
+        if (canvas != null) com.atlasnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more) { editor.links.showingBacklinks = true }
         else com.atlasnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
     }
 }
@@ -1997,6 +1997,7 @@ private fun EditorPane(
                         var drawn by remember(canvas) { mutableStateOf(false) }
                         LaunchedEffect(canvas) { canvas.view.publishThen { canvas.view.post { drawn = true } } }
                         if (!drawn) Box(Modifier.fillMaxSize().background(canvas.hostPaperColor.toComposeColor()))
+                        com.atlasnotes.ui.LinkOverlay(editor)
                         com.atlasnotes.ui.LaserOverlay(editor)
                         canvas.editingField?.let { field ->
                             com.atlasnotes.ui.TextEditorOverlay(canvas, field)
@@ -2008,11 +2009,13 @@ private fun EditorPane(
                             onSaveAudio = { actions.onSaveAudio(editor, it) },
                             onShareAudio = { actions.onShareAudio(editor, it) },
                             onShareImage = actions.onShareImage,
+                            onLink = ({ editor.links.picking = canvas }).takeIf { editor.browseRoot != null },
                         )
                         com.atlasnotes.ui.CropOverlay(canvas)
                         com.atlasnotes.ui.TextStyleBar(canvas)
                         com.atlasnotes.ui.LongPressMenu(canvas, onInsertImageAt = { c -> actions.onInsertCanvasImage(editor, c) })
                         ZoomPill(canvas)
+                        com.atlasnotes.ui.BottomPills(editor, canvas, Modifier.align(Alignment.BottomCenter))
                         com.atlasnotes.ui.CanvasDebugOverlay(canvas)
                     }
                 }
@@ -2064,6 +2067,7 @@ private fun EditorPane(
                                     update = { editor.view.requestRender() }, // repaint on (re)attach so a push never flashes blank
                                 )
                             }
+                            com.atlasnotes.ui.LinkOverlay(editor)
                             // AtlasNotes: the laser takes the page's touches while it is up; the bars below stay above it.
                             com.atlasnotes.ui.LaserOverlay(editor)
                             editor.editingField?.let { field ->
@@ -2076,6 +2080,7 @@ private fun EditorPane(
                                 onSaveAudio = { actions.onSaveAudio(editor, it) },
                                 onShareAudio = { actions.onShareAudio(editor, it) },
                                 onShareImage = actions.onShareImage,
+                                onLink = ({ editor.links.picking = editor }).takeIf { editor.browseRoot != null },
                             )
                             com.atlasnotes.ui.CropOverlay(editor)
                             com.atlasnotes.ui.ScreenshotMenu(editor, onShare = actions.onShareImage)
@@ -2091,6 +2096,7 @@ private fun EditorPane(
                             com.atlasnotes.ui.FlowTableMenu(editor)
                             com.atlasnotes.ui.TableChrome(editor)
                             ZoomPill(editor)
+                            com.atlasnotes.ui.BottomPills(editor, editor, Modifier.align(Alignment.BottomCenter))
                         }
                     }
                     // The panel follows the toolbar: floating beside a floating bar, docked beside a docked one.
@@ -2115,6 +2121,7 @@ private fun EditorPane(
                 }
             }
         }
+        com.atlasnotes.ui.LinkDialogs(editor)
         com.atlasnotes.ui.ColorDropOverlay(if (editor.canvasOpen) editor.infinite else editor)
         if (focusChrome && focusMode) {
             // Back leaves focus mode too, once an open text box or caret has had it (their handlers sit in EditorScreen).

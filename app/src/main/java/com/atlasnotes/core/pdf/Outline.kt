@@ -6,6 +6,12 @@ class OutlineNode<T>(val value: T, val kids: List<OutlineNode<T>> = emptyList())
 /** The tree arithmetic behind a PDF's bookmarks. */
 object Outline {
 
+    /** Below every heading, so a bookmark sits under the one it comes after. */
+    const val MARK_LEVEL = 7
+
+    /** A page's [headings] with [marks], the bookmarks to it, under the first: a bookmark opens the page, not a place on it. */
+    fun withMarks(headings: List<Heading>, marks: List<Heading>): List<Heading> = headings.take(1) + marks + headings.drop(1)
+
     /** [items] in document order, each nested under the closest item above it of a lower [level]. */
     fun <T> nest(items: List<T>, level: (T) -> Int): List<OutlineNode<T>> {
         class Open(val value: T, val level: Int) {

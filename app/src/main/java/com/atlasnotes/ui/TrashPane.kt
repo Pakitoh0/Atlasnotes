@@ -236,6 +236,9 @@ internal fun TrashPane(
     }
 }
 
+/** The bar of what goes within ten days. */
+private val SOON = androidx.compose.ui.graphics.Color(0xFFE07A1F)
+
 private fun label(item: TrashItem): String = if (item.entry.isDir) item.entry.name else DocumentKind.stripSuffix(item.entry.name)
 
 @Composable
@@ -279,7 +282,8 @@ private fun TrashRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(kindIcon(kind), null, tint = dim, modifier = Modifier.size(12.dp))
                 val sub = if (wide) kindLabel(kind) else stringResource(R.string.trash_row_sub, kindLabel(kind), wasIn, deleted)
-                Text(sub, color = dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, color = dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                TagPills(editor.tags.book.of(editor.libraryPath(e.documentUri)))
             }
         }
         if (wide) {
@@ -288,11 +292,18 @@ private fun TrashRow(
                 Text(wasIn, color = dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(deleted, color = dim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(150.dp))
-            Text(
-                when (left) { null -> stringResource(R.string.never); 0 -> stringResource(R.string.today); else -> pluralStringResource(R.plurals.days_count, left, left) },
-                color = if (left != null && left <= 3) palette.danger.toComposeColor() else palette.text.toComposeColor(),
-                fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(110.dp),
-            )
+            Column(Modifier.width(110.dp).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    when (left) { null -> stringResource(R.string.never); 0 -> stringResource(R.string.trash_last_day); else -> pluralStringResource(R.plurals.trash_days_left, left, left) },
+                    color = if (left != null && left <= 3) palette.danger.toComposeColor() else palette.text.toComposeColor(),
+                    fontSize = 13.sp, maxLines = 1,
+                )
+                // How much of its time is left, warming as it runs out.
+                if (left != null) Box(Modifier.fillMaxWidth().height(4.dp).clip(MaterialTheme.shapes.extraSmall).background(palette.border.toComposeColor())) {
+                    val tint = when { left <= 3 -> palette.danger.toComposeColor(); left <= 10 -> SOON; else -> palette.accent.toComposeColor() }
+                    Box(Modifier.fillMaxWidth((left / days.toFloat()).coerceIn(0.02f, 1f)).height(4.dp).background(tint))
+                }
+            }
         }
         Row(Modifier.width(150.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             Row(

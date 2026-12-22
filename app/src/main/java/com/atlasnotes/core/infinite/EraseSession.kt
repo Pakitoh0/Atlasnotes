@@ -148,6 +148,7 @@ class EraseSession(private val doc: InfiniteDocument) {
         for (f in fragments) {
             f.sync = item.sync
             f.group = item.group
+            f.link = item.link
         }
         val order = initialOrder ?: doc.positions().also { initialOrder = it }
         check(doc.replaceAt(at, item, fragments) >= 0)

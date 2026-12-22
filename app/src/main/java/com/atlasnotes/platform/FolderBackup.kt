@@ -1,5 +1,7 @@
 package com.atlasnotes.platform
 
+import com.atlasnotes.core.links.LinkBook
+import com.atlasnotes.core.tags.TagBook
 import com.atlasnotes.core.util.DocumentKind
 import java.io.File
 import java.io.FileOutputStream
@@ -28,9 +30,9 @@ object FolderBackup {
     /** A cover's two pictures, as PNG: the square tile and the whole page. */
     class Cover(val tile: ByteArray, val page: ByteArray)
 
-    /** The entries keeping [colors] (as hex) and [covers], both by the path of what they are of; none when there are neither. */
-    fun extras(colors: Map<String, String>, covers: Map<String, Cover>): List<Pair<String, ByteArray>> {
-        if (colors.isEmpty() && covers.isEmpty()) return emptyList()
+    /** The entries keeping [colors] (as hex), [covers], [tags] and where [links] lead, all by the path of what they are of; none when there are none. */
+    fun extras(colors: Map<String, String>, covers: Map<String, Cover>, tags: TagBook = TagBook.EMPTY, links: LinkBook = LinkBook.EMPTY): List<Pair<String, ByteArray>> {
+        if (colors.isEmpty() && covers.isEmpty() && tags.marks.isEmpty() && links.docs.isEmpty()) return emptyList()
         val out = ArrayList<Pair<String, ByteArray>>()
         val named = org.json.JSONObject()
         covers.entries.forEachIndexed { i, (path, c) ->
@@ -39,6 +41,8 @@ object FolderBackup {
             out.add("$EXTRAS$i.page.png" to c.page)
         }
         val list = org.json.JSONObject().put("version", 1).put("colors", org.json.JSONObject(colors)).put("covers", named)
+        if (tags.marks.isNotEmpty()) list.put("tags", tags.toJson())
+        if (links.docs.isNotEmpty()) list.put("links", links.toJson())
         return out + (EXTRAS_LIST to list.toString().toByteArray(Charsets.UTF_8))
     }
 
@@ -56,6 +60,15 @@ object FolderBackup {
         }
         return entries("colors") to covers
     }
+
+    /** The tags a backup staged in [root] brought, marking its documents by their path in it. */
+    fun readTags(root: File): TagBook = TagBook.fromJson(extra(root, "tags"))
+
+    /** The documents links lead to that a backup staged in [root] brought, by their path in it. */
+    fun readLinks(root: File): LinkBook = LinkBook.fromJson(extra(root, "links"))
+
+    private fun extra(root: File, name: String): org.json.JSONObject? =
+        runCatching { org.json.JSONObject(File(root, EXTRAS_LIST).readText()) }.getOrNull()?.optJSONObject(name)
 
     /** The [INDEX] entry for a backup made at [createdIso] (ISO-8601). */
     fun index(createdIso: String): ByteArray =

@@ -75,7 +75,7 @@ internal fun FormulaDialog(host: SelectionMenuHost) {
                         host.closeFormula()
                     }
                     DialogButton(stringResource(R.string.formula_insert), ButtonKind.CONFIRM, enabled = image != null) {
-                        image?.let { saveFailed = !host.insertFormula(it.png, it.bitmap.width, it.bitmap.height) }
+                        image?.let { saveFailed = !host.insertFormula(it.png, it.bitmap.width, it.bitmap.height, latex.trim()) }
                     }
                 }
             }

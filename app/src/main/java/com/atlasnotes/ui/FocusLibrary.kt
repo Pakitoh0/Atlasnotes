@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
+import com.atlasnotes.core.tags.Tag
 import com.atlasnotes.core.util.DocumentKind
 import com.atlasnotes.settings.ExplorerSortKey
 import com.atlasnotes.ui.icons.FocusIcons
@@ -203,7 +204,36 @@ internal fun FocusLibrary(
     val byName = editor.explorerView.sortKey == ExplorerSortKey.NAME
     val unsorted = listed[view]
     val boards = remember(unsorted, byName) { unsorted?.let { libraryOrder(it, byName, recent = view == LibraryView.Recent) } }
-    val shown = boards?.let { list -> if (query.isBlank()) list else list.filter { it.name.contains(query.trim(), ignoreCase = true) } }
+    // The tag the view is narrowed to; it stays while folders are walked, until taken off or deleted.
+    var tagId by remember(root) { mutableStateOf<String?>(null) }
+    val book = editor.tags.book
+    val tag = book.tags.firstOrNull { it.id == tagId }
+    val shown = boards?.let { list ->
+        list.filter { (query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)) && (tag == null || book.has(editor.libraryPath(it.documentUri), tag.id)) }
+    }
+    fun countIn(list: List<BrowseEntry>?): Map<String, Int> =
+        list.orEmpty().flatMap { book.marks[editor.libraryPath(it.documentUri)].orEmpty() }.groupingBy { it }.eachCount()
+    val tagCounts = remember(boards, book) { countIn(boards) }
+    // The sidebar counts the whole library: its files once listed, until then what the tags say, Trash aside.
+    val everything = listed[LibraryView.All]
+    val allCounts = remember(everything, book) {
+        if (everything != null) countIn(everything)
+        else book.marks.filterKeys { !it.startsWith(".") }.values.flatten().groupingBy { it }.eachCount()
+    }
+    val searching = query.isNotBlank()
+    val found = rememberLibrarySearch(editor, root, query, listOf(refresh, epoch, treeVersion))
+    var searchKind by remember(root) { mutableStateOf<SearchKind?>(null) }
+    LaunchedEffect(searching) { if (!searching) searchKind = null }
+    // While searching the cards are the whole library's documents that match by name or tag; until it is listed, the view's own.
+    val cards = when {
+        !searching || found == null -> shown
+        searchKind == null -> (found.names + found.tagged).distinctBy { it.documentUri }
+        searchKind == SearchKind.NAMES -> found.names
+        searchKind == SearchKind.TAGS -> found.tagged
+        else -> emptyList()
+    }?.let { list -> if (searching && tag != null) list.filter { book.has(editor.libraryPath(it.documentUri), tag.id) } else list }
+    var editingTag by remember { mutableStateOf<TagEdit?>(null) }
+    var deletingTag by remember { mutableStateOf<Tag?>(null) }
 
     // --- dialogs ---
     var creating by remember { mutableStateOf<CreateKind?>(null) }
@@ -214,7 +244,7 @@ internal fun FocusLibrary(
     var moving by remember { mutableStateOf<List<BrowseEntry>?>(null) }
     var deletingMany by remember { mutableStateOf<List<BrowseEntry>?>(null) }
     // A change of view drops the picks, since they'd be out of sight.
-    LaunchedEffect(view, query) { selection.clear() }
+    LaunchedEffect(view, query, tagId) { selection.clear() }
     if (selection.isNotEmpty()) BackHandler { selection.clear() }
 
     fun remove(e: BrowseEntry) {
@@ -288,9 +318,39 @@ internal fun FocusLibrary(
                     onNewFolder = { creating = CreateKind.FOLDER },
                     onTrash = onOpenTrash,
                     folderActions = actions,
+                    tags = {
+                        book.tags.forEach { t ->
+                            key(t.id) {
+                                TagSideRow(t, allCounts[t.id] ?: 0, t.id == tagId, { editingTag = TagEdit(t) }, { deletingTag = t }) {
+                                    if (t.id == tagId) tagId = null else { show(LibraryView.All); tagId = t.id }
+                                }
+                            }
+                        }
+                        SideRow(FocusIcons.plus, stringResource(R.string.tag_new), false) { editingTag = TagEdit(null) }
+                    },
                 )
             }
             LibraryBody(
+                tag = tag,
+                onTag = { tagId = it?.id },
+                tagFilter = {
+                    if (book.tags.isNotEmpty()) TagFilterRow(book.tags, tag, { tagCounts[it.id] ?: 0 }, boards.orEmpty().size) { tagId = it?.id }
+                },
+                emptyText = tag?.let { stringResource(R.string.tag_filter_none, it.name) } ?: stringResource(R.string.focus_no_boards),
+                tagPicker = {
+                    var picking by remember { mutableStateOf(false) }
+                    val files = selection.filterNot { it.isDir }
+                    val paths = files.mapNotNull { editor.libraryPath(it.documentUri) }
+                    Box {
+                        ExplorerIcon(FocusIcons.tag, stringResource(R.string.tags), palette.selectionForeground.toComposeColor(), enabled = files.isNotEmpty()) { picking = true }
+                        TagPickMenu(
+                            picking, { picking = false }, book.tags,
+                            isOn = { t -> paths.isNotEmpty() && paths.all { book.has(it, t.id) } },
+                            onToggle = { t, on -> scope.launch(Dispatchers.IO) { editor.editTags { it.mark(paths, t.id, on) } } },
+                            onNew = { editingTag = TagEdit(null, paths) },
+                        )
+                    }
+                },
                 selection = selection,
                 onMove = { moving = selection.toList() },
                 onTrashSelected = { removeMany(selection.toList()) },
@@ -304,10 +364,14 @@ internal fun FocusLibrary(
                 view = view,
                 query = query,
                 onQuery = { query = it },
-                folders = folders,
-                boards = shown,
+                folders = if (searching) folders.filter { it.name.contains(query.trim(), ignoreCase = true) } else folders,
+                boards = cards,
+                found = found,
+                searchKind = searchKind,
+                onSearchKind = { searchKind = it },
+                onPlace = { uri, target -> editor.links.showOnOpening(uri, target, calls.openFile) },
                 root = root,
-                onSelectAll = { selection.clear(); selection.addAll(folders); selection.addAll(shown.orEmpty()) },
+                onSelectAll = { selection.clear(); selection.addAll(folders); selection.addAll(cards.orEmpty()) },
                 onView = ::show,
                 onFolder = { enter(it, fromParent = view is LibraryView.Folder) },
                 onNewFolder = { creating = CreateKind.FOLDER },
@@ -319,6 +383,26 @@ internal fun FocusLibrary(
                 actions = actions,
             )
         }
+    }
+
+    editingTag?.let { edit ->
+        TagDialog(edit.tag, book, { editingTag = null }) { made ->
+            editingTag = null
+            scope.launch(Dispatchers.IO) { editor.editTags { it.put(made).mark(edit.paths, made.id, on = true) } }
+        }
+    }
+    deletingTag?.let { t ->
+        SheetDialog(
+            title = stringResource(R.string.tag_delete_confirm),
+            onDismiss = { deletingTag = null },
+            text = stringResource(R.string.tag_delete_body, t.name),
+            foot = {
+                ConfirmButtons(stringResource(R.string.delete), { deletingTag = null }, ButtonKind.DESTROY) {
+                    deletingTag = null
+                    scope.launch(Dispatchers.IO) { editor.editTags { it.remove(t.id) } }
+                }
+            },
+        )
     }
 
     LaunchedEffect(creating) { fieldError = null }
@@ -462,6 +546,9 @@ internal fun FocusLibrary(
 }
 
 private enum class CreateKind { BOARD, NOTE, FOLDER }
+
+/** A tag being edited, or made when [tag] is null, to go on the notes at [paths] at once. */
+private class TagEdit(val tag: Tag?, val paths: List<String> = emptyList())
 
 /** What a board or folder card's long-press menu can do. */
 private class BoardActions(
@@ -645,6 +732,7 @@ private fun Sidebar(
     onNewFolder: () -> Unit,
     onTrash: () -> Unit,
     folderActions: BoardActions,
+    tags: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(
@@ -664,6 +752,9 @@ private fun Sidebar(
             key(f.documentUri) { SideFolder(editor, root, f, activeUri, expanded, refresh, 0, onFolder, onToggle, folderActions) }
         }
         SideRow(FocusIcons.plus, stringResource(R.string.new_folder), false, onClick = onNewFolder)
+        MiniLabel(stringResource(R.string.tags), Modifier.padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 9.dp))
+        tags()
+        Spacer(Modifier.height(24.dp))
         // Not in the prototype: Trash, so a deleted board can come back.
         SideRow(FocusIcons.trash, stringResource(R.string.trash), false, count = trashCount.takeIf { it > 0 }, onClick = onTrash)
         Column(
@@ -774,6 +865,11 @@ internal fun MiniLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LibraryBody(
+    tag: Tag?,
+    onTag: (Tag?) -> Unit,
+    tagFilter: @Composable () -> Unit,
+    emptyText: String,
+    tagPicker: @Composable () -> Unit,
     selection: List<BrowseEntry>,
     onMove: () -> Unit,
     onTrashSelected: () -> Unit,
@@ -786,6 +882,10 @@ private fun LibraryBody(
     onQuery: (String) -> Unit,
     folders: List<BrowseEntry>,
     boards: List<BrowseEntry>?,
+    found: Found?,
+    searchKind: SearchKind?,
+    onSearchKind: (SearchKind?) -> Unit,
+    onPlace: (String, com.atlasnotes.core.model.ItemLink) -> Unit,
     root: String,
     onView: (LibraryView) -> Unit,
     onFolder: (BrowseEntry) -> Unit,
@@ -799,6 +899,12 @@ private fun LibraryBody(
 ) {
     val palette = LocalPalette.current
     val pad = if (compact) 20.dp else 40.dp
+    val searching = query.isNotBlank()
+    val places = remember(found, searchKind, tag, editor.tags.book) {
+        found?.places.orEmpty().filterKeys { searchKind == null || it == searchKind }.mapValues { (_, hits) ->
+            if (tag == null) hits else hits.filter { editor.tags.book.has(editor.libraryPath(it.doc.entry.documentUri), tag.id) }
+        }.filterValues { it.isNotEmpty() }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(220.dp),
         modifier = Modifier.fillMaxSize().focusReveal(view),
@@ -814,6 +920,7 @@ private fun LibraryBody(
                         ExplorerIcon(AtlasNotesIcons.moveToFolder, stringResource(R.string.move_to_folder), fg, onClick = onMove)
                         ExplorerIcon(AtlasNotesIcons.share, stringResource(R.string.share), fg, enabled = selection.none { it.isDir }, onClick = onShareSelected)
                         ExplorerIcon(AtlasNotesIcons.database, stringResource(R.string.backup_ellipsis), fg, onClick = onBackupSelected)
+                        tagPicker()
                         SelectionDivider()
                         ExplorerIcon(AtlasNotesIcons.trash, stringResource(R.string.move_to_trash), fg, onClick = onTrashSelected)
                         // What the card's old long-press menu offered, for one item at a time.
@@ -860,24 +967,48 @@ private fun LibraryBody(
                         FocusButton(FocusIcons.star, stringResource(R.string.focus_favorites), active = view == LibraryView.Favorites) { onView(LibraryView.Favorites) }
                     }
                 }
-                SectionHead(stringResource(R.string.focus_folders_section), FocusIcons.plus, stringResource(R.string.focus_folder), onAction = onNewFolder)
-                FolderGrid(editor, root, folders, onFolder, actions)
+                if (searching) {
+                    if (found != null) SearchKinds(found, searchKind, onSearchKind)
+                    Text(
+                        if (found != null && found.left > 0) stringResource(R.string.library_reading, found.left) else stringResource(R.string.search_ink_hint),
+                        color = palette.textDim.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                // A search shows only the folders it finds.
+                if (!searching || folders.isNotEmpty()) {
+                    SectionHead(stringResource(R.string.focus_folders_section), FocusIcons.plus, stringResource(R.string.focus_folder), onAction = onNewFolder)
+                    FolderGrid(editor, root, folders, onFolder, actions)
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle((view as? LibraryView.Folder)?.entry?.name ?: stringResource(R.string.focus_notes_boards), Modifier.weight(1f))
-                    LibraryFilter(editor, all = view == LibraryView.All) { onView(LibraryView.All) }
+                    LibraryFilter(editor, all = view == LibraryView.All && tag == null, tag, onTag) { onTag(null); onView(LibraryView.All) }
                 }
+                tagFilter()
             }
         }
         when {
             boards == null -> item(span = { GridItemSpan(maxLineSpan) }, key = "loading") {
                 Text(stringResource(R.string.loading), color = palette.textDim.toComposeColor())
             }
+            boards.isEmpty() && places.isNotEmpty() -> Unit
             boards.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                Text(stringResource(R.string.focus_no_boards), color = palette.textDim.toComposeColor())
+                Text(emptyText, color = palette.textDim.toComposeColor())
             }
             else -> items(boards, key = { it.documentUri }) { e -> Box(Modifier.animateItem(CARD_FADE_IN, CARD_SLIDE, CARD_FADE_OUT)) { BoardCard(editor, e, actions) } }
         }
-        item(key = "create") {
+        for (kind in SearchKind.entries) {
+            val hits = places[kind].orEmpty()
+            if (hits.isEmpty()) continue
+            val most = if (searchKind == null) SHOWN_TOGETHER else SHOWN_ALONE
+            item(span = { GridItemSpan(maxLineSpan) }, key = "head-$kind") { SectionTitle("${stringResource(kind.heading)} · ${hits.size}", Modifier.padding(top = 16.dp)) }
+            items(hits.take(most), span = { GridItemSpan(maxLineSpan) }) { PlaceHitRow(editor, it, onPlace) }
+            if (hits.size > most) item(span = { GridItemSpan(maxLineSpan) }, key = "more-$kind") {
+                val left = hits.size - most
+                if (searchKind == null) FocusButton(null, stringResource(R.string.search_show_all, hits.size)) { onSearchKind(kind) }
+                else Text(stringResource(R.string.search_more_left, left), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
+            }
+        }
+        if (!searching) item(key = "create") {
             var menu by remember { mutableStateOf(false) }
             Box(Modifier.animateItem(CARD_FADE_IN, CARD_SLIDE, CARD_FADE_OUT)) {
                 CreateCard { menu = true }
@@ -931,7 +1062,7 @@ private fun SectionTitle(title: String, modifier: Modifier) {
 
 /** The notes' filter: every note from every folder, and the order they come in. The button names the order in use. */
 @Composable
-private fun LibraryFilter(editor: Editor, all: Boolean, onAll: () -> Unit) {
+private fun LibraryFilter(editor: Editor, all: Boolean, tag: Tag?, onTag: (Tag?) -> Unit, onAll: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val byName = editor.explorerView.sortKey == ExplorerSortKey.NAME
     fun order(name: Boolean) {
@@ -943,6 +1074,14 @@ private fun LibraryFilter(editor: Editor, all: Boolean, onAll: () -> Unit) {
         FocusButton(AtlasNotesIcons.sort, stringResource(if (byName) R.string.focus_by_name else R.string.focus_by_date)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ChoiceMenuItem(all, onClick = { open = false; onAll() }) { Text(stringResource(R.string.focus_show_all), color = it) }
+            editor.tags.book.tags.forEach { t ->
+                ChoiceMenuItem(t.id == tag?.id, onClick = { open = false; onTag(t) }) { fg ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TagBadge(t)
+                        Text(t.name, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             MenuDivider()
             ChoiceMenuItem(!byName, onClick = { order(false) }) { Text(stringResource(R.string.focus_by_date), color = it) }
             ChoiceMenuItem(byName, onClick = { order(true) }) { Text(stringResource(R.string.focus_by_name), color = it) }
@@ -1039,6 +1178,7 @@ private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
                         listOf(kindLabel(kind), date).filter { it.isNotEmpty() }.joinToString(" · "),
                         color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                    TagPills(editor.tags.book.of(editor.libraryPath(e.documentUri)), Modifier.padding(top = 6.dp))
                 }
                 val starLabel = stringResource(if (favorite) R.string.focus_unfavorite else R.string.focus_favorite)
                 Box(

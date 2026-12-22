@@ -63,4 +63,8 @@ object FocusIcons {
     val copy: ImageVector by lazy { icon("M8 8h13v13H8zM16 8V3H3v13h5") }
     val layout: ImageVector by lazy { icon("M3 4h18v16H3zM3 9h18M8 9v11") }
     val eye: ImageVector by lazy { icon("M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6") }
+    val tag: ImageVector by lazy { icon("M4 4h8l9 9-8 8-9-9zM8 8h.1") }
+    val pin: ImageVector by lazy { icon("M9 3h6l-1 7 4 4H6l4-4zM12 14v7") }
+    val sigma: ImageVector by lazy { icon("M18 7V4H6l7 8-7 8h12v-3") }
+    val link: ImageVector by lazy { icon("M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1.5 1.5M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1.5-1.5") }
 }

@@ -20,8 +20,8 @@ import com.atlasnotes.core.pdf.OutlineNode
 import kotlin.math.roundToInt
 
 /**
- * An export's bookmarks: the source PDF's own, and one per heading of the flow, nested by level
- * and opening at the heading itself. When the file has any, it opens with the bookmarks showing.
+ * An export's bookmarks: the source PDF's own, one per heading of the flow, nested by level
+ * and opening at the heading itself, and the note's. When the file has any, it opens with the bookmarks showing.
  */
 internal object PdfBookmarks {
 
