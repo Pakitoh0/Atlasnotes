@@ -43,7 +43,7 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
             document.displayName?.let { json.put("display_name", it) }
             json.put("dirty", document.dirty)
             meta.write(json)
-        }
+        }.onFailure { android.util.Log.w("atlasnotes.save", "canvas session not written", it) }
     }
 
     /** The stored canvas, or null when there is none or it will not read. */
@@ -55,7 +55,7 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
         document.displayName = json.optString("display_name", "").ifEmpty { null }
         document.dirty = json.optBoolean("dirty", false)
         document
-    }.getOrNull()
+    }.onFailure { android.util.Log.w("atlasnotes.save", "canvas session not read", it) }.getOrNull()
 
     fun clear() {
         runCatching {

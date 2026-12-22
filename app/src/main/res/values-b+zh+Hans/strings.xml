@@ -574,6 +574,9 @@
     <string name="pin_to_top">固定到顶部</string>
     <string name="unpin_from_top">取消固定到顶部</string>
     <string name="err_pin_note">无法固定笔记。</string>
+    <string name="err_save_colours">无法保存颜色。</string>
+    <string name="err_copy_text">无法复制文本。</string>
+    <string name="err_no_app">没有应用可以打开它。</string>
     <string name="pref_backup">备份</string>
     <string name="pref_backup_help">你的笔和工具、工具栏、颜色、主题、手势和手写笔按键、新笔记、画布和表格的默认设置、浏览器视图、导入的字体和代码主题，打包成一个文件，带到另一台设备上。笔记文件夹、固定项、最近项和这台设备的性能设置不会带走。</string>
     <string name="export_settings">导出设置…</string>

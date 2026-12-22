@@ -8,6 +8,7 @@ import com.atlasnotes.core.model.PageSize
 import com.atlasnotes.core.model.PageStyle
 import com.atlasnotes.core.model.Rgba
 import com.atlasnotes.core.util.Paths
+import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
@@ -157,17 +158,18 @@ class InfiniteDocument(
     }
 
     fun removeAll(gone: List<CanvasItem>) {
-        var any = false
-        for (item in gone) {
-            if (!backing.removeRef(item)) continue
+        val at = positionsOf(gone)
+        // One pass over the list however many go: a search per item stalled a big selection.
+        val leaving = Collections.newSetFromMap(IdentityHashMap<CanvasItem, Boolean>(gone.size * 2 + 1))
+        for (item in gone) if (at.containsKey(item)) leaving.add(item)
+        if (leaving.isEmpty()) return
+        backing.removeAll { it in leaving }
+        for (item in leaving) {
             index.remove(item)
             listener?.onItemRemoved(item)
-            any = true
         }
-        if (any) {
-            invalidateDerived()
-            listener?.onOrderChanged()
-        }
+        invalidateDerived()
+        listener?.onOrderChanged()
     }
 
     /**
@@ -245,7 +247,7 @@ class InfiniteDocument(
     internal fun restoreAll(splits: List<SplitCanvasItems.Split>) {
         val fragments = IdentityHashMap<CanvasItem, Unit>()
         for (split in splits) for (fragment in split.fragments) fragments[fragment] = Unit
-        val present = orderMap()
+        val present = positionsOf(splits.map { it.original })
         val missing = splits.filter { !present.containsKey(it.original) }
         val next = ArrayList<CanvasItem>(backing.size + missing.size)
         var m = 0

@@ -179,4 +179,44 @@ class CanvasCommandsTest {
         assertTrue(!history.canRedo)
         assertEquals(listOf(b), doc.items)
     }
+
+    @Test fun aHugeSelectionErasesAndComesBackInOnePassPerStep() {
+        val doc = InfiniteDocument()
+        val all = List(40_000) { boxAt((it % 200) * 20.0, (it / 200) * 20.0) }
+        doc.addAll(all)
+        val gone = all.filterIndexed { i, _ -> i % 2 == 0 }
+        val started = System.nanoTime()
+        val erase = EraseCanvasItems.capture(doc, gone)
+        erase.redo()
+        assertEquals(20_000, doc.itemCount)
+        erase.undo()
+        assertTrue(sameOrder(all, doc.items))
+        val paste = AddCanvasItems(doc, gone)
+        paste.undo()
+        assertEquals(20_000, doc.itemCount)
+        paste.redo()
+        assertEquals(40_000, doc.itemCount)
+        assertEquals(40_000, doc.index.size)
+        // Con una búsqueda por elemento eran 20.000 × 40.000 pasos en cada operación.
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
+    }
+
+    @Test fun eraseUndoTellsTheRendererOnceThatTheOrderChanged() {
+        val doc = InfiniteDocument()
+        val all = List(6) { boxAt(it * 20.0, 0.0) }
+        doc.addAll(all)
+        val erase = EraseCanvasItems.capture(doc, all.take(4))
+        erase.redo()
+        var added = 0
+        var orders = 0
+        doc.listener = object : InfiniteDocument.Listener {
+            override fun onItemAdded(item: com.atlasnotes.core.model.CanvasItem) { added++ }
+            override fun onOrderChanged() { orders++ }
+        }
+        erase.undo()
+        assertEquals(4, added)
+        assertEquals(1, orders)
+        erase.undo()
+        assertEquals(6, doc.itemCount)
+    }
 }

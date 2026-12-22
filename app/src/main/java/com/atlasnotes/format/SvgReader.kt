@@ -44,6 +44,7 @@ object SvgReader {
      * named as unsupported and left out, which is what keeps this parser testable off-device.
      */
     fun parse(bytes: ByteArray, glyphs: GlyphOutliner? = null): VectorScene {
+        if (xmlTooDeep(bytes)) return VectorScene.EMPTY
         val root = runCatching {
             DocumentBuilderFactory.newInstance()
                 .apply {
@@ -69,6 +70,7 @@ object SvgReader {
         private val css = CssRules()
         private var used = 0
         private var useDepth = 0
+        private var walkDepth = 0
 
         // The document box, which percentage lengths in user space resolve against.
         private var width = DEFAULT_SIZE
@@ -122,13 +124,20 @@ object SvgReader {
         }
 
         private fun walk(el: Element, parentCtm: Affine, parentStyle: Style) {
+            // Each `use` can add a whole file's nesting on top of its own, so the sum has a cap too.
+            if (walkDepth >= MAX_WALK_DEPTH) {
+                skipped.add("deeply nested use")
+                return
+            }
+            walkDepth++
             for (child in children(el)) {
                 if (paths.size >= MAX_PATHS) {
                     skipped.add("more than $MAX_PATHS paths")
-                    return
+                    break
                 }
                 visit(child, parentCtm, parentStyle)
             }
+            walkDepth--
         }
 
         private fun visit(el: Element, parentCtm: Affine, parentStyle: Style) {
@@ -991,6 +1000,9 @@ object SvgReader {
     private const val MAX_USE_EXPANSIONS = 20000
 
     private const val MAX_USE_DEPTH = 32
+
+    /** Deepest the drawing walk goes, groups and `use` together. */
+    private const val MAX_WALK_DEPTH = 512
 
     /** How far a gradient's `href` chain is followed for its stops and attributes. */
     private const val MAX_HREF_HOPS = 8

@@ -52,7 +52,8 @@ class AddCanvasItems(
     private val items: List<CanvasItem>,
 ) : Command {
     override fun redo() {
-        for (item in items) if (!doc.containsRef(item)) doc.add(item)
+        val present = doc.positionsOf(items)
+        doc.addAll(items.filter { !present.containsKey(it) })
     }
 
     override fun undo() {
@@ -69,23 +70,24 @@ class AddCanvasItems(
  */
 class EraseCanvasItems private constructor(
     private val doc: InfiniteDocument,
-    private val slots: List<Pair<Int, CanvasItem>>,
+    private val slots: List<SplitCanvasItems.Split>,
 ) : Command {
     override fun redo() {
-        doc.removeAll(slots.map { it.second })
+        doc.removeAll(slots.map { it.original })
     }
 
     override fun undo() {
-        for ((at, item) in slots) if (!doc.containsRef(item)) doc.add(at, item)
+        doc.restoreAll(slots)
     }
 
     companion object {
         /** Capture [items]' z slots. Call **before** removing them from [doc]. */
         fun capture(doc: InfiniteDocument, items: List<CanvasItem>): EraseCanvasItems {
+            val at = doc.positionsOf(items)
+            // An erased item is a split that left no fragments.
             val slots = items
-                .map { doc.indexOfRef(it) to it }
-                .filter { it.first >= 0 }
-                .sortedBy { it.first }
+                .mapNotNull { item -> at[item]?.let { SplitCanvasItems.Split(it, item, emptyList()) } }
+                .sortedBy { it.at }
             return EraseCanvasItems(doc, slots)
         }
     }

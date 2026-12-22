@@ -38,7 +38,8 @@ internal class DualSession(
     private var sentAccepted = -1L
     @Volatile private var touching = false
     private var wet: Stroke? = null
-    private var dirty = true
+    /** La UI lo marca con cada cambio; el trabajador, cuando a la tinta le quedan ciclos por mandar. */
+    @Volatile private var dirty = true
 
     // Lo que se ve en la tablet: el último rectángulo enviado y desde cuándo está quieto.
     private var sentView: Rect? = null
@@ -73,14 +74,6 @@ internal class DualSession(
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             task.run()
         }, "AtlasNotes-DualBg").apply { isDaemon = true }
-    }
-
-    // MEDIDA TEMPORAL: tiempos del fondo en logcat (adb logcat -s AtlasDualPerf). Quitar tras medir.
-    @Volatile private var lastQueued = 0L
-    private fun perf(msg: String) { android.util.Log.d("AtlasDualPerf", msg) }
-    private inline fun <T> timed(what: String, block: () -> T): T {
-        val t = android.os.SystemClock.elapsedRealtime()
-        return block().also { perf("$what ${android.os.SystemClock.elapsedRealtime() - t}ms") }
     }
 
     private enum class Stage { KEY, CONNECT, TLS, HELLO, RUNNING }
@@ -127,7 +120,8 @@ internal class DualSession(
 
     /** Lo que ha cambiado desde el último ciclo. En la UI: lee el documento y la vista. */
     private class Cycle(
-        val delta: DualSync.Delta?,
+        /** Compara la tinta con lo enviado; se llama fuera de la UI. */
+        val ink: (() -> DualSync.Delta)?,
         val accepted: Long,
         val force: Boolean,
         val view: Rect?,
@@ -162,7 +156,7 @@ internal class DualSession(
             scope = now2
             dirty = true
         }
-        var delta: DualSync.Delta? = null
+        var ink: (() -> DualSync.Delta)? = null
         var force = false
         if (dirty || accepted != sentAccepted) {
             dirty = false
@@ -171,16 +165,14 @@ internal class DualSession(
                 backdrop = key
                 backdropAt = now
             }
-            val diffStart = System.nanoTime() // MEDIDA TEMPORAL
-            delta = sync.diffPlaced(board.strokes(), wet?.let(DualSync::Placed))
-            val diffUs = (System.nanoTime() - diffStart) / 1000
-            if (diffUs > 2000) perf("ink diff ${diffUs}us in ui")
-            if (delta.pending) dirty = true
+            val strokes = board.strokes()
+            val top = wet?.let(DualSync::Placed)
+            ink = { sync.diffPlaced(strokes(), top).also { if (it.pending) dirty = true } }
             force = accepted != sentAccepted
             sentAccepted = accepted
         }
         val still = !touching && now - viewAt >= SETTLE_MS
-        return Cycle(delta, accepted, force, view, backgroundJob(shown, now), still, pdf, pages)
+        return Cycle(ink, accepted, force, view, backgroundJob(shown, now), still, pdf, pages)
     }
 
     /**
@@ -242,14 +234,12 @@ internal class DualSession(
     private fun paintPage(index: Int, page: Rect, key: Long): (() -> Unit)? {
         val res = pageRes(page)
         if (!res.isFinite() || res <= 0.0) return null
-        val prep = android.os.SystemClock.elapsedRealtime() // MEDIDA TEMPORAL
         val draw = board.background(page, res)
-        perf("page $index prepare ui=${android.os.SystemClock.elapsedRealtime() - prep}ms res=${"%.3f".format(res)} px=${(page.w * res).toInt()}x${(page.h * res).toInt()}")
         pageSent[index] = key
         bgStarted = true
         val id = ++bgId
         val box = "[${page.left},${page.top},${page.right},${page.bottom}]"
-        return { encode(timed("draw page $index id=$id") { draw() }, id, box, 0L, quick = false, page = index) }
+        return { encode(draw(), id, box, 0L, quick = false, page = index) }
     }
 
     /** Prepara en la UI el pintado de [shown] con su margen; el trabajo codifica y encola fuera de ella. */
@@ -259,11 +249,8 @@ internal class DualSession(
         var res = minOf(win[0] / shown.w, win[1] / shown.h, MAX_RES)
         res = minOf(res, MAX_SIDE / area.w, MAX_SIDE / area.h, kotlin.math.sqrt(MAX_PIXELS / (area.w * area.h)))
         if (!res.isFinite() || res <= 0.0) return null
-        val prep = android.os.SystemClock.elapsedRealtime() // MEDIDA TEMPORAL (AtlasDualPerf)
         val quick = if (preview) board.background(area, res / PREVIEW_SCALE) else null
         val sharp = board.background(area, res)
-        perf("prepare ui=${android.os.SystemClock.elapsedRealtime() - prep}ms preview=$preview res=${"%.3f".format(res)} area=${area.w.toInt()}x${area.h.toInt()} px=${(area.w * res).toInt()}x${(area.h * res).toInt()}")
-        val queuedAt = android.os.SystemClock.elapsedRealtime()
         val generation = backdrop
         bgStarted = true
         sent.add(Sent(area, shown.w, generation))
@@ -272,16 +259,14 @@ internal class DualSession(
         val sharpId = ++bgId
         val box = "[${area.left},${area.top},${area.right},${area.bottom}]"
         return {
-            perf("job start wait=${android.os.SystemClock.elapsedRealtime() - queuedAt}ms")
-            if (quick != null) encode(timed("draw preview id=$quickId") { quick() }, quickId, box, generation, quick = true)
-            encode(timed("draw sharp id=$sharpId") { sharp() }, sharpId, box, generation, quick = false)
+            if (quick != null) encode(quick(), quickId, box, generation, quick = true)
+            encode(sharp(), sharpId, box, generation, quick = false)
         }
     }
 
     /** En el pintor: comprime [bitmap] y pone sus trozos en la cola de salida. */
     private fun encode(bitmap: android.graphics.Bitmap?, id: Long, box: String, generation: Long, quick: Boolean, page: Int? = null) {
         if (bitmap == null) return
-        val packStart = android.os.SystemClock.elapsedRealtime() // MEDIDA TEMPORAL
         // WebP con pérdida pesa bastante menos que JPEG con la misma nitidez; Android 11 en adelante.
         // Las páginas enteras van en JPEG: WebP tardaba ~190 ms por página en comprimir y JPEG unas pocas decenas.
         val webp = page == null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
@@ -297,8 +282,6 @@ internal class DualSession(
         val data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
         val parts = (data.length + CHUNK - 1) / CHUNK
         val type = if (webp) "webp" else "jpeg"
-        perf("pack id=$id quick=$quick ${bitmap.width}x${bitmap.height} -> ${bytes.size}B $type parts=$parts in ${android.os.SystemClock.elapsedRealtime() - packStart}ms")
-        lastQueued = android.os.SystemClock.elapsedRealtime()
         // La generación viaja sin signo: el daemon la lee como u64.
         val g = java.lang.Long.toUnsignedString(generation)
         for (i in 0 until parts) {
@@ -430,16 +413,12 @@ internal class DualSession(
                                 runCatching { done.get() }
                             }
                             val frames = ArrayList<String>()
-                            cycle.delta?.let { frames.addAll(DualSync.frames(it, edit, cycle.accepted, cycle.force)) }
+                            cycle.ink?.let { frames.addAll(DualSync.frames(it(), edit, cycle.accepted, cycle.force)) }
                             cycle.view?.let { v -> frames.add("""{"v":2,"view":[${v.left},${v.top},${v.right},${v.bottom}],"pdf":${cycle.pdf},"pages":${cycle.pages},"doc":"${board.kind}"}""") }
                             // El fondo, a trozos: dos por ciclo para que la tinta no espere; en ráfaga si no hay tinta.
                             // Con el lápiz o el dedo encima, o la vista moviéndose, el fondo espera: sin tirones.
                             val burst = if (!cycle.still) 0 else if (frames.isEmpty()) BURST else 2
                             repeat(burst) { outgoing.pollFirst()?.let(frames::add) }
-                            if (lastQueued != 0L && outgoing.isEmpty()) {
-                                perf("queue drained ${android.os.SystemClock.elapsedRealtime() - lastQueued}ms after last pack")
-                                lastQueued = 0L
-                            }
                             if (frames.isEmpty()) frames.add("{}")
                             for (frame in frames) {
                                 if (closed) break

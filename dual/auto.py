@@ -51,6 +51,15 @@ def reply(folder, content):
     run(*APP, "sh", "-c", f"'cd {folder} && cat > pending && mv pending reply'", data=content)
 
 
+def send_code(folder, code):
+    """El código de conexión. Antes de Android 11 otras apps podrían leer la carpeta: va en una
+    difusión que la app solo acepta del usuario shell. Por stdin, para que no salga en `ps`."""
+    if int(run(*APP, "getprop", "ro.build.version.sdk")) >= 30:
+        return reply(folder, code)
+    run(*APP, "sh", data=b"am broadcast -p %s -a com.atlasnotes.dual.REPLY --es id %s --es code %s\n"
+        % (PACKAGE.encode(), folder.rsplit("/", 1)[1].encode(), code))
+
+
 def remove_mapping(port):
     mappings = run(*DEVICE, "reverse", "--list").decode().splitlines()
     if any(line.split()[-2:] == [SOCKET, port] for line in mappings):
@@ -71,7 +80,7 @@ def session(folder, events):
         tablet, web = server.stdout.readline(128).split()
         run(*DEVICE, "reverse", "--no-rebind", SOCKET, port)
         try:
-            reply(folder, tablet)
+            send_code(folder, tablet)
             with child("/usr/bin/node", ROOT / "auto.cjs", *sys.argv[1:], stdin=sp.PIPE, stdout=sp.PIPE if TEST_LINK else None) as browser:
                 browser.stdin.write(web)
                 browser.stdin.close()

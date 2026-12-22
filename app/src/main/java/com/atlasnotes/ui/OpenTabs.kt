@@ -386,6 +386,8 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** The tabs off screen over the budget are unloaded, least recently used first; one that would lose edits is asked about, while the app is on screen. */
     private fun fitBudget() {
+        // Android 14 and later no longer warn a running app, so each change of tab asks.
+        if (app.memoryShort()) trim()
         if (unloadAsk != null) return
         val lru = strip.leastRecent().filter { tabs[it]?.parked != null }
         val pick = TabBudget.unload(

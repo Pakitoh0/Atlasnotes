@@ -789,7 +789,9 @@ class DocumentCodec(
         pdfDir: File? = null,
         imageDir: File? = null,
         timing: ReadTiming? = null,
-    ): Document {
+    ): Document = TempFiles().dropIfFails { read(input, pdfDir, imageDir, timing, it) }
+
+    private fun read(input: InputStream, pdfDir: File?, imageDir: File?, timing: ReadTiming?, temps: TempFiles): Document {
         var manifest: ParsedManifest? = null
         var flowBytes: ByteArray? = null
         var markupBytes: ByteArray? = null
@@ -822,7 +824,7 @@ class DocumentCodec(
                         // Never slurp the PDF into memory: stream it to disk (or skip it).
                         if (pdfDir != null) {
                             val started = System.nanoTime()
-                            val f = File.createTempFile("src", ".pdf", pdfDir)
+                            val f = temps.create("src", ".pdf", pdfDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             pdfFile = f
                             timing?.assetsMs += (System.nanoTime() - started) / 1_000_000L
@@ -832,7 +834,7 @@ class DocumentCodec(
                         // load all their encoded bytes into the heap at once.
                         if (imageDir != null) {
                             val started = System.nanoTime()
-                            val f = File.createTempFile("img", null, imageDir)
+                            val f = temps.create("img", null, imageDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             imageFiles[name] = f
                             timing?.assetsMs += (System.nanoTime() - started) / 1_000_000L
@@ -841,7 +843,7 @@ class DocumentCodec(
                         // A recording streams to disk beside the images; it is played from the file.
                         if (imageDir != null) {
                             val started = System.nanoTime()
-                            val f = File.createTempFile("aud", null, imageDir)
+                            val f = temps.create("aud", null, imageDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             audioFiles[name] = f
                             timing?.assetsMs += (System.nanoTime() - started) / 1_000_000L
@@ -850,12 +852,14 @@ class DocumentCodec(
                         // A packaged template goes to disk like an image, so its pictures never sit in the heap.
                         val key = name.substring(TEMPLATE_ASSET.length, name.length - TEMPLATE_EXT.length)
                         if (imageDir != null && TEMPLATE_KEY.matches(key)) {
-                            val f = File.createTempFile("tpl", TEMPLATE_EXT, imageDir)
+                            val f = temps.create("tpl", TEMPLATE_EXT, imageDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             packages[key] = f
                         }
                     } else if (name == FlowXml.ENTRY_NAME) {
-                        flowBytes = zis.readBytes()
+                        // Refused rather than opened without its text, which the next save would then erase.
+                        flowBytes = readAtMost(zis, FlowXml.MAX_BYTES)?.takeUnless { xmlTooDeep(it) }
+                            ?: throw XNoteFormatException(NOT_XNOTE)
                     } else if (name == MarkupsXfdf.ENTRY_NAME) {
                         markupBytes = readAtMost(zis, MarkupsXfdf.MAX_BYTES)
                     } else if (name.startsWith(TEMPLATE_DIR) && name.endsWith(TEMPLATE_EXT)) {
@@ -2040,6 +2044,24 @@ class DocumentCodec(
 
 /** What the explorer shows about a note without loading it. */
 class NotePeek(val pages: Int, val hasPdf: Boolean, val created: Long?)
+
+/** The files a read has put on disk so far, which its caller only comes to own if the read finishes. */
+internal class TempFiles {
+    private val made = ArrayList<File>()
+
+    fun create(prefix: String, suffix: String?, dir: File): File = File.createTempFile(prefix, suffix, dir).also { made += it }
+
+    inline fun <T> dropIfFails(read: (TempFiles) -> T): T = try {
+        read(this)
+    } catch (e: Throwable) {
+        drop()
+        throw e
+    }
+
+    fun drop() {
+        for (f in made) f.delete()
+    }
+}
 
 /** Up to [limit] bytes of [input], or null when it holds more (the rest is left unread). */
 private fun readAtMost(input: InputStream, limit: Int): ByteArray? {

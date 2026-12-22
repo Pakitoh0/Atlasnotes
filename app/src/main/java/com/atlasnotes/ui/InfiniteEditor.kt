@@ -715,8 +715,11 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     override fun pasteClipboardImageAt(content: Pt) {
         kotlin.concurrent.thread(name = "atlasnotes-clip-read", isDaemon = true) {
-            val bytes = com.atlasnotes.platform.SystemClipboard.imageBytes(appContext) ?: return@thread
-            mainHandler.post { insertImage(bytes, content) }
+            val bytes = com.atlasnotes.platform.SystemClipboard.imageBytes(appContext)
+            mainHandler.post {
+                if (bytes != null) insertImage(content) { bytes }
+                else onMessage?.invoke(appContext.getString(R.string.err_clipboard_no_image), null)
+            }
         }
     }
 
@@ -2043,20 +2046,26 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      * written to a file and the item keeps only that path, so a canvas full of photographs never
      * holds their pixels: each is decoded when drawn, at the size the screen can show.
      */
-    fun insertImage(bytes: ByteArray, atContent: com.atlasnotes.core.geometry.Pt? = null): Boolean {
-        val dir = imageDir ?: return false
-        val file = runCatching {
-            java.io.File.createTempFile("img", null, dir).apply { writeBytes(bytes) }
-        }.getOrNull()
-        val size = file?.let { imageCodec.probeFile(it.path) }
-        if (file == null || size == null || size.width <= 0 || size.height <= 0) {
-            file?.delete()
-            return false
+    fun insertImage(atContent: com.atlasnotes.core.geometry.Pt?, read: () -> ByteArray?) {
+        val dir = imageDir ?: return
+        val doc = document
+        kotlin.concurrent.thread(name = "atlasnotes-image-read", isDaemon = true) {
+            val image = com.atlasnotes.platform.StoredImage.copy(dir, imageCodec, read)
+            mainHandler.post {
+                if (image != null && document === doc) {
+                    placeImage(image, atContent)
+                } else {
+                    image?.file?.delete()
+                    onMessage?.invoke(appContext.getString(R.string.err_read_image), null)
+                }
+            }
         }
+    }
+
+    private fun placeImage(image: com.atlasnotes.platform.StoredImage, atContent: com.atlasnotes.core.geometry.Pt?) {
         // Land it at a comfortable size for the current view rather than at its pixel size, which
         // on an unbounded canvas would be arbitrary.
-        val turn = com.atlasnotes.platform.ImageDecoder.exifTurn(file.path)
-        val (iw, ih) = if (turn % 180 != 0) size.height to size.width else size.width to size.height
+        val (iw, ih) = if (image.turn % 180 != 0) image.height to image.width else image.width to image.height
         val visible = viewport.visibleContentRect()
         val maxW = visible.w * 0.6
         val maxH = visible.h * 0.6
@@ -2065,8 +2074,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         val h = ih * scale
         val centre = atContent ?: viewport.centerContent
         val rect = Rect(centre.x - w / 2.0, centre.y - h / 2.0, w, h)
-        commitItem(ImageItem(ImageData(file, size.width, size.height), rect, orientation = turn))
-        return true
+        commitItem(ImageItem(ImageData(image.file, image.width, image.height), rect, orientation = image.turn))
     }
 
     /** Place [audio] as a pill in the middle of the view, sized for this zoom, selected so it can be dragged at once. */

@@ -65,10 +65,11 @@ fun AboutPane() {
         }.getOrDefault("")
     }
 
+    val noApp = androidx.compose.ui.res.stringResource(R.string.err_no_app)
     fun open(url: String) {
         runCatching {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        }.onFailure { Toast.makeText(ctx, noApp, Toast.LENGTH_SHORT).show() }
     }
 
     Column(

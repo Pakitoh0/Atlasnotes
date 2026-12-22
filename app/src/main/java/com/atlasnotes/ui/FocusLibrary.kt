@@ -230,7 +230,10 @@ internal fun FocusLibrary(
     }
     fun toggleFavorite(e: BrowseEntry) {
         val on = !editor.isNotePinned(e.documentUri)
-        scope.launch { withContext(Dispatchers.IO) { editor.setNotePinned(e.documentUri, on) } }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { editor.setNotePinned(e.documentUri, on) }
+            if (!ok) editor.message = res.getString(R.string.err_pin_note)
+        }
     }
     fun removeMany(items: List<BrowseEntry>) {
         if (prefs.trashDays == 0) { deletingMany = items; return }

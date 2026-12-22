@@ -57,23 +57,30 @@ object PathFlattener {
         return out
     }
 
+    /** A stack of its own, as [com.atlasnotes.core.stroke.StrokeSimplify] keeps: the splits can go as deep as there are points. */
     private fun rdp(points: List<Pt>, keep: BooleanArray, first: Int, last: Int, tolerance: Double) {
-        if (last <= first + 1) return
-        val a = points[first]
-        val b = points[last]
-        var worst = -1
-        var worstDist = tolerance
-        for (i in first + 1 until last) {
-            val d = distanceToSegment(points[i], a, b)
-            if (d > worstDist) {
-                worstDist = d
-                worst = i
+        val stack = ArrayDeque<Int>()
+        stack.addLast(first)
+        stack.addLast(last)
+        while (stack.isNotEmpty()) {
+            val to = stack.removeLast()
+            val from = stack.removeLast()
+            var worst = -1
+            var worstDist = tolerance
+            for (i in from + 1 until to) {
+                val d = distanceToSegment(points[i], points[from], points[to])
+                if (d > worstDist) {
+                    worstDist = d
+                    worst = i
+                }
             }
+            if (worst < 0) continue
+            keep[worst] = true
+            stack.addLast(from)
+            stack.addLast(worst)
+            stack.addLast(worst)
+            stack.addLast(to)
         }
-        if (worst < 0) return
-        keep[worst] = true
-        rdp(points, keep, first, worst, tolerance)
-        rdp(points, keep, worst, last, tolerance)
     }
 
     private fun distanceToSegment(p: Pt, a: Pt, b: Pt): Double {

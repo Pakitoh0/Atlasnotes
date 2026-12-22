@@ -37,8 +37,8 @@ class JsonStore(private val file: File) {
                 file.delete()
                 tmp.renameTo(file)
             }
-        } catch (_: Exception) {
-            // ignore — settings persistence is best-effort
+        } catch (e: Exception) {
+            android.util.Log.w("atlasnotes.save", "${file.name} not written", e) // best-effort
         }
     }
 

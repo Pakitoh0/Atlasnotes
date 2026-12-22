@@ -313,8 +313,12 @@ object FlowXml {
 
     // --- read ---
 
-    /** Populate [flow] from [bytes]; malformed XML leaves it untouched (loads empty). */
+    /** Most of a note's text ever read. A real one is a few MB at the very most, and the DOM takes several times this. */
+    const val MAX_BYTES = 64 * 1024 * 1024
+
+    /** Populate [flow] from [bytes]; malformed or absurdly nested XML leaves it untouched (loads empty). */
     fun readInto(flow: TextFlow, bytes: ByteArray) {
+        if (xmlTooDeep(bytes)) return
         val root = try {
             DocumentBuilderFactory.newInstance()
                 .apply { isNamespaceAware = true }
@@ -391,6 +395,9 @@ object FlowXml {
         val tableWidths = HashMap<String, Double>()
         val colWidths = HashMap<String, Double>()
         val rowHeights = HashMap<String, Double>()
+
+        /** Repeated spaces the text may still ask for: a few bytes can name billions of them. */
+        var spaces = MAX_SPACES
     }
 
     /** Paragraphs in document order (nested ones after their parent, as ever); tables become grids. */
@@ -400,7 +407,7 @@ object FlowXml {
             if (child is Element) {
                 when (child.localName ?: child.nodeName) {
                     "p" -> {
-                        val para = parseParagraph(child, styles.chars, styles.paras)
+                        val para = parseParagraph(child, styles)
                         attr(child, "quote")?.let { styles.quotes[para] = it to CalloutKind.fromId(attr(child, "callout")) }
                         out.add(para)
                         readBlocks(child, styles, out)
@@ -485,7 +492,7 @@ object FlowXml {
 
     /** A cell's paragraphs, a nested table's text flattened in; never empty. */
     private fun cellParagraphs(cell: Element, styles: Styles): List<Paragraph> {
-        val out = descendants(cell, "p").map { parseParagraph(it, styles.chars, styles.paras) }
+        val out = descendants(cell, "p").map { parseParagraph(it, styles) }
         return out.ifEmpty { listOf(Paragraph()) }
     }
 
@@ -532,12 +539,8 @@ object FlowXml {
         return ParaProps(align, indent.coerceIn(0, Paragraph.MAX_INDENT), attr(props, "break-before") == "page")
     }
 
-    private fun parseParagraph(
-        p: Element,
-        charStyles: Map<String, CharStyle>,
-        paraStyles: Map<String, ParaProps>,
-    ): Paragraph {
-        val props = paraStyles[attr(p, "style-name")] ?: ParaProps.PLAIN
+    private fun parseParagraph(p: Element, styles: Styles): Paragraph {
+        val props = styles.paras[attr(p, "style-name")] ?: ParaProps.PLAIN
         val para = Paragraph(
             align = props.align,
             indent = props.indent,
@@ -553,7 +556,7 @@ object FlowXml {
                 ?.let { attr(it, "start-value")?.toIntOrNull() },
         )
         if (para.list != ListKind.ORDERED) para.listStart = null
-        collectRuns(p, CharStyle.DEFAULT, charStyles, para.runs)
+        collectRuns(p, CharStyle.DEFAULT, styles, para.runs)
         // The size written on a heading's text is for older readers; the level sizes it here.
         if (para.headingLevel > 0) for (run in para.runs) run.style = run.style.copy(sizePt = null)
         mergeAdjacent(para.runs)
@@ -563,7 +566,7 @@ object FlowXml {
     private fun collectRuns(
         node: Element,
         style: CharStyle,
-        charStyles: Map<String, CharStyle>,
+        styles: Styles,
         out: MutableList<Run>,
     ) {
         var child = node.firstChild
@@ -574,19 +577,23 @@ object FlowXml {
                 child is Element -> when (child.localName ?: child.nodeName) {
                     "span" -> collectRuns(
                         child,
-                        charStyles[attr(child, "style-name")]?.copy(link = style.link) ?: style,
-                        charStyles,
+                        styles.chars[attr(child, "style-name")]?.copy(link = style.link) ?: style,
+                        styles,
                         out,
                     )
                     "a" -> collectRuns(
                         child,
                         style.copy(link = attr(child, "href")?.trim()?.takeIf { it.isNotEmpty() }),
-                        charStyles,
+                        styles,
                         out,
                     )
-                    "s" -> appendText(out, " ".repeat(attr(child, "c")?.toIntOrNull() ?: 1), style)
+                    "s" -> {
+                        val n = (attr(child, "c")?.toIntOrNull() ?: 1).coerceIn(0, styles.spaces)
+                        styles.spaces -= n
+                        appendText(out, " ".repeat(n), style)
+                    }
                     "tab" -> appendText(out, "\t", style)
-                    else -> collectRuns(child, style, charStyles, out)
+                    else -> collectRuns(child, style, styles, out)
                 }
             }
             child = child.nextSibling
@@ -663,4 +670,7 @@ object FlowXml {
 
     /** Repeated rows/columns in a foreign file are expanded at most this many times. */
     private const val MAX_REPEAT = 64
+
+    /** Repeated spaces expanded across one whole text. */
+    private const val MAX_SPACES = 1_000_000
 }
