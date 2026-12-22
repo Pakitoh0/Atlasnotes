@@ -17,7 +17,9 @@ import java.util.IdentityHashMap
  * A stroke changed in place (moved, restyled, the wet stroke growing) no longer matches its
  * signature and is sent again under a fresh id.
  *
- * Pure Kotlin on purpose: the session calls [diff] on the UI thread and [frames] off it.
+ * Pure Kotlin on purpose, and all of it runs off the UI thread, over a list of strokes copied on
+ * it. The strokes themselves may be edited meanwhile: each read takes one consistent state of a
+ * stroke, and the edit marks the board changed, so the next cycle sends what this one missed.
  */
 internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
 
@@ -131,14 +133,15 @@ internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
         /** The daemon's own cap on a browser width. */
         private const val MAX_WIDTH = 120.0
 
-        private fun points(s: Stroke, m: DoubleArray?) = DoubleArray(s.sampleCount * 2) {
-            val x = s.xAt(it / 2)
-            val y = s.yAt(it / 2)
-            when {
-                m == null -> if (it % 2 == 0) x else y
-                it % 2 == 0 -> m[0] * x + m[2] * y + m[4]
-                else -> m[1] * x + m[3] * y + m[5]
+        private fun points(s: Stroke, m: DoubleArray?): DoubleArray {
+            val out = s.positions()
+            if (m != null) for (i in out.indices step 2) {
+                val x = out[i]
+                val y = out[i + 1]
+                out[i] = m[0] * x + m[2] * y + m[4]
+                out[i + 1] = m[1] * x + m[3] * y + m[5]
             }
+            return out
         }
 
         /** Cheap fingerprint of what the computer draws of [s]: a change means "send it again". */
@@ -146,16 +149,9 @@ internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
             var h = s.tool.ordinal.toLong()
             fun mix(v: Long) { h = h * 1_000_003L xor v }
             map?.forEach { mix(it.toRawBits()) }
-            mix(s.sampleCount.toLong())
+            mix(s.positionsHash())
             mix(s.config.baseWidth.toRawBits())
             mix(s.renderColor.toArgb().toLong())
-            val n = s.sampleCount
-            if (n > 0) {
-                for (i in intArrayOf(0, n / 2, n - 1)) {
-                    mix(s.xAt(i).toRawBits())
-                    mix(s.yAt(i).toRawBits())
-                }
-            }
             return h
         }
 

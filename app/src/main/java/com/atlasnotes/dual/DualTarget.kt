@@ -3,6 +3,7 @@ package com.atlasnotes.dual
 import android.graphics.Bitmap
 import com.atlasnotes.core.geometry.Pt
 import com.atlasnotes.core.geometry.Rect
+import com.atlasnotes.core.model.CanvasItem
 import com.atlasnotes.core.model.Stroke
 import com.atlasnotes.ui.Editor
 import com.atlasnotes.ui.InfiniteEditor
@@ -64,20 +65,26 @@ internal class DualTarget private constructor(
         return h * 31 + state.rotationDeg
     }
 
-    /** La tinta compartida, ya situada en el espacio compartido. */
-    fun strokes(): List<DualSync.Placed> {
-        if (canvas != null) return canvas.document.items.mapNotNull { (it as? Stroke)?.let(DualSync::Placed) }
+    /**
+     * La tinta compartida, ya situada en el espacio compartido. En la UI solo se copian las listas;
+     * lo que devuelve, que las recorre, es para llamarlo fuera de ella.
+     */
+    fun strokes(): () -> List<DualSync.Placed> {
+        if (canvas != null) {
+            val items = ArrayList(canvas.document.items)
+            return { items.mapNotNull { (it as? Stroke)?.let { s -> DualSync.Placed(s) } } }
+        }
         val state = note!!.state
-        val out = ArrayList<DualSync.Placed>()
+        val shared = ArrayList<Pair<List<CanvasItem>, DoubleArray>>()
         for (i in pages()) {
             val page = state.document.pages.getOrNull(i) ?: continue
             val o = state.fromPageSpace(i, Pt(0.0, 0.0))
             val ex = state.fromPageSpace(i, Pt(1.0, 0.0))
             val ey = state.fromPageSpace(i, Pt(0.0, 1.0))
             val map = doubleArrayOf(ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y)
-            for (item in page.items) if (item is Stroke) out.add(DualSync.Placed(item, map))
+            shared.add(ArrayList(page.items) to map)
         }
-        return out
+        return { shared.flatMap { (items, map) -> items.mapNotNull { (it as? Stroke)?.let { s -> DualSync.Placed(s, map) } } } }
     }
 
     /** Huella de lo que no es tinta en lo compartido: si cambia, hay que repintar el fondo. */

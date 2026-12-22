@@ -21,7 +21,10 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * The upload has to happen with the context current, so a finished decode is queued and picked up
  * at the start of the next frame.
  */
-class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
+class TextureCache(
+    private val budgetBytes: Long = DEFAULT_BUDGET_BYTES,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
 
     private class Entry(
         val texture: Int,
@@ -40,6 +43,12 @@ class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
     private val ready = ConcurrentLinkedQueue<Pending>()
     private val decoding = IdentityHashMap<ImageData, Int>()
 
+    /** Images whose last decode failed (short of memory, a file not readable just then), waiting to be tried again. */
+    private val failures = IdentityHashMap<ImageData, Failure>()
+    private val failed = ConcurrentLinkedQueue<Pair<ImageData, Long>>()
+
+    private class Failure(val times: Int, val retryAt: Long)
+
     private var contextGen = -1
     private var frame = 0L
 
@@ -54,17 +63,21 @@ class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
         contextGen = gen
         entries.clear()
         decoding.clear()
+        failures.clear()
+        failed.clear()
         while (true) (ready.poll() ?: break).bitmap.recycle()
         residentBytes = 0
     }
 
     /** Take in whatever finished decoding since the last frame. Call with the context current.
-     *  True when some image now has a different texture, so whatever cached it is stale. */
+     *  True when some image now has a different texture, or is due another try after failing, so
+     *  whatever cached it is stale. */
     fun uploadPending(): Boolean {
-        var changed = false
+        var changed = retryFailed()
         while (true) {
             val next = ready.poll() ?: return changed
             decoding.remove(next.image)
+            failures.remove(next.image)
             if (next.bitmap.isRecycled) continue
             val existing = entries.remove(next.image)
             if (existing != null) {
@@ -85,6 +98,24 @@ class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
             next.bitmap.recycle()
             changed = true
         }
+    }
+
+    /**
+     * Files the decodes that failed and frees those whose wait is over, so [textureFor] asks again;
+     * true when it freed any. Each failure waits twice as long as the one before: a file that will
+     * never read must not cost a decode a frame. The wait is only looked at when a frame is drawn.
+     */
+    private fun retryFailed(): Boolean {
+        val now = clock()
+        while (true) {
+            val (image, at) = failed.poll() ?: break
+            val times = (failures[image]?.times ?: 0) + 1
+            val wait = (RETRY_MS shl (times - 1).coerceAtMost(5)).coerceAtMost(MAX_RETRY_MS)
+            failures[image] = Failure(times, at + wait)
+        }
+        var due = false
+        for ((image, failure) in failures) if (now >= failure.retryAt && decoding.remove(image) != null) due = true
+        return due
     }
 
     /**
@@ -139,6 +170,7 @@ class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
                 val bitmap = runCatching { ImageDecoder.decodeSampledFile(image.file.path, edge, edge) }.getOrNull()
                 if (bitmap == null || gen != contextGen) {
                     bitmap?.recycle()
+                    if (gen == contextGen) failed.add(image to clock())
                     return@Runnable
                 }
                 ready.add(Pending(image, bitmap, target))
@@ -159,6 +191,10 @@ class TextureCache(private val budgetBytes: Long = DEFAULT_BUDGET_BYTES) {
     private fun maxEdge(image: ImageData): Int = maxOf(image.width, image.height).coerceAtLeast(1)
 
     companion object {
+        /** Wait before a failed image is tried again, doubled each time up to the longest. */
+        private const val RETRY_MS = 1_000L
+        private const val MAX_RETRY_MS = 30_000L
+
         /** Texture memory the cache aims to stay under. */
         const val DEFAULT_BUDGET_BYTES = 96L * 1024 * 1024
 

@@ -494,7 +494,10 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
      * out to fresh temp files there (never held in RAM) and the caller owns their lifetime; a null
      * dir skips them, which is what a validation-only read wants.
      */
-    fun read(input: InputStream, imageDir: File? = null): InfiniteDocument {
+    fun read(input: InputStream, imageDir: File? = null): InfiniteDocument =
+        TempFiles().dropIfFails { read(input, imageDir, it) }
+
+    private fun read(input: InputStream, imageDir: File?, temps: TempFiles): InfiniteDocument {
         var manifest: ParsedManifest? = null
         val imageFiles = HashMap<String, File>()
         val audioFiles = HashMap<String, File>()
@@ -515,14 +518,14 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                         }
                     } else if (name.startsWith("assets/image-")) {
                         if (imageDir != null) {
-                            val f = File.createTempFile("img", null, imageDir)
+                            val f = temps.create("img", null, imageDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             imageFiles[name] = f
                         }
                     } else if (name.startsWith(AUDIO_ASSET)) {
                         // A recording streams to disk beside the images; it is played from the file.
                         if (imageDir != null) {
-                            val f = File.createTempFile("aud", null, imageDir)
+                            val f = temps.create("aud", null, imageDir)
                             FileOutputStream(f).use { zis.copyTo(it) }
                             audioFiles[name] = f
                         }

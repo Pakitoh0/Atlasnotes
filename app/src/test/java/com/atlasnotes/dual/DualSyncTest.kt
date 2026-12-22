@@ -271,4 +271,28 @@ class DualSyncTest {
         assertEquals(listOf(1L), again.del)
         assertEquals(listOf(0.0, 500.0, 1.0, 502.0), again.add.single().points.toList())
     }
+
+    @Test fun aStrokeEditedWhileItIsComparedEndsUpAsItIs() {
+        val sync = DualSync()
+        val strokes = List(50) { stroke(it.toDouble(), 200) }
+        val items = strokes.map { DualSync.Placed(it) }
+        val held = HashMap<Long, DoubleArray>()
+        fun apply(d: DualSync.Delta) {
+            if (d.reset) held.clear()
+            d.del.forEach(held::remove)
+            d.add.forEach { held[it.id] = it.points }
+        }
+        var broken: Throwable? = null
+        val pen = Thread {
+            val short = List(2) { Sample(it.toDouble(), 0.0, 1.0) }
+            val long = List(300) { Sample(it.toDouble(), 1.0, 1.0) }
+            repeat(400) { n -> for (s in strokes) s.setSamples(if (n % 2 == 0) long else short) }
+        }.apply { setUncaughtExceptionHandler { _, e -> broken = e }; start() }
+        while (pen.isAlive) apply(sync.diffPlaced(items))
+        pen.join()
+        do { val d = sync.diffPlaced(items); apply(d) } while (d.pending)
+        assertNull(broken)
+        assertEquals(50, held.size)
+        assertTrue(held.values.all { it.toList() == strokes[0].positions().toList() })
+    }
 }

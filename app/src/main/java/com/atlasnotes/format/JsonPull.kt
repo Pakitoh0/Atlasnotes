@@ -245,34 +245,30 @@ internal class JsonPull(private val reader: Reader) {
         startValue()
     }
 
+    /** Skips a whole value, or a name with its value. A loop, so no file nests deep enough to exhaust the stack. */
     fun skipValue() {
-        when (peek()) {
-            Token.BEGIN_OBJECT -> {
-                beginObject()
-                while (hasNext()) {
-                    nextName()
-                    skipValue()
+        val base = depth
+        while (true) {
+            val t = peek()
+            when (t) {
+                Token.BEGIN_OBJECT -> beginObject()
+                Token.BEGIN_ARRAY -> beginArray()
+                Token.STRING -> nextString()
+                Token.NUMBER -> {
+                    expect(Token.NUMBER)
+                    scanNumber()
+                    startValue()
                 }
-                endObject()
+                Token.BOOLEAN -> nextBoolean()
+                Token.NULL -> nextNull()
+                Token.NAME -> nextName()
+                Token.END_OBJECT, Token.END_ARRAY -> {
+                    if (depth == base) throw JsonPullException("Nothing to skip")
+                    if (t == Token.END_OBJECT) endObject() else endArray()
+                }
+                Token.END_DOCUMENT -> throw JsonPullException("Nothing to skip")
             }
-            Token.BEGIN_ARRAY -> {
-                beginArray()
-                while (hasNext()) skipValue()
-                endArray()
-            }
-            Token.STRING -> nextString()
-            Token.NUMBER -> {
-                expect(Token.NUMBER)
-                scanNumber()
-                startValue()
-            }
-            Token.BOOLEAN -> nextBoolean()
-            Token.NULL -> nextNull()
-            Token.NAME -> {
-                nextName()
-                skipValue()
-            }
-            else -> throw JsonPullException("Nothing to skip")
+            if (t != Token.NAME && depth == base) return
         }
     }
 

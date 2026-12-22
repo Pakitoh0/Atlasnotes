@@ -799,6 +799,9 @@
     <string name="pin_to_top">Fijar arriba</string>
     <string name="unpin_from_top">No fijar arriba</string>
     <string name="err_pin_note">No se pudo fijar la nota.</string>
+    <string name="err_save_colours">No se pudieron guardar los colores.</string>
+    <string name="err_copy_text">No se pudo copiar el texto.</string>
+    <string name="err_no_app">Ninguna app pudo abrirlo.</string>
     <string name="pref_backup">Copia de seguridad</string>
     <string name="pref_backup_help">Tus bolígrafos y herramientas, barras, colores, tema, gestos y botones del lápiz, los valores predeterminados de notas, lienzos y tablas nuevos, las vistas del explorador, las fuentes importadas y el tema de código, en un solo archivo para llevar a otro dispositivo. No se incluyen la carpeta de notas, los elementos fijados, los recientes ni los ajustes de rendimiento de este dispositivo.</string>
     <string name="export_settings">Exportar ajustes…</string>

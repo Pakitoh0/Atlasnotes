@@ -37,7 +37,7 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
     /**
      * Save [document] and view state. Pass [writeDocument] = false to refresh only
      * the (cheap) view-state sidecar when the document content hasn't changed since
-     * the last save — avoiding re-serializing a large note on every pause.
+     * the last save — avoiding re-serializing a large note on every pause. False when it was not written.
      */
     fun save(
         document: Document,
@@ -47,28 +47,26 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
         zoomLocked: Boolean,
         viewOverrides: NoteViewOverrides,
         writeDocument: Boolean,
-    ) {
-        runCatching {
-            dir.mkdirs()
-            if (writeDocument || !docFile.exists()) {
-                val tmp = File(dir, "document.xnote.tmp")
-                FileOutputStream(tmp).use { codec.write(document, it) }
-                if (!tmp.renameTo(docFile)) {
-                    docFile.delete()
-                    tmp.renameTo(docFile)
-                }
+    ): Boolean = runCatching {
+        dir.mkdirs()
+        if (writeDocument || !docFile.exists()) {
+            val tmp = File(dir, "document.xnote.tmp")
+            FileOutputStream(tmp).use { codec.write(document, it) }
+            if (!tmp.renameTo(docFile)) {
+                docFile.delete()
+                tmp.renameTo(docFile)
             }
-            val m = JSONObject()
-                .put("dirty", document.dirty)
-                .put("zoom", zoom)
-                .put("scrollX", scrollX)
-                .put("scrollY", scrollY)
-                .put("zoomLocked", zoomLocked)
-            document.path?.let { m.put("path", it) }
-            document.displayName?.let { m.put("displayName", it) }
-            meta.write(ViewOverridesJson.writeNote(m, viewOverrides))
         }
-    }
+        val m = JSONObject()
+            .put("dirty", document.dirty)
+            .put("zoom", zoom)
+            .put("scrollX", scrollX)
+            .put("scrollY", scrollY)
+            .put("zoomLocked", zoomLocked)
+        document.path?.let { m.put("path", it) }
+        document.displayName?.let { m.put("displayName", it) }
+        meta.write(ViewOverridesJson.writeNote(m, viewOverrides))
+    }.onFailure { android.util.Log.w("atlasnotes.save", "session not written", it) }.isSuccess
 
     /** Discard any saved session (document + sidecar), so the next launch restores nothing.
      *  Used when the app is left with no note open, so a closed note isn't kept on disk. */
@@ -82,7 +80,8 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
     /** Load the saved session, or null when there is none or it can't be read. */
     fun load(): Snapshot? {
         if (!docFile.exists()) return null
-        val doc = runCatching { FileInputStream(docFile).use { codec.read(it, pdfDir, imageDir) } }.getOrNull() ?: return null
+        val doc = runCatching { FileInputStream(docFile).use { codec.read(it, pdfDir, imageDir) } }
+            .onFailure { android.util.Log.w("atlasnotes.save", "session not read", it) }.getOrNull() ?: return null
         val m = meta.read()
         doc.path = m.optString("path", "").ifEmpty { null }
         doc.displayName = m.optString("displayName", "").ifEmpty { null }

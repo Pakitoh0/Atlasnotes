@@ -151,6 +151,7 @@ object MarkupsXfdf {
 
     /** Puts the markups in [bytes] on [pages], on top of any there. */
     fun readInto(pages: List<Page>, bytes: ByteArray) {
+        if (xmlTooDeep(bytes)) return
         val root = parse(bytes) ?: return
         val byPage = LinkedHashMap<Int, ArrayList<TextMarkup>>()
         for (el in markupElements(root)) {

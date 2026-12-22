@@ -277,7 +277,11 @@ object AudioRecording {
     private fun place(s: Session) {
         val duration = s.accumulated.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         if (!s.file.exists() || s.file.length() == 0L || duration <= 0) return dropFile(s)
-        val adts = moveOut(s.file, s.owner.recordingDir) ?: return
+        val adts = moveOut(s.file, s.owner.recordingDir) ?: run {
+            // Still in the recordings folder: opening the note again places it.
+            app?.let { s.owner.recordingMessage(it.getString(R.string.err_save_audio)) }
+            return
+        }
         sidecarOf(s.file).delete()
         val item = s.owner.placeRecording(AudioData(adts, "aac", duration, peaksOf(s)), s.name, s.rid) ?: return
         toM4a(s.owner, item, adts)
@@ -372,7 +376,7 @@ object AudioRecording {
             .put("file", s.file.name)
             .put("rid", s.rid)
             .put("name", s.name)
-        runCatching { sidecarOf(s.file).writeText(o.toString()) }
+        runCatching { sidecarOf(s.file).writeText(o.toString()) }.onFailure { android.util.Log.w("atlasnotes.save", "recording sidecar not written", it) }
     }
 
     private fun peaksOf(s: Session): ByteArray {

@@ -1628,6 +1628,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val cm = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                 as? android.content.ClipboardManager ?: return@withPdfSelectionText
             runCatching { cm.setPrimaryClip(android.content.ClipData.newPlainText("AtlasNotes text", text)) }
+                .onFailure { message = appContext.getString(R.string.err_copy_text) } // too long for the clipboard, say
         }
         pdfText.clear()
     }
@@ -1653,7 +1654,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 .setComponent(app)
                 .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT, text.take(PROCESS_TEXT_MAX))
                 .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-            runCatching { viewContext.startActivity(intent) }
+            runCatching { viewContext.startActivity(intent) }.onFailure { message = appContext.getString(R.string.err_no_app) }
         }
         pdfText.clear()
     }
@@ -2351,7 +2352,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun pasteClipboardImage(at: com.atlasnotes.core.geometry.Pt?) {
         autosaveScope.launch {
             val bytes = withContext(Dispatchers.IO) { com.atlasnotes.platform.SystemClipboard.imageBytes(appContext) }
-            if (bytes != null) insertImageAt(bytes, at) else message = appContext.getString(R.string.err_clipboard_no_image)
+            if (bytes != null) insertImageAt(at) { bytes } else message = appContext.getString(R.string.err_clipboard_no_image)
         }
     }
 
@@ -2754,29 +2755,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
+        }.onFailure { message = appContext.getString(R.string.err_no_app) }
+    }
+
+    /**
+     * Insert the image [read] gives, centred on [atContent] (or on the current page when null). Read
+     * and copied off the main thread; it only goes into the note that asked for it.
+     */
+    fun insertImageAt(atContent: com.atlasnotes.core.geometry.Pt?, read: () -> ByteArray?) {
+        val doc = state.document
+        autosaveScope.launch {
+            val image = withContext(Dispatchers.IO) { com.atlasnotes.platform.StoredImage.copy(imageDir, imageCodec, read) }
+            if (image != null && state.document === doc) {
+                placeImage(image, atContent)
+            } else {
+                image?.file?.delete()
+                message = appContext.getString(R.string.err_read_image)
+            }
         }
     }
 
-    fun insertImage(bytes: ByteArray) = insertImageAt(bytes, null)
-
-    /** Insert an image, centred on [atContent] (or on the current page when null). */
-    fun insertImageAt(bytes: ByteArray, atContent: com.atlasnotes.core.geometry.Pt?) {
-        val file = runCatching {
-            java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(bytes) }
-        }.getOrNull()
-        val size = file?.let { imageCodec.probeFile(it.path) }
-        if (file == null || size == null || size.width <= 0 || size.height <= 0) {
-            file?.delete()
-            message = appContext.getString(R.string.err_read_image)
-            return
-        }
+    private fun placeImage(image: com.atlasnotes.platform.StoredImage, atContent: com.atlasnotes.core.geometry.Pt?) {
         val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.currentPageIndex())
             .coerceIn(0, state.document.pages.lastIndex)
         val page = state.document.pages[index]
         val pr = state.pageRects.getOrNull(index)
         // A photo stands the way its camera's EXIF data says, turned in place rather than re-encoded.
-        val turn = com.atlasnotes.platform.ImageDecoder.exifTurn(file.path)
-        val (iw, ih) = if (turn % 180 != 0) size.height to size.width else size.width to size.height
+        val (iw, ih) = if (image.turn % 180 != 0) image.height to image.width else image.width to image.height
         val maxW = page.width * 0.6
         val maxH = page.height * 0.6
         val scale = minOf(1.0, maxW / iw, maxH / ih)
@@ -2793,7 +2798,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         } else {
             Rect((page.width - w) / 2.0, (page.height - h) / 2.0, w, h)
         }
-        val item = ImageItem(ImageData(file, size.width, size.height), rect, orientation = turn)
+        val item = ImageItem(ImageData(image.file, image.width, image.height), rect, orientation = image.turn)
         page.items.add(item)
         state.appendToCache(page, item)
         history.push(AddItem(page, item))
@@ -2873,18 +2878,25 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** Save an encoded image into the on-disk sticker library (validated by a probe decode). */
-    fun addSticker(bytes: ByteArray) {
-        val file = runCatching {
-            java.io.File.createTempFile("stamp-${System.currentTimeMillis()}-", null, stickerDir)
-                .apply { writeBytes(bytes) }
-        }.getOrNull()
-        val size = file?.let { imageCodec.probeFile(it.path) }
-        if (file == null || size == null || size.width <= 0 || size.height <= 0) {
-            file?.delete()
-            message = appContext.getString(R.string.err_read_image)
-            return
+    fun addStickers(reads: List<() -> ByteArray?>) {
+        autosaveScope.launch {
+            val failed = withContext(Dispatchers.IO) { reads.count { !addSticker(it) } }
+            if (failed > 0) message = appContext.getString(R.string.err_read_image)
+            refreshStickers()
         }
-        refreshStickers()
+    }
+
+    /** IO. False when [read] gives no picture. */
+    private fun addSticker(read: () -> ByteArray?): Boolean {
+        var file: java.io.File? = null
+        val ok = runCatching {
+            val bytes = read() ?: return@runCatching false
+            val f = java.io.File.createTempFile("stamp-${System.currentTimeMillis()}-", null, stickerDir).also { file = it }
+            f.writeBytes(bytes)
+            imageCodec.probeFile(f.path)?.let { it.width > 0 && it.height > 0 } == true
+        }.getOrDefault(false)
+        if (!ok) file?.delete()
+        return ok
     }
 
     fun removeSticker(file: java.io.File) {
@@ -2894,13 +2906,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Insert a sticker as a fresh copy, so the note never references the library file itself. */
     fun insertSticker(file: java.io.File) {
-        val bytes = runCatching { file.takeIf { it.isFile }?.readBytes() }.getOrNull()
-        if (bytes == null) {
+        if (!file.isFile) {
             message = appContext.getString(R.string.err_read_sticker)
             refreshStickers()
             return
         }
-        insertImage(bytes)
+        insertImageAt(null) { file.readBytes() }
     }
 
     fun pasteImage() = pasteClipboardImage(null)
@@ -3166,6 +3177,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** The text of string [id], for chrome that has no resources of its own. */
     internal fun string(id: Int, vararg args: Any): String = appContext.getString(id, *args)
 
+    /** The device is short of memory and, being Android 14 or later, will not say so by itself. */
+    internal fun memoryShort(): Boolean = com.atlasnotes.platform.DeviceMemory.short(viewContext)
+
     /** The most cache memory a user may set on this device, in MB. */
     fun maxCacheMemoryMb(): Int = com.atlasnotes.canvas.CacheBudget.maxMb(com.atlasnotes.platform.DeviceMemory.total(viewContext))
 
@@ -3391,7 +3405,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         autosaveScope.launch {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 session.save(snapshot, zoom, sx, sy, locked, vo, writeDocument = contentChanged)
-            }
+            }.let { saved -> if (!saved) lastSessionContentVersion = -1 } // so the next one writes the note again
         }
     }
 
@@ -3419,17 +3433,22 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         val into = left?.takeIf { it.dirty }?.let { tabSessionDir(adopt(it.uri, it.name)) }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (into != null && left != null) {
-                into.deleteRecursively()
-                into.mkdirs()
-                for (f in left.files) {
-                    val from = java.io.File(sessionDir, f)
-                    val to = java.io.File(into, f)
-                    if (from.exists() && !from.renameTo(to)) runCatching { from.copyTo(to, overwrite = true) }
+            val carried = runCatching {
+                if (into != null && left != null) {
+                    into.deleteRecursively()
+                    into.mkdirs()
+                    for (f in left.files) {
+                        val from = java.io.File(sessionDir, f)
+                        val to = java.io.File(into, f)
+                        if (from.exists() && !from.renameTo(to)) from.copyTo(to, overwrite = true)
+                    }
                 }
+            }.onFailure { android.util.Log.w("atlasnotes.save", "last session not carried to its tab", it) }.isSuccess
+            // Edits that did not reach their tab are only here.
+            if (carried) {
+                session.clear()
+                canvasSession.clear()
             }
-            session.clear()
-            canvasSession.clear()
         }
         // A save a cut left half done is finished before anything is written over its note again.
         if (pane == Pane.PRIMARY) autosaveScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -3769,11 +3788,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                         minOf(seen.right, cover.right), minOf(seen.bottom, cover.bottom),
                     )
                     if (local.w > 0.0 && local.h > 0.0) {
-                        val t = android.os.SystemClock.elapsedRealtime() // MEDIDA TEMPORAL (AtlasDualPerf)
                         com.atlasnotes.platform.PdfSource.withPriority(com.atlasnotes.platform.PdfPriority.THUMBNAIL) {
                             state.paintPageBackground?.invoke(page, r, res, local)
                         }
-                        android.util.Log.d("AtlasDualPerf", "  page ${doc.pages.indexOf(page)} pdf ${android.os.SystemClock.elapsedRealtime() - t}ms local=${local.w.toInt()}x${local.h.toInt()} of ${pages.size}")
                         val items = itemsSnapshot(page).filter { it !is com.atlasnotes.core.model.Stroke }
                         PageLayers.paint(items, { state.paintFlow?.invoke(page, r, local) }) { it.paint(r) }
                     }
@@ -4508,18 +4525,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun exportMemory(): com.tom_roush.pdfbox.io.MemoryUsageSetting =
         com.tom_roush.pdfbox.io.MemoryUsageSetting.setupMixed(32L * 1024 * 1024).setTempDir(appContext.cacheDir)
 
-    fun save(output: OutputStream, uri: String, name: String? = null) {
-        try {
-            synchronized(saveLock) { codec.write(state.document, output) }
-            state.document.path = uri
-            if (name != null) state.document.displayName = name
-            state.document.dirty = false
-            maybeBindAutosave(uri) // saving into the folder makes it autosave thereafter
-            refreshContent()
-            invalidateThumb(uri) // content changed; re-render its tile next time it's shown
-        } catch (e: Throwable) {
-            // Throwable, not Exception: an OutOfMemoryError mid-encode must surface a message, not crash.
-            message = appContext.getString(R.string.err_save_note)
+    /** Save as: the open note goes to [uri], named [name], and follows it there. [onDone] gets whether it landed. */
+    fun saveAs(uri: String, name: String?, onDone: (Boolean) -> Unit) {
+        val doc = state.document
+        saveExplicitly(doc, uri, { at, copy ->
+            writeNoteSafely(at, copy).also { if (it && name != null) doc.displayName = name }
+        }) { ok ->
+            if (ok) invalidateThumb(uri) // content changed; re-render its tile next time it's shown
+            onDone(ok)
         }
     }
 
@@ -5103,7 +5116,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val name = queryDisplayName(uri) ?: r.name
             val parent = parentDocIdOf(uri.toString())
             val color = parent?.let { p ->
-                colors.getOrPut(p) { findChildDocId(tree, p, SIDECAR_DIR, dir = true)?.let { readSidecarColors(tree, it) }.orEmpty() }[name]
+                colors.getOrPut(p) { coloursIn(tree, p) }[name]
             }
             val where = parent?.let { p -> folders.getOrPut(p) { queryDisplayName(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, p)) } }
             val entry = BrowseEntry(
@@ -5194,7 +5207,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         android.provider.DocumentsContract.createDocument(
             appContext.contentResolver, parent, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, name,
         ) != null
-    }.getOrDefault(false)
+    }.onFailure { android.util.Log.w("atlasnotes.save", "folder not created", it) }.getOrDefault(false)
 
     /**
      * The stem a new note gets from the filename template, expanded against the current moment.
@@ -5690,7 +5703,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 java.io.FileInputStream(made).use { it.copyTo(out, copyBuffer) }
             } ?: return null
             // All that is remembered about the file goes to the new one, and then the old one goes.
-            runCatching { moveItemColor(root, parentId, name, newName) }
+            moveItemColor(root, parentId, name, newName)
             carryTileAcross(uri, name, oldModified, newUri, newName)
             if (state.document.path == uri) {
                 state.document.path = newUri
@@ -6006,7 +6019,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             if (!copied) { runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, newUri) }; return@runCatching null }
             queryDisplayName(newUri) ?: newName
         }
-    }.getOrNull()
+    }.onFailure { android.util.Log.w("atlasnotes.save", "not copied", it) }.getOrNull()
 
     /** Copies [entries] into [targetParentDocId], colour codes included; returns how many were copied. IO. */
     fun copyEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): Int {
@@ -6050,36 +6063,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * Best-effort: returns false if any child failed (a partial copy is left in place). IO, call off-thread.
      */
     private fun copyFolderAs(treeUri: String, srcFolder: android.net.Uri, targetParent: android.net.Uri, newName: String): Boolean {
+        // Read first: a folder that cannot be read is not an empty one to make a copy of.
+        val children = childRows(android.net.Uri.parse(treeUri), android.provider.DocumentsContract.getDocumentId(srcFolder)) ?: return false
         val dest = android.provider.DocumentsContract.createDocument(
             appContext.contentResolver, targetParent, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, newName,
         ) ?: return false
-        val srcDocId = android.provider.DocumentsContract.getDocumentId(srcFolder)
         var ok = true
-        for (child in childDocumentUris(treeUri, srcDocId)) {
+        for (row in children) {
+            val child = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), row.id)
             val copied = runCatching {
                 android.provider.DocumentsContract.copyDocument(appContext.contentResolver, child, dest)
             }.getOrNull()
             if (copied == null) ok = false
         }
         return ok
-    }
-
-    /** Every child document URI under [folderDocId] in tree [treeUri] (all kinds, not just notes/folders). */
-    private fun childDocumentUris(treeUri: String, folderDocId: String): List<android.net.Uri> {
-        val tree = android.net.Uri.parse(treeUri)
-        val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderDocId)
-        val out = ArrayList<android.net.Uri>()
-        runCatching {
-            appContext.contentResolver.query(
-                childrenUri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0) ?: continue
-                    out.add(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id))
-                }
-            }
-        }
-        return out
     }
 
     /** A free name for a duplicate: the original if it's free, else "<stem> copy<.ext>" then "copy 2", "copy 3", … */
@@ -6137,7 +6134,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         onDocumentMoved(sourceUri, newUri.toString(), landed.takeIf { it != name })
         landed
-    }.getOrNull() }
+    }.onFailure { android.util.Log.w("atlasnotes.save", "not moved", it) }.getOrNull() }
 
     // --- autosave (notes living in the granted folder write back automatically) ---
 
@@ -7051,7 +7048,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             android.util.Log.w("atlasnotes.save", "folder not read", it)
             return null
         }
-        val colors = sidecarDocId?.let { readSidecarColors(tree, it) }.orEmpty()
+        val colors = sidecarDocId?.let { id -> runCatching { readSidecarColors(tree, id) }.getOrNull() }.orEmpty()
         // SAF reports no creation time, so an item seen for the first time is stamped with the earlier of
         // now and its modified time: nothing was created after its last edit, and a fresh item gets now.
         val now = System.currentTimeMillis()
@@ -7066,10 +7063,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     // --- per-folder colour sidecar (a hidden ".xnote/colors.json" beside the items it colours) ---
 
-    /** Doc id of the child named [name] under [parentDocId] (a dir when [dir], else a file), or null. */
-    private fun findChildDocId(tree: android.net.Uri, parentDocId: String, name: String, dir: Boolean): String? = runCatching {
+    /**
+     * Doc id of the child named [name] under [parentDocId] (a dir when [dir], else a file), or null when there
+     * is none. Throws when the folder cannot be read: taken for absent, it would be made a second time.
+     */
+    private fun findChildDocId(tree: android.net.Uri, parentDocId: String, name: String, dir: Boolean): String? {
         val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentDocId)
-        appContext.contentResolver.query(
+        val rows = appContext.contentResolver.query(
             childrenUri,
             arrayOf(
                 android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -7077,22 +7077,35 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
             ),
             null, null, null,
-        )?.use { c ->
+        ) ?: throw java.io.IOException("no listing")
+        return rows.use { c ->
             while (c.moveToNext()) {
                 val isDir = c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
                 if (isDir == dir && c.getString(0) == name) return@use c.getString(1)
             }
             null
         }
-    }.getOrNull()
+    }
 
-    /** Reads the colour map (item name -> colour) from sidecar dir [sidecarDocId]. Forgiving. */
+    /**
+     * What [fileName] in sidecar dir [sidecarDocId] holds, or null when there is no such file. Throws when it
+     * cannot be read, so that a change to it is given up instead of written over all it held.
+     */
+    private fun readSidecar(tree: android.net.Uri, sidecarDocId: String, fileName: String): String? {
+        val fileId = findChildDocId(tree, sidecarDocId, fileName, dir = false) ?: return null
+        val input = appContext.contentResolver.openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId))
+            ?: throw java.io.IOException("$fileName not read")
+        return input.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    /** The colours of what [parentDocId] holds, to show; none when they cannot be read. */
+    private fun coloursIn(tree: android.net.Uri, parentDocId: String): Map<String, Rgba> = runCatching {
+        sidecarDir(tree, parentDocId, create = false)?.let { readSidecarColors(tree, it) }
+    }.getOrNull().orEmpty()
+
+    /** Reads the colour map (item name -> colour) from sidecar dir [sidecarDocId]; throws as [readSidecar] does. */
     private fun readSidecarColors(tree: android.net.Uri, sidecarDocId: String): Map<String, Rgba> {
-        val fileId = findChildDocId(tree, sidecarDocId, SIDECAR_FILE, dir = false) ?: return emptyMap()
-        val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
-        val text = runCatching {
-            appContext.contentResolver.openInputStream(fileUri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrNull() ?: return emptyMap()
+        val text = readSidecar(tree, sidecarDocId, SIDECAR_FILE) ?: return emptyMap()
         return runCatching {
             val obj = org.json.JSONObject(text).optJSONObject("colors") ?: return emptyMap()
             val map = HashMap<String, Rgba>()
@@ -7139,7 +7152,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val map = readSidecarColors(tree, sidecarId).toMutableMap()
         for ((name, c) in changes) if (c == null) map.remove(name) else map[name] = c
         writeSidecarColors(tree, sidecarId, map)
-    }.getOrDefault(false)
+    }.coloursSaved()
+
+    /** Whether a change to the colours was kept, telling the user when it was not. */
+    private fun Result<Boolean>.coloursSaved(): Boolean = onFailure { android.util.Log.w("atlasnotes.save", "colours not written", it) }.getOrDefault(false)
+        .also { if (!it) message = appContext.getString(R.string.err_save_colours) }
 
     /** Doc id of [parentDocId]'s hidden sidecar dir, made on demand when [create]; null when absent or on failure. */
     private fun sidecarDir(tree: android.net.Uri, parentDocId: String, create: Boolean): String? {
@@ -7160,18 +7177,17 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Re-reads [notePins] for the current root, which another device may have changed. IO. */
     fun loadNotePins() {
-        notePins = browseRoot?.let { readNotePins(it) }.orEmpty()
+        notePins = browseRoot?.let { runCatching { readNotePins(it) }.getOrNull() }.orEmpty()
     }
 
-    private fun readNotePins(root: String): List<String> = runCatching {
+    /** The pins as stored; throws as [readSidecar] does. */
+    private fun readNotePins(root: String): List<String> {
         val tree = android.net.Uri.parse(root)
-        val sidecarId = sidecarDir(tree, browseRootDocId(root), create = false) ?: return@runCatching emptyList()
-        val fileId = findChildDocId(tree, sidecarId, PINS_FILE, dir = false) ?: return@runCatching emptyList()
-        val text = appContext.contentResolver.openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId))
-            ?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return@runCatching emptyList()
-        val pins = org.json.JSONObject(text).optJSONArray("pins") ?: return@runCatching emptyList()
-        (0 until pins.length()).mapNotNull { i -> pins.optString(i).takeIf { it.isNotBlank() } }.distinct()
-    }.getOrDefault(emptyList())
+        val sidecarId = sidecarDir(tree, browseRootDocId(root), create = false) ?: return emptyList()
+        val text = readSidecar(tree, sidecarId, PINS_FILE) ?: return emptyList()
+        val pins = runCatching { org.json.JSONObject(text).optJSONArray("pins") }.getOrNull() ?: return emptyList()
+        return (0 until pins.length()).mapNotNull { i -> pins.optString(i).takeIf { it.isNotBlank() } }.distinct()
+    }
 
     private fun writeNotePins(root: String, pins: List<String>): Boolean = runCatching {
         val tree = android.net.Uri.parse(root)
@@ -7192,14 +7208,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun setNotePinned(uri: String, pin: Boolean): Boolean {
         val root = browseRoot ?: return false
         val path = pinPath(root, uri) ?: return false
-        return writeNotePins(root, readNotePins(root).filter { it != path } + listOfNotNull(path.takeIf { pin }))
+        val pins = runCatching { readNotePins(root) }.onFailure { android.util.Log.w("atlasnotes.save", "pins not read", it) }.getOrNull() ?: return false
+        return writeNotePins(root, pins.filter { it != path } + listOfNotNull(path.takeIf { pin }))
     }
 
     /** Keep the pins on what went from [fromUri] to [toUri], a note or a folder and all in it; one moved into the sidecar (Trash) loses its pin. IO. */
     private fun repin(fromUri: String, toUri: String) {
         val root = browseRoot ?: return
         val from = pinPath(root, fromUri) ?: return
-        val pins = readNotePins(root)
+        val pins = runCatching { readNotePins(root) }.onFailure { android.util.Log.w("atlasnotes.save", "pins not read", it) }.getOrNull() ?: return
         if (pins.none { it == from || it.startsWith("$from/") }) return
         val to = pinPath(root, toUri)?.takeIf { !it.startsWith("$SIDECAR_DIR/") }
         val next = pins.mapNotNull { p ->
@@ -7212,7 +7229,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         writeNotePins(root, next)
     }
 
-    /** The pinned notes and canvases as the explorer lists them, dropping pins whose file is gone. IO. */
+    /** The pinned notes and canvases as the explorer lists them, dropping pins whose file is gone from its folder. IO. */
     fun pinnedEntries(root: String): List<BrowseEntry> {
         val pins = notePins
         if (pins.isEmpty()) return emptyList()
@@ -7239,16 +7256,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val name = c.getString(0) ?: return@use null
                     if (c.getString(1) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR || !com.atlasnotes.core.util.DocumentKind.isDocument(name)) return@use null
                     val parentId = id.substringBeforeLast('/')
-                    val colour = colours.getOrPut(parentId) { sidecarDir(tree, parentId, create = false)?.let { readSidecarColors(tree, it) }.orEmpty() }[name]
+                    val colour = colours.getOrPut(parentId) { coloursIn(tree, parentId) }[name]
                     val modified = if (!c.isNull(3)) c.getLong(3) else 0L
                     BrowseEntry(
                         name, uri.toString(), false, if (!c.isNull(2)) c.getLong(2) else 0L, modified,
                         created = createdStore.get(documentKey(uri.toString())) ?: modified, parentDocId = parentId, color = colour,
                     )
                 }
-            }.getOrNull() ?: continue
+            }.getOrNull()
+            if (entry != null) out += entry
+            // Not read is not gone: only a folder that lists without it says so.
+            else if (childRows(tree, id.substringBeforeLast('/'))?.none { it.id == id } == true) continue
             kept += path
-            out += entry
         }
         if (kept.size < pins.size) writeNotePins(root, kept)
         return out
@@ -7274,14 +7293,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         writeSidecarJson(tree, sidecarId, COLOR_NAMES_FILE, org.json.JSONObject().put("version", 1).put(
             "names", org.json.JSONObject().apply { for ((c, n) in map) put(Rgba.toHex(c), n) },
         )).also { if (it) colorNames = map }
-    }.getOrDefault(false)
+    }.coloursSaved()
 
     private fun readColorNames(tree: android.net.Uri, sidecarDocId: String): Map<Rgba, String> {
-        val fileId = findChildDocId(tree, sidecarDocId, COLOR_NAMES_FILE, dir = false) ?: return emptyMap()
-        val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
-        val text = runCatching {
-            appContext.contentResolver.openInputStream(fileUri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrNull() ?: return emptyMap()
+        val text = readSidecar(tree, sidecarDocId, COLOR_NAMES_FILE) ?: return emptyMap()
         return runCatching {
             val obj = org.json.JSONObject(text).optJSONObject("names") ?: return emptyMap()
             val map = HashMap<Rgba, String>()
@@ -7333,7 +7348,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val c = map.remove(oldName) ?: return@runCatching true
         map[newName] = c
         writeSidecarColors(tree, sidecarId, map)
-    }.getOrDefault(false)
+    }.coloursSaved()
 
     /** The page count and PDF flag [entry]'s tile shows, if they're known for the file as it is now. Instant. */
     fun cachedMeta(entry: BrowseEntry): com.atlasnotes.platform.DocMetaStore.Meta? =
@@ -7405,8 +7420,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val isDir = c.getString(1) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
                     if (if (isDir) !name.startsWith(".") else DocumentKind.isDocument(name)) n++
                 }
-            }
-        }
+            } ?: throw java.io.IOException("no listing")
+        }.onFailure { return n } // counted again next time
         folderCounts[folder.documentUri] = folder.modified to n
         return n
     }
@@ -7549,7 +7564,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** What waits in Trash, newest first. A wrapper whose item has gone is cleared away. IO. */
     fun listTrash(treeUri: String): List<TrashItem> {
         val tree = android.net.Uri.parse(treeUri)
-        val trash = trashDir(treeUri, create = false) ?: run { trashCount = 0; return emptyList() }
+        val trash = runCatching { trashDir(treeUri, create = false) }.getOrElse {
+            message = appContext.getString(R.string.err_read_trash)
+            return emptyList()
+        } ?: run { trashCount = 0; return emptyList() }
         val out = ArrayList<TrashItem>()
         val scan = com.atlasnotes.core.util.TrashScan.read(trash, TRASH_INFO) { childRows(tree, it) }
         for (wrapperId in scan.empty) {
@@ -7586,7 +7604,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Recount Trash for the sidebar. IO. */
     fun refreshTrashCount(treeUri: String) {
-        val trash = trashDir(treeUri, create = false)
+        val trash = runCatching { trashDir(treeUri, create = false) }.getOrElse { return }
         trashCount = if (trash == null) 0 else childRows(android.net.Uri.parse(treeUri), trash)?.count { it.isDir } ?: return
     }
 

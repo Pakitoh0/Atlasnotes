@@ -361,9 +361,7 @@ class EditorActivity : ComponentActivity() {
             com.atlasnotes.formula.FormulaRuntime.trim()
         }
         // Hiding the UI is no reason to unload a tab; only memory running low is.
-        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
-            editor?.tabs?.trim()
-        }
+        if (com.atlasnotes.platform.DeviceMemory.short(this, level)) editor?.tabs?.trim()
     }
 
     /** The status and navigation bars in the theme's desk colour, which Android 15 and later already show behind them. */
@@ -449,10 +447,11 @@ private fun EditorScreen(
     ) { uri ->
         uri?.let {
             runCatching { resolver.takePersistableUriPermission(it, rwFlags) }
-            val name = displayNameOf(resolver, it)
-            runCatching { resolver.openOutputStream(it, "wt")?.use { o -> savePane.save(o, it.toString(), name) } }
-                .onSuccess { val p = pendingAfterSave; pendingAfterSave = null; p?.invoke() }
-                .onFailure { editor.message = context.getString(R.string.err_save_note); pendingAfterSave = null }
+            savePane.saveAs(it.toString(), displayNameOf(resolver, it)) { ok ->
+                val p = pendingAfterSave
+                pendingAfterSave = null
+                if (ok) p?.invoke()
+            }
         }
     }
 
@@ -486,6 +485,17 @@ private fun EditorScreen(
             editor.tabs.showHome() // land on backstage to name the single pick, or to run the batch
         }
     }
+    /** A finished export's [temp] copied to [uri], where the user asked for it, off the main thread; [temp] goes either way. */
+    fun saveExport(temp: java.io.File, uri: Uri?, @androidx.annotation.StringRes done: Int, @androidx.annotation.StringRes failed: Int) {
+        // On the app's own scope: leaving the screen half way must not cut the file short.
+        exportCopies.launch {
+            val ok = uri != null && runCatching {
+                resolver.openOutputStream(uri, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null
+            }.getOrDefault(false)
+            temp.delete()
+            if (uri != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { editor.message = context.getString(if (ok) done else failed) }
+        }
+    }
     // A PDF "Save as" destination. The note is already rendered into [pendingExportTemp]
     // (off-thread, behind the progress dialog), so the picker just chooses where to copy it —
     // shared by the open-note export, the explorer-file export, and side-panel page saves.
@@ -493,28 +503,14 @@ private fun EditorScreen(
         ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri ->
         val temp = pendingExportTemp; pendingExportTemp = null
-        if (temp != null) {
-            if (uri != null) {
-                val ok = runCatching { resolver.openOutputStream(uri, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
-                editor.message = if (ok) context.getString(R.string.exported_pdf) else context.getString(R.string.err_export_pdf)
-            }
-            temp.delete() // discard the temp whether saved or the picker was dismissed
-        }
+        if (temp != null) saveExport(temp, uri, R.string.exported_pdf, R.string.err_export_pdf)
     }
 
     // A board export as an image: the same temp-then-picker flow as a PDF, with an image's type and messages.
     val shareResources = LocalResources.current
-    val exportedImage = stringResource(R.string.exported_image)
-    val errExportImage = stringResource(R.string.err_export_image)
     fun saveImageTemp(uri: Uri?) {
         val temp = pendingExportTemp; pendingExportTemp = null
-        if (temp != null) {
-            if (uri != null) {
-                val ok = runCatching { resolver.openOutputStream(uri, "wt")?.use { o -> temp.inputStream().use { it.copyTo(o) } } != null }.getOrDefault(false)
-                editor.message = if (ok) exportedImage else errExportImage
-            }
-            temp.delete()
-        }
+        if (temp != null) saveExport(temp, uri, R.string.exported_image, R.string.err_export_image)
     }
     val savePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { saveImageTemp(it) }
     val saveJpegLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { saveImageTemp(it) }
@@ -585,8 +581,10 @@ private fun EditorScreen(
     ) { uri ->
         val src = pendingSaveCopyUri; pendingSaveCopyUri = null
         if (uri != null && src != null) {
-            runCatching { resolver.openOutputStream(uri, "wt")!!.use { o -> editor.copyFileTo(src, o) } }
-                .onFailure { editor.message = context.getString(R.string.err_save_copy) }
+            exportCopies.launch {
+                val ok = runCatching { resolver.openOutputStream(uri, "wt")!!.use { o -> editor.copyFileTo(src, o) } }.isSuccess
+                if (!ok) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { editor.message = context.getString(R.string.err_save_copy) }
+            }
         }
     }
 
@@ -635,11 +633,7 @@ private fun EditorScreen(
 
     val insertImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val pending = pendingInsert; pendingInsert = null
-        if (uri != null && pending != null) {
-            runCatching {
-                resolver.openInputStream(uri)?.use { s -> pending.editor.insertImageAt(s.readBytes(), pending.at) }
-            }.onFailure { editor.message = context.getString(R.string.err_read_image) }
-        }
+        if (uri != null && pending != null) pending.editor.insertImageAt(pending.at) { resolver.openInputStream(uri)?.use { it.readBytes() } }
     }
 
     // Recording asks for the microphone the first time, and on Android 13 and later for notifications
@@ -713,19 +707,16 @@ private fun EditorScreen(
 
     // Images picked for the sticker library (multi-select), stored on disk by the editor.
     val addStickersLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach { uri ->
-            runCatching { resolver.openInputStream(uri)?.use { s -> editor.addSticker(s.readBytes()) } }
-                .onFailure { editor.message = context.getString(R.string.err_read_image) }
-        }
+        if (uris.isNotEmpty()) editor.addStickers(uris.map { uri -> { resolver.openInputStream(uri)?.use { it.readBytes() } } })
     }
 
     // A user Helix code theme (.toml), parsed + stored by the editor.
     val importCodeThemeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }
-                .getOrNull()
-                ?.let { editor.importCodeTheme(it, displayNameOf(resolver, uri)) }
-                ?: run { editor.message = context.getString(R.string.err_read_file) }
+        if (uri != null) scope.launch {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes != null) editor.importCodeTheme(bytes, displayNameOf(resolver, uri)) else editor.message = context.getString(R.string.err_read_file)
         }
     }
 
@@ -742,11 +733,11 @@ private fun EditorScreen(
 
     // A user font (.ttf/.otf), stored + registered by the editor.
     val importFontLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }
-                .getOrNull()
-                ?.let { editor.importFont(it, displayNameOf(resolver, uri)) }
-                ?: run { editor.message = context.getString(R.string.err_read_file) }
+        if (uri != null) scope.launch {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes != null) editor.importFont(bytes, displayNameOf(resolver, uri)) else editor.message = context.getString(R.string.err_read_file)
         }
     }
 
@@ -820,13 +811,12 @@ private fun EditorScreen(
     val takePhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val (pane, file) = pendingPhoto ?: return@rememberLauncherForActivityResult
         pendingPhoto = null
-        scope.launch {
-            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                (if (taken) runCatching { file.readBytes() }.getOrNull() else null).also { file.delete() }
-            }
-            if (bytes == null || bytes.isEmpty()) return@launch
-            if (pane.canvasOpen) pane.infinite.insertImage(bytes) else pane.insertImageAt(bytes, null)
+        if (!taken) {
+            file.delete()
+            return@rememberLauncherForActivityResult
         }
+        val read = { try { file.readBytes() } finally { file.delete() } }
+        if (pane.canvasOpen) pane.infinite.insertImage(null, read) else pane.insertImageAt(null, read)
     }
 
     fun takePhoto(pane: Editor) {
@@ -849,13 +839,7 @@ private fun EditorScreen(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         val pending = pendingCanvasInsert; pendingCanvasInsert = null
-        if (uri == null || pending == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { resolver.openInputStream(uri)?.use { input -> input.readBytes() } }.getOrNull()
-            }
-            if (bytes != null) pending.editor.infinite.insertImage(bytes, pending.at)
-        }
+        if (uri != null && pending != null) pending.editor.infinite.insertImage(pending.at) { resolver.openInputStream(uri)?.use { it.readBytes() } }
     }
 
     val tabs = editor.tabs
@@ -1573,6 +1557,9 @@ private fun EditorScreen(
 
 /** A pending "unsaved changes" prompt: the pane it asks about, and what to run once it's settled. */
 private class GuardRequest(val editor: Editor, val action: () -> Unit)
+
+/** Copies of finished exports to where the user asked, which outlive the screen that started them. */
+private val exportCopies = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
 /** A picked image on its way into [editor], at [at] when a long-press chose the spot. */
 private class PendingInsert(val editor: Editor, val at: com.atlasnotes.core.geometry.Pt?)
