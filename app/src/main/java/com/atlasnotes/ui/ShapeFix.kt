@@ -48,7 +48,7 @@ internal class ShapeFixProposal private constructor(
             val fixes = LinkedHashMap<Stroke, CanvasItem>()
             for (s in selected) {
                 if (s !is Stroke || s.locked) continue
-                snapShapeFor(s, s.samples, shapes)?.let { it.group = s.group; fixes[s] = it }
+                snapShapeFor(s, s.samples, shapes)?.let { it.group = s.group; it.link = s.link; fixes[s] = it }
             }
             if (fixes.isEmpty()) return null
             return ShapeFixProposal(selected.toList(), fixes, selected.map { it.paintBounds() })

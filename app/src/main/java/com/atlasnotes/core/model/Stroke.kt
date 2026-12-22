@@ -64,6 +64,8 @@ class Stroke(
     override val resizable = false
     override var locked = false
     override var group: Int? = null
+    override var fixedId: Long = FixedId.NONE
+    override var link: ItemLink? = null
     override var sync: SyncMark? = null
 
     /**
@@ -149,17 +151,7 @@ class Stroke(
     }
 
     /** Cheap fingerprint of [positions]: how many there are, and the first, middle and last. */
-    fun positionsHash(): Long {
-        val s = pts
-        var h = s.n.toLong()
-        if (s.n == 0) return h
-        for (at in 0..2) {
-            val i = when (at) { 0 -> 0; 1 -> s.n / 2; else -> s.n - 1 }
-            h = h * 1_000_003L xor (s.ox + s.xa[i]).toRawBits()
-            h = h * 1_000_003L xor (s.oy + s.ya[i]).toRawBits()
-        }
-        return h
-    }
+    fun positionsHash(): Long = pts.let { s -> hash(s.n, { s.ox + s.xa[it] }, { s.oy + s.ya[it] }) }
 
     /** Read-only `List<Sample>` view for the call sites that still speak in [Sample]s. Each `get`
      *  builds a short-lived value; the hot loops use the primitive accessors instead. The view
@@ -1003,6 +995,20 @@ class Stroke(
     )
 
     companion object {
+        /** [positionsHash] of what [positions] gave, for one state of a stroke that may be edited meanwhile. */
+        fun hashOf(positions: DoubleArray): Long = hash(positions.size / 2, { positions[2 * it] }, { positions[2 * it + 1] })
+
+        private inline fun hash(n: Int, x: (Int) -> Double, y: (Int) -> Double): Long {
+            var h = n.toLong()
+            if (n == 0) return h
+            for (at in 0..2) {
+                val i = when (at) { 0 -> 0; 1 -> n / 2; else -> n - 1 }
+                h = h * 1_000_003L xor x(i).toRawBits()
+                h = h * 1_000_003L xor y(i).toRawBits()
+            }
+            return h
+        }
+
         const val KIND = "stroke"
 
         /** How far inside its circle, in content px, an eraser must reach ink before it cuts. */

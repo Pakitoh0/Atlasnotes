@@ -53,15 +53,18 @@ class PageCargo private constructor(
         val items = copies.flatMap { it.items }
         val rids = items.filterIsInstance<AudioItem>().mapTo(HashSet()) { it.rid }
         for (item in items) if (item.sync?.rid?.let { it !in rids } == true) item.sync = null
+        // A link to somewhere in the note they left means nothing here.
+        for (item in items) if (item.link?.doc == null) item.link = null
         RecordingIds.adopt(items, target.pages.flatMap { it.items }, moves = true)
         target.templates = templates.filterKeys { it !in target.templates } + target.templates
         target.templatePackages = templatePackages.filterKeys { it !in target.templatePackages } + target.templatePackages
         return copies
     }
 
-    /** Fresh copies of the pages as they were, for [home], the note they came from. */
-    fun unpackHome(home: Document, measurer: TextMeasurer): List<Page> {
+    /** Fresh copies of the pages as they were, for [home], the note they came from; a cut that [moves] them there keeps their ids. */
+    fun unpackHome(home: Document, measurer: TextMeasurer, moves: Boolean = false): List<Page> {
         val copies = pages.map { it.deepCopy(measurer) }
+        if (moves) copies.forEachIndexed { i, page -> page.takeIdsOf(pages[i]) }
         RecordingIds.adopt(copies.flatMap { it.items }, home.pages.flatMap { it.items }, moves = true)
         return copies
     }
@@ -71,7 +74,7 @@ class PageCargo private constructor(
         /** The pages of [doc] at [indices], packed in note order. */
         fun pack(doc: Document, indices: List<Int>, measurer: TextMeasurer): PageCargo {
             val picked = indices.filter { it in doc.pages.indices }.distinct().sorted()
-            val pages = picked.map { doc.pages[it].deepCopy(measurer) }
+            val pages = picked.map { n -> doc.pages[n].let { it.deepCopy(measurer).also { copy -> copy.takeIdsOf(it) } } }
             val looks = picked.map { doc.pages[it].bakedStyle(doc) to doc.pages[it].resolvedMargins(doc) }
             val keys = looks.mapNotNullTo(HashSet()) { it.first.template }
             val bookmarks = doc.bookmarks.mapNotNull { b -> picked.indexOf(b.page).takeIf { it >= 0 }?.let { Bookmark(it, b.label) } }

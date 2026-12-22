@@ -3,6 +3,7 @@ package com.atlasnotes.ui
 import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -587,7 +588,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     /** Put copies of the selection on the item clipboard both panes share; a [cut]'s are spent by the paste that lands them. */
     private fun copyToClipboard(cut: Boolean) {
-        ItemClipboard.clip = ItemClipboard.Clip(selection.items.deepCopyAll(textMeasurer), document.dpi, document, cut)
+        ItemClipboard.clip = ItemClipboard.Clip(selection.items.deepCopyAll(textMeasurer), document.dpi, document, cut, selection.items)
     }
 
     override fun cutSelection() {
@@ -823,6 +824,27 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         publishOverlay()
     }
 
+    override fun selectionLinked(): Boolean = selection.items.any { it.link != null }
+
+    override fun linkSelection(link: com.atlasnotes.core.model.ItemLink?) {
+        val items = selection.items.filter { it.link != link }
+        if (items.isEmpty()) return
+        history.push(com.atlasnotes.core.history.Relink(items, link).also { it.redo() })
+        markDirty()
+        refresh()
+        publishOverlay()
+    }
+
+    internal fun selectedNow(): Set<CanvasItem> = selection.items.toSet()
+
+    /** Bumped as the items change, not as the view moves. */
+    var itemsTick by mutableIntStateOf(0)
+        private set
+
+    /** Bumped as the view moves or the items change, for what is laid over them to follow. */
+    var overlayTick by mutableIntStateOf(0)
+        private set
+
     /** Restack the selection. On a flat canvas that is purely a reorder of the item list. */
     override fun arrange(how: com.atlasnotes.core.model.Arrange) {
         if (selection.isEmpty) return
@@ -1050,7 +1072,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         formulaReading = null
     }
 
-    override fun insertFormula(png: ByteArray, width: Int, height: Int): Boolean {
+    override fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String?): Boolean {
         val ink = formulaBounds ?: return false
         val dir = imageDir ?: return false
         val rect = formulaRect(ink, viewport.visibleContentRect(), width.toDouble() / height, 12.0 * devicePxPerDp / viewport.zoom)
@@ -1059,7 +1081,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             file.delete()
             return false
         }
-        val item = ImageItem(ImageData(file, width, height), rect)
+        val item = ImageItem(ImageData(file, width, height), rect).also { it.latex = latex }
         closeFormula()
         commitText()
         interaction.clearSelection()
@@ -1067,6 +1089,31 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         selection.select(listOf(item))
         publishOverlay()
         return true
+    }
+
+    private val calc = SelectionCalc(appContext) { text, action -> onMessage?.invoke(text, action) }
+
+    override fun canCalculate(): Boolean = calc.can(selection.items.toList())
+
+    override fun calculateSelection() {
+        val picked = selection.items.toList()
+        val board = document
+        calc.run(picked, view.paperColor, viewport.visibleContentRect()) { image, latex, rect ->
+            val dir = imageDir
+            if (dir == null || document !== board || picked.none { it in board.items }) return@run null
+            val file = image.toFile(dir) ?: return@run null
+            val item = ImageItem(ImageData(file, image.bitmap.width, image.bitmap.height), rect).also { it.latex = latex }
+            commitText()
+            interaction.clearSelection()
+            commitItem(item)
+            publishOverlay();
+            {
+                if (document === board && item in board.items) {
+                    selection.select(listOf(item))
+                    deleteSelection()
+                }
+            }
+        }
     }
 
     private var shapeFix by mutableStateOf<ShapeFixProposal?>(null)
@@ -1340,7 +1387,19 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     private fun peelTape(tape: TapeItem) {
         tape.peeled = !tape.peeled
         document.itemsChanged(listOf(tape))
+        overlayTick++
         requestRender()
+    }
+
+    override var reviewingTape by mutableStateOf(false)
+    override val tapeTick: Int get() = overlayTick
+    override fun tapes(): List<TapeItem> = com.atlasnotes.core.tape.TapeReview.order(document.items)
+
+    override fun revealTape(tape: TapeItem) {
+        if (!tape.peeled) peelTape(tape)
+        val b = tape.bounds()
+        if (viewport.visibleContentRect().let { b.left >= it.left && b.top >= it.top && b.right <= it.right && b.bottom <= it.bottom }) return
+        jumpTo(Waypoint("", b.centerX, b.centerY, viewport.zoom))
     }
 
     override fun setAllTapePeeled(peeled: Boolean) {
@@ -1349,6 +1408,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         for (t in turned) (t as TapeItem).peeled = peeled
         // Peeling is a look, not an edit: the meshes change, the history and the file do not.
         document.itemsChanged(turned)
+        overlayTick++
         requestRender()
     }
 
@@ -2802,6 +2862,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     private fun onViewChanged() {
+        overlayTick++
         if (editingLabel != null) refreshField()
         // The connection marks are sized for the screen and only cover what is on it.
         if (interaction.marking) publishOverlay()
@@ -2814,6 +2875,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     private fun refresh() {
+        overlayTick++
+        itemsTick++
         title = document.title
         canUndo = history.canUndo
         canRedo = history.canRedo

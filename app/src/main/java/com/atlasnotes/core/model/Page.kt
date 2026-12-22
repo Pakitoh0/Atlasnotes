@@ -28,6 +28,9 @@ class Page(
      */
     val uid: Long = nextUid()
 
+    /** Its id for good, saved with the note, by which a link finds it wherever it is moved; [FixedId.NONE] until the first save. A copied page gets its own. */
+    var fixedId: Long = FixedId.NONE
+
     /** Whether this is the note's cover. Only the first page can be one, and a copied page never is. */
     var cover: Boolean = false
 

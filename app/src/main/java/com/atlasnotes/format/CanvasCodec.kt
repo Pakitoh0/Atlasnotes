@@ -6,6 +6,8 @@ import com.atlasnotes.core.geometry.Rect
 import com.atlasnotes.core.infinite.CanvasBackground
 import com.atlasnotes.core.infinite.InfiniteDocument
 import com.atlasnotes.core.infinite.Waypoint
+import com.atlasnotes.core.model.FixedId
+import com.atlasnotes.core.model.ItemLink
 import com.atlasnotes.core.model.AudioData
 import com.atlasnotes.core.model.AudioItem
 import com.atlasnotes.core.model.CanvasItem
@@ -276,6 +278,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         s.sync?.let { writeSync(j, it) }
         if (s.locked) j.name("locked").value(true)
         s.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, s)
         j.endObject()
     }
 
@@ -292,9 +295,11 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         if (item.angle != 0.0) j.name("angle").value(item.angle)
         if (item.flip != Flip.NONE) j.name("flip").value(item.flip.id)
         item.part?.let { j.name("part").beginArray().value(it.x).value(it.y).value(it.w).value(it.h).endArray() }
+        item.latex?.let { j.name("latex").value(it) }
         item.sync?.let { writeSync(j, it) }
         if (item.locked) j.name("locked").value(true)
         item.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, item)
         j.endObject()
     }
 
@@ -309,6 +314,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         if (a.audio.peaks.isNotEmpty()) j.name("peaks").value(java.util.Base64.getEncoder().encodeToString(a.audio.peaks))
         if (a.locked) j.name("locked").value(true)
         a.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, a)
         j.endObject()
     }
 
@@ -386,6 +392,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         s.sync?.let { writeSync(j, it) }
         if (s.locked) j.name("locked").value(true)
         s.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, s)
         j.endObject()
     }
 
@@ -409,6 +416,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         if (t.pattern != TapePattern.SOLID) j.name("pattern").value(t.pattern.id)
         if (t.locked) j.name("locked").value(true)
         t.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, t)
         j.endObject()
     }
 
@@ -469,6 +477,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         c.sync?.let { writeSync(j, it) }
         if (c.locked) j.name("locked").value(true)
         c.group?.let { j.name("group").value(it) }
+        TiesJson.write(j, c)
         j.endObject()
     }
 
@@ -494,10 +503,10 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
      * out to fresh temp files there (never held in RAM) and the caller owns their lifetime; a null
      * dir skips them, which is what a validation-only read wants.
      */
-    fun read(input: InputStream, imageDir: File? = null): InfiniteDocument =
-        TempFiles().dropIfFails { read(input, imageDir, it) }
+    fun read(input: InputStream, imageDir: File? = null, bare: Boolean = false): InfiniteDocument =
+        TempFiles().dropIfFails { read(input, imageDir, bare, it) }
 
-    private fun read(input: InputStream, imageDir: File?, temps: TempFiles): InfiniteDocument {
+    private fun read(input: InputStream, imageDir: File?, bare: Boolean, temps: TempFiles): InfiniteDocument {
         var manifest: ParsedManifest? = null
         val imageFiles = HashMap<String, File>()
         val audioFiles = HashMap<String, File>()
@@ -553,7 +562,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         var dropped = 0
         for (spec in m.images) {
             val item = when (spec) {
-                is PendingImage -> materializeImage(spec, imageFiles)
+                is PendingImage -> materializeImage(spec, imageFiles, bare)
                 is PendingAudio -> materializeAudio(spec, audioFiles, m.dpi)
             }
             if (item == null) {
@@ -624,7 +633,11 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
     }
 
     /** An item parsed before its asset entry has streamed out of the zip, and the slot it goes back to. */
-    private sealed class Pending(val index: Int, val asset: String)
+    private sealed class Pending(val index: Int, val asset: String) {
+        var fixedId = FixedId.NONE
+        var link: ItemLink? = null
+        var latex: String? = null
+    }
 
     private class PendingImage(
         index: Int,
@@ -745,6 +758,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
     private class ItemScratch {
         var locked = false
         var group: Int? = null
+        var fixedId = FixedId.NONE
+        var link: ItemLink? = null
+        var latex: String? = null
         var kind: String? = null
         var id: Int? = null
         var connector: ConnectorScratch? = null
@@ -860,6 +876,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 "dash_gap" -> s.dashGap = doubleOr(p, 8.0)
                 "locked" -> s.locked = boolOr(p, false)
                 "group" -> s.group = intOrNull(p)
+                "latex" -> s.latex = stringOrNull(p)
+                TiesJson.ID -> s.fixedId = TiesJson.readId(p)
+                TiesJson.LINK -> s.link = TiesJson.readLink(p)
                 "rid" -> s.rid = intOr(p, 0)
                 "name" -> s.name = stringOr(p, "")
                 "duration_ms" -> s.durationMs = intOr(p, 0)
@@ -877,6 +896,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         }
         p.endObject()
         val before = items.size
+        val waiting = pending.size
         val sync = s.rec?.let { SyncMark(it, s.recMs) }
         when (s.kind) {
             Stroke.KIND -> items.add(buildStroke(s))
@@ -904,10 +924,15 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             TapeItem.KIND -> buildTape(s)?.let { items.add(it) }
             else -> {} // text and any unrecognized kind: skipped (forgiving)
         }
+        if (pending.size > waiting) pending.last().also { it.fixedId = s.fixedId; it.link = s.link; it.latex = s.latex }
         if (items.size > before) glue.named(items[before], s.id)
         // Absent on every canvas written before locking existed, which reads back as unlocked.
         if (s.locked && items.size > before) items[before].locked = true
         if (s.group != null && items.size > before) items[before].group = s.group
+        if (items.size > before) {
+            items[before].fixedId = s.fixedId
+            items[before].link = s.link
+        }
         if (sync != null && items.size > before) items[before].sync = sync
     }
 
@@ -1185,8 +1210,8 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         return out
     }
 
-    private fun materializeImage(spec: PendingImage, imageFiles: Map<String, File>): ImageItem? {
-        val file = imageFiles[spec.asset] ?: return null
+    private fun materializeImage(spec: PendingImage, imageFiles: Map<String, File>, bare: Boolean): ImageItem? {
+        val file = imageFiles[spec.asset] ?: if (bare) File("") else return null
         var w = spec.srcW
         var h = spec.srcH
         if (w <= 0 || h <= 0) {
@@ -1200,6 +1225,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 it.locked = spec.locked
                 it.sync = spec.sync
                 it.group = spec.group
+                it.fixedId = spec.fixedId
+                it.link = spec.link
+                it.latex = spec.latex
             }
     }
 
@@ -1211,6 +1239,8 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             .also {
                 it.locked = spec.locked
                 it.group = spec.group
+                it.fixedId = spec.fixedId
+                it.link = spec.link
             }
     }
 

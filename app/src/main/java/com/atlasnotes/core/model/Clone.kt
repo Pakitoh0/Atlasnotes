@@ -10,7 +10,7 @@ import com.atlasnotes.core.pal.TextMeasurer
  */
 fun CanvasItem.deepCopy(measurer: TextMeasurer?): CanvasItem = when (this) {
     is Stroke -> Stroke(this)
-    is ImageItem -> ImageItem(image, rect, orientation, angle, flip, part)
+    is ImageItem -> ImageItem(image, rect, orientation, angle, flip, part).also { it.latex = latex }
     is AudioItem -> AudioItem(audio, rect, name, rid, measurer ?: this.measurer)
     // The shape is immutable, so the copy can share it; a copy starts covered.
     is TapeItem -> TapeItem(shape, rgba, pattern)
@@ -38,6 +38,7 @@ fun CanvasItem.deepCopy(measurer: TextMeasurer?): CanvasItem = when (this) {
     it.locked = locked
     it.sync = sync
     it.group = group
+    it.link = link
 }
 
 /**
@@ -47,13 +48,20 @@ fun CanvasItem.deepCopy(measurer: TextMeasurer?): CanvasItem = when (this) {
  */
 fun List<CanvasItem>.deepCopyAll(measurer: TextMeasurer): List<CanvasItem> = copyAll { it.deepCopy(measurer) }
 
-/** These items as they stand, for a save to write while the originals are edited; joins as in [deepCopyAll]. Strokes share their frozen samples. */
+/**
+ * These items as they stand, for a save to write while the originals are edited; joins as in [deepCopyAll]. Strokes share
+ * their frozen samples. An item saved for the first time gets its [CanvasItem.fixedId] here, the original too.
+ */
 fun List<CanvasItem>.frozenCopies(): List<CanvasItem> = copyAll { item ->
+    if (item.fixedId == FixedId.NONE) item.fixedId = FixedId.next()
     when (item) {
-        is Stroke -> item.frozen().also { it.locked = item.locked; it.sync = item.sync; it.group = item.group }
+        is Stroke -> item.frozen().also { it.locked = item.locked; it.sync = item.sync; it.group = item.group; it.link = item.link }
         else -> item.deepCopy(null)
-    }
+    }.also { it.fixedId = item.fixedId }
 }
+
+/** Gives these copies the ids of the [originals] they stand in for, in order, once those are gone: a cut put down again is the same thing moved. */
+fun List<CanvasItem>.takeIdsOf(originals: List<CanvasItem>) = forEachIndexed { i, c -> originals.getOrNull(i)?.let { c.fixedId = it.fixedId } }
 
 private fun List<CanvasItem>.copyAll(copy: (CanvasItem) -> CanvasItem): List<CanvasItem> {
     val copies = java.util.IdentityHashMap<CanvasItem, CanvasItem>(size * 2)
@@ -71,6 +79,12 @@ private fun List<CanvasItem>.copyAll(copy: (CanvasItem) -> CanvasItem): List<Can
 fun Page.deepCopy(measurer: TextMeasurer): Page =
     Page(width, height, items.deepCopyAll(measurer).toMutableList(), pdfPage, style, margins, markups, pdfTurn, rooms)
 
+/** [takeIdsOf] for a page and all on it. */
+fun Page.takeIdsOf(original: Page) {
+    fixedId = original.fixedId
+    items.takeIdsOf(original.items)
+}
+
 /**
  * A deep copy of a document: pages cloned, bookmarks copied, the source PDF file and styles shared
  * (immutable for the copy's lifetime). Cheap now that image bytes are shared, so it can snapshot the
@@ -78,7 +92,7 @@ fun Page.deepCopy(measurer: TextMeasurer): Page =
  * model (no [ConcurrentModificationException]).
  */
 fun Document.deepCopy(measurer: TextMeasurer): Document = Document(
-    pages = pages.mapTo(mutableListOf()) { p -> p.deepCopy(measurer).also { it.cover = p.cover } },
+    pages = pages.mapTo(mutableListOf()) { p -> p.deepCopy(measurer).also { it.cover = p.cover; it.takeIdsOf(p) } },
     dpi = dpi,
     path = path,
     displayName = displayName,
@@ -104,7 +118,8 @@ fun Document.deepCopy(measurer: TextMeasurer): Document = Document(
  */
 fun Document.snapshot(): Document = Document(
     pages = pages.mapTo(mutableListOf()) { p ->
-        Page(p.width, p.height, p.items.frozenCopies().toMutableList(), p.pdfPage, p.style, p.margins, p.markups, p.pdfTurn, p.rooms).also { it.cover = p.cover }
+        if (p.fixedId == FixedId.NONE) p.fixedId = FixedId.next()
+        Page(p.width, p.height, p.items.frozenCopies().toMutableList(), p.pdfPage, p.style, p.margins, p.markups, p.pdfTurn, p.rooms).also { it.cover = p.cover; it.fixedId = p.fixedId }
     },
     dpi = dpi,
     path = path,

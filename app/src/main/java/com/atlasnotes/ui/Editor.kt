@@ -227,6 +227,12 @@ private const val SETTINGS_ENTRY_MAX = 32L * 1024 * 1024
 /** The top folder's sidecar file naming the notes pinned to the top of it. */
 private const val PINS_FILE = "pins.json"
 
+/** The top folder's sidecar file with the tags and what carries them. */
+private const val TAGS_FILE = "tags.json"
+
+/** The top folder's sidecar file with where the documents that links lead to are. */
+private const val LINKS_FILE = "links.json"
+
 /** Inside the top folder's sidecar: deleted items, each in a folder of its own with a [TRASH_INFO] beside it. */
 private const val TRASH_DIR = "trash"
 private const val TRASH_INFO = "trash.json"
@@ -3458,6 +3464,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun refreshView() {
+        overlayTick++
         if (editingTable != null || tableMenu != null) tableChromeTick++
         followNotePeek()
         if (!canvasTouched) settlePdfTextMenu()
@@ -5790,7 +5797,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val from = documentKey(oldUri)
         val to = documentKey(newUri)
         tabsOrNull?.moved(oldUri, newUri, newName)
-        if (oldUri != newUri) repin(oldUri, newUri)
+        if (oldUri != newUri) {
+            repin(oldUri, newUri)
+            retag(oldUri) { book, path -> libraryPath(newUri)?.let { book.moved(path, it) } ?: book.without(path) }
+            relink(oldUri) { book, path -> libraryPath(newUri)?.let { book.moved(path, it) } ?: book.without(path) }
+        }
         if (oldUri != newUri) {
             createdStore.rekeyTree(from, to)
             viewStates.rekeyTree(from, to)
@@ -5899,6 +5910,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         covers.removeMatching { com.atlasnotes.core.util.DocKeys.within(it, keyPrefix) }
         invalidateThumb(docUri)
         dropPinsWithin(docUri)
+        retag(docUri) { book, path -> book.without(path) }
+        relink(docUri) { book, path -> book.without(path) }
         dropRecentsWithin(docUri)
         FileKnowledge.saves.gone(docUri)
         pendingWrites.follow { uri -> uri.takeIf { FileKnowledge.followed(it, docUri, docUri) == null } }
@@ -6024,13 +6037,21 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Copies [entries] into [targetParentDocId], colour codes included; returns how many were copied. IO. */
     fun copyEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): Int {
         val colors = HashMap<String, Rgba?>()
+        val copies = HashMap<String, String>()
         var copied = 0
         for (e in entries) {
             val name = copyDocumentAs(treeUri, e.documentUri, targetParentDocId) ?: continue
             copied++
             e.color?.let { colors[name] = it }
+            val target = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), "$targetParentDocId/$name").toString()
+            val from = libraryPath(e.documentUri) ?: continue
+            libraryPath(target)?.let { copies[from] = it }
         }
         setItemColors(treeUri, targetParentDocId, colors)
+        // A copy carries the tags of what it was copied from, and a folder's those of all in it.
+        if (copies.isNotEmpty()) editTags { book ->
+            copies.entries.fold(book) { b, (from, to) -> b.merged(book) { com.atlasnotes.core.util.DocKeys.moved(it, from, to) } }
+        }
         return copied
     }
 
@@ -7202,6 +7223,96 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         id.removePrefix("$rootId/").takeIf { id.startsWith("$rootId/") && it.isNotEmpty() }
     }.getOrNull()
 
+    /** [pinPath] under the library's own top folder. */
+    internal fun libraryPath(uri: String): String? = browseRoot?.let { pinPath(it, uri) }
+
+    /** What [fileName] in the top folder's sidecar holds, or null when it is not there or is no JSON; throws as [readSidecar] does. IO. */
+    private fun readRootSidecar(fileName: String): org.json.JSONObject? {
+        val root = browseRoot ?: return null
+        val tree = android.net.Uri.parse(root)
+        val sidecarId = sidecarDir(tree, browseRootDocId(root), create = false) ?: return null
+        val text = readSidecar(tree, sidecarId, fileName) ?: return null
+        return runCatching { org.json.JSONObject(text) }.getOrNull()
+    }
+
+    private fun writeRootSidecar(fileName: String, obj: org.json.JSONObject): Boolean {
+        val root = browseRoot ?: return false
+        val tree = android.net.Uri.parse(root)
+        return sidecarDir(tree, browseRootDocId(root), create = true)?.let { writeSidecarJson(tree, it, fileName, obj) } == true
+    }
+
+    /** The tags of the library and the notes that carry them. */
+    internal val tags = LibraryTags({ readRootSidecar(TAGS_FILE) }, { writeRootSidecar(TAGS_FILE, it) })
+
+    /** Changes the tags on disk, telling the user when that fails. IO. */
+    internal fun editTags(change: (com.atlasnotes.core.tags.TagBook) -> com.atlasnotes.core.tags.TagBook): Boolean =
+        tags.edit(change).also { if (!it) message = appContext.getString(R.string.err_save_tags) }
+
+    /** [editTags] for the document that was at [uri], by its path in the library; nothing when it was outside it. IO. */
+    private fun retag(uri: String, change: (com.atlasnotes.core.tags.TagBook, String) -> com.atlasnotes.core.tags.TagBook) {
+        val path = libraryPath(uri) ?: return
+        editTags { change(it, path) }
+    }
+
+    /** Links between the library's documents. */
+    internal val links = DocLinks(this, autosaveScope, { readRootSidecar(LINKS_FILE) }, { writeRootSidecar(LINKS_FILE, it) })
+
+    private fun relink(uri: String, change: (com.atlasnotes.core.links.LinkBook, String) -> com.atlasnotes.core.links.LinkBook) {
+        val path = libraryPath(uri) ?: return
+        if (!links.edit { change(it, path) }) message = appContext.getString(R.string.err_save_links)
+    }
+
+    /** What the library's documents say, for a search and for links. */
+    internal val index = LibraryIndex(this, com.atlasnotes.platform.DocIndexStore(java.io.File(appContext.cacheDir, "doc-index")))
+
+    internal fun indexKey(uri: String): String = documentKey(uri)
+
+    /** The document at [path] under the top folder. */
+    internal fun libraryUri(path: String): String? = browseRoot?.let {
+        android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(it), "${browseRootDocId(it)}/$path").toString()
+    }
+
+    internal fun text(id: Int, vararg args: Any): String = appContext.getString(id, *args)
+
+    /** The view was moved from outside: redraw and let the bars follow. */
+    internal fun linkViewMoved() = afterView()
+
+    /** The other pane when it is the one showing the document at [uri]. */
+    internal fun paneShowing(uri: String): Editor? =
+        listOfNotNull(secondary, sibling).firstOrNull { e -> e !== this && e.shownUri?.let { isSameDocument(it, uri) } == true }
+
+    /** What the document [entry] says, read from its file; null when it will not read. IO. */
+    internal fun readContents(entry: BrowseEntry): com.atlasnotes.core.search.DocContents? {
+        val uri = android.net.Uri.parse(entry.documentUri)
+        val dir = java.nio.file.Files.createTempDirectory(appContext.cacheDir.toPath(), "doc-read").toFile()
+        try {
+            finishPendingWrite(entry.documentUri)
+            if (DocumentKind.ofName(entry.name) == DocumentKind.CANVAS) {
+                return appContext.contentResolver.openInputStream(uri)?.use { com.atlasnotes.core.search.DocContents.of(canvasCodec.read(it, bare = true)) }
+            }
+            val inside = if (isPdfFile(entry.documentUri)) {
+                withNoteInside(uri) { codec.read(java.io.BufferedInputStream(java.nio.channels.Channels.newInputStream(it)), pdfDir = dir, bare = true) }
+            } else {
+                appContext.contentResolver.openInputStream(uri)?.use { codec.read(it, pdfDir = dir, bare = true) } ?: return null
+            }
+            val pdfFile = if (inside != null) inside.pdfFile else java.io.File(dir, "plain.pdf").also { f ->
+                (appContext.contentResolver.openInputStream(uri) ?: return null).use { input -> f.outputStream().use { input.copyTo(it) } }
+            }
+            val pdf = pdfFile?.let { com.atlasnotes.platform.PdfSource.create(it) }
+            try {
+                val doc = inside ?: com.atlasnotes.platform.PdfImporter.import(pdf ?: return null)
+                return com.atlasnotes.core.search.DocContents.of(doc, flowExportHooks(doc).frame) { pdf?.searchText(it)?.text }
+            } finally {
+                pdf?.close()
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("atlasnotes", "not indexed", e)
+            return null
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     fun isNotePinned(uri: String): Boolean = browseRoot?.let { pinPath(it, uri) }?.let { it in notePins } == true
 
     /** Pin the note at [uri] to the top of the top folder, or unpin it. IO. */
@@ -7920,7 +8031,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val nodes = picked.map { p -> exportNode(treeUri, p, stop) { e -> e.color?.let { tints[documentKey(e.documentUri)] = Rgba.toHex(it) } } }.mapNotNull(::docs)
                     val colors = HashMap<String, String>()
                     val dressed = HashMap<String, com.atlasnotes.platform.FolderBackup.Cover>()
+                    val packed = HashMap<String, String>()
                     val plan = com.atlasnotes.core.util.ExportZip.plan(nodes, keepNames = true) { n, path ->
+                        n.source?.let { libraryPath(it) }?.let { packed[it] = path }
                         tints[n.key]?.let { colors[path] = it }
                         covers.read(n.key)?.let { dressed[path] = it }
                     }
@@ -7928,7 +8041,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val stale = plan.count { e -> e.source != null && unsaved.any { isSameDocument(it, e.source) } }
                     val header = com.atlasnotes.platform.FolderBackup.INDEX to com.atlasnotes.platform.FolderBackup.index(java.time.Instant.now().toString())
                     batch.zip(plan, exportDestination(dest), header, com.atlasnotes.core.util.ExportZip.unread(nodes) + stale) {
-                        com.atlasnotes.platform.FolderBackup.extras(colors, dressed)
+                        com.atlasnotes.platform.FolderBackup.extras(colors, dressed, tags.book.only(packed), links.book.only(packed))
                     }
                 }
             }
@@ -8024,6 +8137,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         var restored = 0
         var skipped = staged.skipped
         val (colors, dressed) = com.atlasnotes.platform.FolderBackup.readExtras(staged.root)
+        val labels = com.atlasnotes.platform.FolderBackup.readTags(staged.root)
+        val targets = com.atlasnotes.platform.FolderBackup.readLinks(staged.root)
+        val placed = HashMap<String, String>()
         try {
             for (path in staged.folders) {
                 val parentId = ids[path.substringBeforeLast('/', "")] ?: continue
@@ -8037,7 +8153,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val made = parentId?.let { createNoteFile(treeUri, it, fileName) { out -> java.io.File(staged.root, path).inputStream().use { s -> s.copyTo(out) } } }
                 if (made != null) restored++ else skipped++
                 if (made != null) dressed[path]?.let { covers.put(documentKey(made), it) }
+                if (made != null) libraryPath(made)?.let { placed[path] = it }
             }
+            if (labels.marks.isNotEmpty()) editTags { it.merged(labels, placed::get) }
+            if (targets.docs.isNotEmpty()) links.edit { it.merged(targets, placed::get) }
             colors.entries.groupBy { it.key.substringBeforeLast('/', "") }.forEach { (folder, tinted) ->
                 ids[folder]?.let { id -> setItemColors(treeUri, id, tinted.associate { it.key.substringAfterLast('/') to Rgba.fromHex(it.value) }) }
             }
@@ -8497,6 +8616,52 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     override fun setAllTapePeeled(peeled: Boolean) = controller.setAllTapePeeled(peeled)
+    override var reviewingTape by mutableStateOf(false)
+    private var tapesPeeled by mutableStateOf(0)
+    override val tapeTick: Int get() = tapesPeeled + contentVersion
+    override fun tapes(): List<com.atlasnotes.core.model.TapeItem> = state.document.pages.flatMap { com.atlasnotes.core.tape.TapeReview.order(it.items) }
+
+    override fun revealTape(tape: com.atlasnotes.core.model.TapeItem) {
+        val at = controller.revealTape(tape) ?: return
+        val page = state.document.pages.indexOfFirst { p -> p.items.any { it === tape } }
+        if (page !in state.drawablePageRange()) goToPage(page)
+        state.scrollIntoView(at, 48.0 * state.devicePxPerDp)
+        linkViewMoved()
+    }
+
+    private val calc = SelectionCalc(appContext) { text, action -> say(text, action) }
+
+    /** The page all the selected items are on; null when they are on several. */
+    private fun selectionPage(): Page? = controller.selectedItems().let { picked ->
+        state.document.pages.firstOrNull { p -> picked.isNotEmpty() && p.items.any { it === picked[0] } }?.takeIf { p -> p.items.containsAll(picked) }
+    }
+
+    override fun canCalculate(): Boolean = !readOnly && selectionPage() != null && calc.can(controller.selectedItems())
+
+    override fun calculateSelection() {
+        val page = selectionPage() ?: return
+        val doc = state.document
+        val picked = controller.selectedItems()
+        calc.run(picked, state.paperColor(page), state.footprint(page)) { image, latex, rect ->
+            if (state.document !== doc || doc.pages.none { it === page } || picked.none { p -> page.items.any { it === p } }) return@run null
+            val file = image.toFile(imageDir) ?: return@run null
+            val item = ImageItem(ImageData(file, image.bitmap.width, image.bitmap.height), rect).also { it.latex = latex }
+            controller.clearSelection()
+            page.items.add(item)
+            state.appendToCache(page, item)
+            history.push(AddItem(page, item))
+            doc.dirty = true
+            refreshContent()
+            view.requestRender();
+            {
+                val at = doc.pages.indexOfFirst { p -> p.items.any { it === item } }
+                if (state.document === doc && at >= 0) {
+                    controller.selectPlaced(at, listOf(item))
+                    deleteSelection()
+                }
+            }
+        }
+    }
 
     // --- pages ---
 
@@ -8777,7 +8942,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val doc = state.document
         val cargo = clip.cargo
         when {
-            clip.isFrom(doc) -> landPages(cargo.unpackHome(doc, textMeasurer), index, if (clip.cut) cargo.bookmarks else emptyList())
+            clip.isFrom(doc) -> landPages(cargo.unpackHome(doc, textMeasurer, moves = clip.cut), index, if (clip.cut) cargo.bookmarks else emptyList())
             cargo.pdfIndices.isEmpty() || clip.sourcePdf == null -> landPages(cargo.unpack(doc, null, textMeasurer), index, cargo.bookmarks)
             else -> autosaveScope.launch { pasteWithPdf(clip, index) }
         }
@@ -9254,6 +9419,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     override fun canUngroupSelection(): Boolean = controller.canUngroupSelection()
     override fun groupSelection() = controller.groupSelection()
     override fun ungroupSelection() = controller.ungroupSelection()
+    override fun selectionLinked(): Boolean = controller.selectedItems().any { it.link != null }
+    override fun linkSelection(link: com.atlasnotes.core.model.ItemLink?) = controller.linkSelection(link)
+
+    /** Bumped as the view moves, for what is laid over the pages to follow. */
+    var overlayTick by mutableStateOf(0)
+        private set
     override fun selectionStyles() = controller.selectionStyles()
 
     override fun selectionFills() = controller.selectionFills()
@@ -11181,6 +11352,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun nowShowing() {
         holding = true
         onShowing?.invoke(this)
+        reviewingTape = false
+        infiniteOrNull?.reviewingTape = false
+        controller.onTapePeeled = { tapesPeeled++ }
+        links.onShown()
     }
 
     /** With tabs, the document on screen is set aside for its tab before another takes the pane. */

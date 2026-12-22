@@ -61,13 +61,13 @@ import kotlin.math.roundToInt
 private enum class CanvasPage(val depth: Int) { HOME(0), STYLES(1), WAYPOINTS(1) }
 
 @Composable
-internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null, icon: androidx.compose.ui.graphics.vector.ImageVector = AtlasNotesIcons.settings) {
+internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null, icon: androidx.compose.ui.graphics.vector.ImageVector = AtlasNotesIcons.settings, onBacklinks: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     SettingsButton(open, { open = it }, icon = icon) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
         PanelPages(page, { it.depth }) { p ->
             when (p) {
-                CanvasPage.HOME -> CanvasHome(editor, fullscreen, onToggleFullscreen, tabs) { page = it }
+                CanvasPage.HOME -> CanvasHome(editor, fullscreen, onToggleFullscreen, tabs, onBacklinks?.let { f -> { open = false; f() } }) { page = it }
                 CanvasPage.STYLES -> CanvasStylesPage(editor) { page = CanvasPage.HOME }
                 CanvasPage.WAYPOINTS -> WaypointsPage(editor, onJumped = { open = false }) { page = CanvasPage.HOME }
             }
@@ -76,7 +76,7 @@ internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, o
 }
 
 @Composable
-private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs?, go: (CanvasPage) -> Unit) {
+private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs?, onBacklinks: (() -> Unit)?, go: (CanvasPage) -> Unit) {
     PanelCard {
         PanelCaption(stringResource(R.string.title_zoom))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,6 +118,10 @@ private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFull
             onClick = { go(CanvasPage.WAYPOINTS) },
         ) {
             Icon(AtlasNotesIcons.bookmark, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(22.dp))
+        }
+        if (onBacklinks != null) {
+            CardDivider(60.dp)
+            BacklinksRow(onBacklinks)
         }
     }
 }

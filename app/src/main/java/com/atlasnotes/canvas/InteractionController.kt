@@ -723,6 +723,7 @@ class InteractionController(
             }
             dirty?.let { repairRegion(page, it) }
         }
+        onTapePeeled?.invoke()
         requestRender()
     }
 
@@ -1977,6 +1978,7 @@ class InteractionController(
             for (f in frags) {
                 f.sync = item.sync // pieces were written when the whole was
                 f.group = item.group
+                f.link = item.link
             }
             val b = frags.fold(item.paintBounds()) { acc, f -> acc.union(f.paintBounds()) }
             dirty = dirty?.union(b) ?: b
@@ -2963,11 +2965,26 @@ class InteractionController(
 
     /** Peel back the tape at page point [local] on page [pi], or cover it again; false when there is none. Never an edit. */
     private fun peelTapeAt(pi: Int, local: Pt): Boolean {
-        val tape = tapeAt(pi, local) ?: return false
+        peel(pi, tapeAt(pi, local) ?: return false)
+        return true
+    }
+
+    /** Fired when tape is peeled back or covered again, which is no edit. */
+    var onTapePeeled: (() -> Unit)? = null
+
+    private fun peel(pi: Int, tape: TapeItem) {
         tape.peeled = !tape.peeled
         if (!state.isLiftedItem(tape)) repairRegion(state.document.pages[pi], tape.paintBounds())
+        onTapePeeled?.invoke()
         requestRender()
-        return true
+    }
+
+    /** Peel [tape] back if it is covered; the content rect it lies in, or null when it is on no page. */
+    fun revealTape(tape: TapeItem): Rect? {
+        val pi = state.document.pages.indexOfFirst { p -> p.items.any { it === tape } }
+        if (pi < 0) return null
+        if (!tape.peeled) peel(pi, tape)
+        return state.fromPageSpaceRect(pi, tape.bounds())
     }
 
     /** Select the topmost shape on page [pi] whose outline or fill is under page point [local], if any. */
@@ -4177,6 +4194,16 @@ class InteractionController(
         refreshSelectionMenu()
     }
 
+    /** Make the selection lead to [link], or nowhere, as one undo step. */
+    fun linkSelection(link: com.atlasnotes.core.model.ItemLink?) {
+        val items = selection.map { it.item }.filter { it.link != link }
+        if (items.isEmpty()) return
+        history.push(com.atlasnotes.core.history.Relink(items, link).also { it.redo() })
+        state.document.dirty = true
+        onContentChanged()
+        refreshSelectionMenu()
+    }
+
     /** Free every item of the groups in the selection; it stays selected, now as loose items. */
     fun ungroupSelection() {
         val grouped = selection.map { it.item }.filter { it.group != null }
@@ -4307,7 +4334,7 @@ class InteractionController(
     /** Put copies of the selection on the shared item clipboard; a [cut]'s are spent by the paste that lands them. */
     private fun copyToClipboard(cut: Boolean) {
         if (selection.isEmpty()) return
-        ItemClipboard.clip = ItemClipboard.Clip(selection.map { it.item }.deepCopyAll(textMeasurer), state.document.dpi, state.document, cut)
+        ItemClipboard.clip = ItemClipboard.Clip(selection.map { it.item }.deepCopyAll(textMeasurer), state.document.dpi, state.document, cut, selection.map { it.item })
     }
 
     fun copySelection() {

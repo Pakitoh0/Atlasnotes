@@ -63,4 +63,16 @@ interface ToolPopupHost : SwatchHost {
 
     /** Peel back every tape in the open note or canvas, or cover them all again. */
     fun setAllTapePeeled(peeled: Boolean)
+
+    /** A review with the tape is on: its pill counts and uncovers them one by one. Never saved. */
+    var reviewingTape: Boolean
+
+    /** The open document's tapes, as one reads. */
+    fun tapes(): List<com.atlasnotes.core.model.TapeItem>
+
+    /** Peel [tape] back and bring it on screen. */
+    fun revealTape(tape: com.atlasnotes.core.model.TapeItem)
+
+    /** Bumped as tape is peeled, covered, laid or taken off. */
+    val tapeTick: Int
 }

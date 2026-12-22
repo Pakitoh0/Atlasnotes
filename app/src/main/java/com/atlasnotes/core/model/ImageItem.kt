@@ -36,7 +36,12 @@ class ImageItem(
     override val resizable = true
     override var locked = false
     override var group: Int? = null
+    override var fixedId: Long = FixedId.NONE
+    override var link: ItemLink? = null
     override var sync: SyncMark? = null
+
+    /** The LaTeX this is the picture of, for a search to find it; null for any other picture. */
+    var latex: String? = null
 
     override fun paint(r: Renderer) = r.drawImage(image, rect, orientation, angle, flip, part)
 

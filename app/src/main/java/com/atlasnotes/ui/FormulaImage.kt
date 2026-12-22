@@ -10,9 +10,14 @@ import java.io.ByteArrayOutputStream
 
 /** La vista previa y la imagen insertada proceden del mismo renderizado. */
 internal class FormulaImage(val bitmap: Bitmap, val png: ByteArray) {
+    /** The picture as a file of its own in [dir], which a note keeps; null when it cannot be written. */
+    fun toFile(dir: java.io.File): java.io.File? {
+        val file = runCatching { java.io.File.createTempFile("formula", ".png", dir) }.getOrNull() ?: return null
+        return file.takeIf { runCatching { it.writeBytes(png) }.isSuccess } ?: null.also { file.delete() }
+    }
+
     companion object {
-        fun render(latex: String, darkPaper: Boolean): FormulaImage? {
-            val color = if (darkPaper) Rgba(255, 255, 255) else Rgba(0, 0, 0)
+        fun render(latex: String, darkPaper: Boolean, color: Rgba = if (darkPaper) Rgba(255, 255, 255) else Rgba(0, 0, 0)): FormulaImage? {
             val start = SystemClock.elapsedRealtime()
             val (bitmap, _) = MathRendering.formulaBitmap(latex, 40.0, color, true) ?: return null
             val painted = SystemClock.elapsedRealtime()

@@ -217,6 +217,10 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
             CardDivider(60.dp)
         }
         NavRow(stringResource(R.string.title_view), viewSubtitle(editor), onClick = { go(NotePage.VIEW) }) { ViewPreview(vs.mode) }
+        if (editor.browseRoot != null) {
+            CardDivider(60.dp)
+            BacklinksRow { close(); editor.links.showingBacklinks = true }
+        }
     }
 }
 

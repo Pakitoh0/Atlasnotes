@@ -10,11 +10,13 @@ object Groups {
     /** An id past every group id among [items]. */
     fun nextId(items: Iterable<CanvasItem>): Int = (items.maxOfOrNull { it.group ?: 0 } ?: 0) + 1
 
-    /** Give [copies] fresh group ids past those among [existing], fellow members keeping one between them. */
+    /** Give [copies] fresh group ids past those among [existing], fellow members keeping one between them, and likewise links of their own to the same place. */
     fun refresh(copies: List<CanvasItem>, existing: Iterable<CanvasItem>) {
         var next = nextId(existing)
         val ids = HashMap<Int, Int>()
         for (c in copies) c.group?.let { c.group = ids.getOrPut(it) { next++ } }
+        val links = HashMap<ItemLink, ItemLink>()
+        for (c in copies) c.link?.let { c.link = links.getOrPut(it) { it.copy(id = FixedId.next()) } }
     }
 
     /** True when [items] hold a group, two or more of them sharing an id. */

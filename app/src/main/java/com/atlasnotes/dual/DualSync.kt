@@ -101,9 +101,13 @@ internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
             }
             samples += s.sampleCount
             val id = next++
-            sent[s] = Entry(id, present.getValue(s))
+            // Signed as it is sent, not as it was compared: edited in between and then put back, it would pass for sent.
+            val flat = s.positions()
+            val argb = s.renderColor.toArgb()
+            val width = s.config.baseWidth
+            sent[s] = Entry(id, signature(s, maps[s], Stroke.hashOf(flat), width, argb))
             added.add(s)
-            add.add(Added(id, s.renderColor.toArgb(), s.config.baseWidth, points(s, maps[s])))
+            add.add(Added(id, argb, width, placed(flat, maps[s])))
         }
         val now = current.filter { sent.containsKey(it) }
         val appended = shown.filter { sent.containsKey(it) } + added
@@ -133,8 +137,8 @@ internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
         /** The daemon's own cap on a browser width. */
         private const val MAX_WIDTH = 120.0
 
-        private fun points(s: Stroke, m: DoubleArray?): DoubleArray {
-            val out = s.positions()
+        /** [out] taken to the shared space by [m], in place. */
+        private fun placed(out: DoubleArray, m: DoubleArray?): DoubleArray {
             if (m != null) for (i in out.indices step 2) {
                 val x = out[i]
                 val y = out[i + 1]
@@ -145,13 +149,15 @@ internal class DualSync(private val sampleBudget: Int = SAMPLE_BUDGET) {
         }
 
         /** Cheap fingerprint of what the computer draws of [s]: a change means "send it again". */
-        private fun signature(s: Stroke, map: DoubleArray? = null): Long {
+        private fun signature(
+            s: Stroke, map: DoubleArray?, positions: Long = s.positionsHash(), width: Double = s.config.baseWidth, argb: Int = s.renderColor.toArgb(),
+        ): Long {
             var h = s.tool.ordinal.toLong()
             fun mix(v: Long) { h = h * 1_000_003L xor v }
             map?.forEach { mix(it.toRawBits()) }
-            mix(s.positionsHash())
-            mix(s.config.baseWidth.toRawBits())
-            mix(s.renderColor.toArgb().toLong())
+            mix(positions)
+            mix(width.toRawBits())
+            mix(argb.toLong())
             return h
         }
 

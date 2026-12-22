@@ -313,6 +313,7 @@ private fun BackstageContent(
         withContext(Dispatchers.IO) {
             editor.loadColorNames()
             editor.loadNotePins()
+            editor.tags.load(); editor.links.load()
         }
     }
     val colors = editor.colorNames.entries.sortedBy { it.value.lowercase() }.map { it.key to it.value }
