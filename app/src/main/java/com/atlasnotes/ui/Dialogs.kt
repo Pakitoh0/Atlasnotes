@@ -54,6 +54,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -240,6 +241,7 @@ internal fun DialogField(
     error: String? = null,
     lines: Int = 1,
     autoFocus: Boolean = false,
+    numeric: Boolean = false,
     onDone: (() -> Unit)? = null,
     onEscape: (() -> Unit)? = null,
 ) {
@@ -270,7 +272,7 @@ internal fun DialogField(
             singleLine = lines == 1,
             minLines = lines,
             maxLines = if (lines == 1) 1 else 10,
-            keyboardOptions = if (lines == 1) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+            keyboardOptions = if (lines == 1) KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Unspecified, imeAction = ImeAction.Done) else KeyboardOptions.Default,
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             cursorBrush = SolidColor(palette.accent.toComposeColor()),
             decorationBox = { inner ->
@@ -313,6 +315,7 @@ internal fun DialogField(
     error: String? = null,
     lines: Int = 1,
     autoFocus: Boolean = false,
+    numeric: Boolean = false,
     onDone: (() -> Unit)? = null,
     onEscape: (() -> Unit)? = null,
 ) {
@@ -328,6 +331,7 @@ internal fun DialogField(
         error = error,
         lines = lines,
         autoFocus = autoFocus,
+        numeric = numeric,
         onDone = onDone,
         onEscape = onEscape,
     )
@@ -335,21 +339,21 @@ internal fun DialogField(
 
 /** One answer of a dialog that asks which: what it does over what that costs, on a card that takes the tap. */
 @Composable
-internal fun DialogChoice(title: String, detail: String, onClick: () -> Unit) {
+internal fun DialogChoice(title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Row(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(panelColors().card)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(start = 16.dp, top = 14.dp, end = 12.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(detail, color = palette.textDim.toComposeColor(), fontSize = 13.sp)
+            Text(title, color = (if (enabled) palette.text else palette.disabled).toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(detail, color = (if (enabled) palette.textDim else palette.disabled).toComposeColor(), fontSize = 13.sp)
         }
         Icon(AtlasNotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
     }

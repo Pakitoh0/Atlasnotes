@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
 import com.atlasnotes.core.model.Rgba
+import com.atlasnotes.core.tools.MarkupMode
 import com.atlasnotes.core.tools.Tool
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.abs
@@ -329,9 +330,28 @@ private fun ToolControls(t: FocusTools, tool: Tool, onPenType: (Tool) -> Unit = 
         tool == Tool.SHAPE -> ShapeConfigPopup(t.host, onDismiss)
         tool == Tool.SELECT || tool == Tool.LASSO -> SelectionPopup(t, onDismiss)
         tool == Tool.TAPE -> TapeConfigPopup(t.host, onDismiss)
-        tool.isStroke -> ToolConfigPopup(t.host, tool, onPenType = if (tool in PEN_FAMILY) onPenType else null, nibs = true, onDismiss = onDismiss)
+        tool.isStroke -> ToolConfigPopup(
+            t.host, tool, onPenType = if (tool in PEN_FAMILY) onPenType else null, nibs = true,
+            onSnapToText = if (tool == Tool.HIGHLIGHTER && Tool.MARKUP in t.noteTools) ({ t.armTextHighlight(); onDismiss() }) else null,
+            onDismiss = onDismiss,
+        )
         else -> onDismiss()
     }
+}
+
+/** The PDF text markup in the highlighter's place: set to highlight, and in the colour the highlighter draws in. */
+private fun FocusTools.armTextHighlight() {
+    host.updateToolConfig(Tool.MARKUP, host.toolConfig(Tool.MARKUP).copy(markupMode = MarkupMode.HIGHLIGHT))
+    // Markup takes the bar's active colour, so a highlighter pinned to another swatch hands it over, the other pens keeping theirs.
+    val own = host.toolConfig(Tool.HIGHLIGHTER).colorOverride
+    val swatch = host.shownSwatches.indexOf(own)
+    val now = colors.getOrNull(activeColor)
+    if (own != null && swatch >= 0 && now != null) {
+        val pins = INK_TOOLS.associateWith { host.toolConfig(it).colorOverride }
+        for ((o, pin) in pinChanges(inkGroup(Tool.HIGHLIGHTER), pins, now)) host.updateToolConfig(o, host.toolConfig(o).copy(colorOverride = pin))
+        host.setSwatchColor(swatch, own)
+    }
+    arm(Tool.MARKUP)
 }
 
 /** The two selections the one lasso button stands for. */

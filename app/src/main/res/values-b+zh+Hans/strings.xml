@@ -431,6 +431,13 @@
     <string name="export_note_pdf_detail">包含所有页面，可在 AtlasNotes 中重新编辑。</string>
     <string name="export_note_png_detail">每页一张无损图片。多页时打包为 ZIP。</string>
     <string name="export_note_jpeg_detail">每页一张较小图片。多页时打包为 ZIP。</string>
+    <string name="pages_all">全部页面</string>
+    <string name="pages_range">从 X 到 Y</string>
+    <string name="pages_from">起始页</string>
+    <string name="pages_to">结束页</string>
+    <string name="pages_range_error">请输入 1 到 %1$d 之间的页码，较小的在前。</string>
+    <string name="export_note_pdf_range_detail">仅包含所选页面。</string>
+    <string name="snap_to_text">贴合 PDF 文本</string>
     <string name="exported_image">图片已导出。</string>
     <string name="err_export_image">无法导出图片。</string>
     <string name="export_pdf_action">导出 PDF</string>

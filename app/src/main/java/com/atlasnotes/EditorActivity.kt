@@ -973,10 +973,10 @@ private fun EditorScreen(
         }
     }
 
-    fun shareFile(uriStr: String, asPdf: Boolean) {
+    fun shareFile(uriStr: String, asPdf: Boolean, pages: IntRange? = null) {
         val stem = stemOf(uriStr)
         // A PDF goes out as the file it is, its pages drawn again first when they are behind its note.
-        if (kindOf(uriStr) == com.atlasnotes.core.util.DocumentKind.PDF) {
+        if (pages == null && kindOf(uriStr) == com.atlasnotes.core.util.DocumentKind.PDF) {
             freshenThen(listOf(uriStr)) {
                 val file = runCatching {
                     val dir = java.io.File(context.cacheDir, "share").apply { mkdirs() }
@@ -994,7 +994,7 @@ private fun EditorScreen(
         if (asPdf) {
             // Render with progress, then share the finished PDF (writes into cache/share for FileProvider).
             runPdfExport(stem, shareDir = true, counting = countingOf(uriStr),
-                render = { o, prog, cancel -> editor.exportFileToPdf(uriStr, o, prog, cancel) },
+                render = { o, prog, cancel -> editor.exportFileToPdf(uriStr, o, prog, cancel, pages) },
                 onReady = { temp -> runCatching { launchShare(temp, stem, "application/pdf") }.onFailure { editor.message = context.getString(R.string.err_share_note) } })
         } else {
             // Sharing the bundle itself is just a fast byte copy — no render, no dialog needed. It
@@ -1174,13 +1174,18 @@ private fun EditorScreen(
                 onImportPdf = { importPdfLauncher.launch(arrayOf("application/pdf")) },
                 onOpenFile = { uri -> openTreeFile(uri) },
                 onPickRoot = { pickRootLauncher.launch(null) },
-                // A PDF is shared as the file it is; only a note or a canvas has a second form to offer.
+                // A PDF of one page is shared as the file it is: it has no other form, nor pages to pick from.
                 onShareFile = { uri ->
-                    if (kindOf(uri) == com.atlasnotes.core.util.DocumentKind.PDF) {
-                        shareFile(uri, asPdf = false)
-                    } else {
-                        pendingShareUri = uri
-                        showShareChooser = true
+                    scope.launch {
+                        val single = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            kindOf(uri) == com.atlasnotes.core.util.DocumentKind.PDF && editor.pagesIn(uri) <= 1
+                        }
+                        if (single) {
+                            shareFile(uri, asPdf = false)
+                        } else {
+                            pendingShareUri = uri
+                            showShareChooser = true
+                        }
                     }
                 },
                 onSaveCopyFile = { uri -> pendingSaveCopyUri = uri; saveCopyLauncher.launch("${stemOf(uri)}${kindOf(uri).suffix}") },
@@ -1385,24 +1390,30 @@ private fun EditorScreen(
         val shareSuffix = remember(shareUri) {
             shareUri?.let { kindOf(it).suffix } ?: com.atlasnotes.core.util.DocumentKind.NOTE.suffix
         }
-        val share = { asPdf: Boolean -> showShareChooser = false; pendingShareUri = null; shareUri?.let { shareFile(it, asPdf) } }
+        val lonePdf = shareSuffix == com.atlasnotes.core.util.DocumentKind.PDF.suffix
+        val choice = pageChoiceFor(editor, shareUri)
+        val share = { asPdf: Boolean -> showShareChooser = false; pendingShareUri = null; shareUri?.let { shareFile(it, asPdf, choice?.pages) } }
         com.atlasnotes.ui.SheetDialog(
-            title = stringResource(R.string.share_note),
+            title = stringResource(if (lonePdf) R.string.share else R.string.share_note),
             onDismiss = { showShareChooser = false; pendingShareUri = null },
             text = stringResource(R.string.share_as, shareUri?.let { stemOf(it) } ?: ""),
             foot = {
                 com.atlasnotes.ui.DialogButtons {
-                    DialogButton(stringResource(R.string.file_of_kind, shareSuffix), com.atlasnotes.ui.ButtonKind.CHOICE) { share(false) }
-                    DialogButton("PDF", com.atlasnotes.ui.ButtonKind.CHOICE) { share(true) }
+                    // The note's own file always goes out whole; only a PDF can hold some of its pages.
+                    if (!lonePdf) DialogButton(stringResource(R.string.file_of_kind, shareSuffix), com.atlasnotes.ui.ButtonKind.CHOICE, enabled = choice?.ranged != true) { share(false) }
+                    DialogButton("PDF", com.atlasnotes.ui.ButtonKind.CHOICE, enabled = choice?.valid != false) { share(true) }
                 }
                 com.atlasnotes.ui.SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { showShareChooser = false; pendingShareUri = null }
             },
+            content = choice?.let { { com.atlasnotes.ui.PageChoiceRow(it) } },
         )
     }
     pendingExportUri?.let { uri ->
         val close = { pendingExportUri = null }
         val board = remember(uri) { kindOf(uri) == com.atlasnotes.core.util.DocumentKind.CANVAS }
+        val choice = pageChoiceFor(editor, uri)
         val start = { kind: com.atlasnotes.ui.ExportForm ->
+            val pages = choice?.pages
             close()
             val stem = stemOf(uri)
             val image = kind == com.atlasnotes.ui.ExportForm.PNG || kind == com.atlasnotes.ui.ExportForm.JPEG
@@ -1414,8 +1425,8 @@ private fun EditorScreen(
                 render = { o, prog, cancel ->
                     when {
                         board -> editor.exportCanvasFile(uri, o, kind, prog, cancel)
-                        image -> editor.exportFileAsImages(uri, o, format, prog, cancel)
-                        else -> editor.exportFileToPdf(uri, o, prog, cancel)
+                        image -> editor.exportFileAsImages(uri, o, format, prog, cancel, pages)
+                        else -> editor.exportFileToPdf(uri, o, prog, cancel, pages)
                     }
                 },
                 onReady = { temp ->
@@ -1443,9 +1454,11 @@ private fun EditorScreen(
                 com.atlasnotes.ui.DialogChoice("PNG", stringResource(R.string.export_board_png_detail)) { start(com.atlasnotes.ui.ExportForm.PNG) }
                 com.atlasnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_board_jpeg_detail)) { start(com.atlasnotes.ui.ExportForm.JPEG) }
             } else {
-                com.atlasnotes.ui.DialogChoice("PDF", stringResource(R.string.export_note_pdf_detail)) { start(com.atlasnotes.ui.ExportForm.PDF) }
-                com.atlasnotes.ui.DialogChoice("PNG", stringResource(R.string.export_note_png_detail)) { start(com.atlasnotes.ui.ExportForm.PNG) }
-                com.atlasnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_note_jpeg_detail)) { start(com.atlasnotes.ui.ExportForm.JPEG) }
+                val ready = choice?.valid != false
+                choice?.let { com.atlasnotes.ui.PageChoiceRow(it) }
+                com.atlasnotes.ui.DialogChoice("PDF", stringResource(if (choice?.ranged == true) R.string.export_note_pdf_range_detail else R.string.export_note_pdf_detail), ready) { start(com.atlasnotes.ui.ExportForm.PDF) }
+                com.atlasnotes.ui.DialogChoice("PNG", stringResource(R.string.export_note_png_detail), ready) { start(com.atlasnotes.ui.ExportForm.PNG) }
+                com.atlasnotes.ui.DialogChoice("JPEG", stringResource(R.string.export_note_jpeg_detail), ready) { start(com.atlasnotes.ui.ExportForm.JPEG) }
             }
         }
     }
@@ -1869,6 +1882,14 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean
         else com.atlasnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
     }
 }
+
+/** The pages to pick from in the document at [uri]; null until they are counted, and for one with nothing to pick. */
+@Composable
+private fun pageChoiceFor(editor: Editor, uri: String?): com.atlasnotes.ui.PageChoice? =
+    androidx.compose.runtime.produceState<com.atlasnotes.ui.PageChoice?>(null, uri) {
+        val count = if (uri == null) 0 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { editor.pagesIn(uri) }
+        value = if (count > 1) com.atlasnotes.ui.PageChoice(count) else null
+    }.value
 
 @Composable
 private fun FocusInkBar(editor: Editor, actions: PaneActions) {
