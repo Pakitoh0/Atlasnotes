@@ -246,7 +246,7 @@ internal fun FocusToolbar(
                 // With the eraser or the lasso in hand a colour is meant for the pen last used, never for no pen at all.
                 var lastInk by remember { mutableStateOf(Tool.PEN) }
                 if (t.tool in INK_TOOLS && t.tool != lastInk) SideEffect { lastInk = t.tool }
-                val target = if (t.tool in INK_TOOLS) t.tool else lastInk
+                val target = if (t.tool == Tool.MARKUP) Tool.HIGHLIGHTER else if (t.tool in INK_TOOLS) t.tool else lastInk
                 // A pick recolours that pen, or the whole carousel for one of its instruments (owner, 16 dic 2026);
                 // every other pen is pinned at the colour it draws in now.
                 fun isolate() {
@@ -339,18 +339,9 @@ private fun ToolControls(t: FocusTools, tool: Tool, onPenType: (Tool) -> Unit = 
     }
 }
 
-/** The PDF text markup in the highlighter's place: set to highlight, and in the colour the highlighter draws in. */
+/** The PDF text markup in the highlighter's place, set to highlight; it marks in the highlighter's colour. */
 private fun FocusTools.armTextHighlight() {
     host.updateToolConfig(Tool.MARKUP, host.toolConfig(Tool.MARKUP).copy(markupMode = MarkupMode.HIGHLIGHT))
-    // Markup takes the bar's active colour, so a highlighter pinned to another swatch hands it over, the other pens keeping theirs.
-    val own = host.toolConfig(Tool.HIGHLIGHTER).colorOverride
-    val swatch = host.shownSwatches.indexOf(own)
-    val now = colors.getOrNull(activeColor)
-    if (own != null && swatch >= 0 && now != null) {
-        val pins = INK_TOOLS.associateWith { host.toolConfig(it).colorOverride }
-        for ((o, pin) in pinChanges(inkGroup(Tool.HIGHLIGHTER), pins, now)) host.updateToolConfig(o, host.toolConfig(o).copy(colorOverride = pin))
-        host.setSwatchColor(swatch, own)
-    }
     arm(Tool.MARKUP)
 }
 

@@ -1329,27 +1329,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         ctrl.onSettled = { pdfTextMenu = ctrl.menuAnchor() }
         ctrl.onCleared = { pdfTextMenu = null }
-        ctrl.onMarked = { sel -> controller.configFor(Tool.MARKUP).markupMode.type?.let { markSelection(sel, it) } }
+        ctrl.onMarked = { sel -> controller.configFor(Tool.MARKUP).markupMode.type?.let { markSelection(sel, it, markInk(it)) } }
         ctrl.drawMark = { r, page, quads ->
             val cfg = controller.configFor(Tool.MARKUP)
             val type = cfg.markupMode.type
             val p = state.document.pages.getOrNull(page)
             if (type != null && p != null) {
-                val mark = TextMarkup("", type, controller.inkColor.withAlpha(255), cfg.markupIntensity, quads, "", null, 0L, 0L)
+                val mark = TextMarkup("", type, markInk(type).withAlpha(255), cfg.markupIntensity, quads, "", null, 0L, 0L)
                 markupOverlay.paintOn(r, page, p, listOf(mark))
             }
         }
     }
+
+    /** What the markup tool marks in: a highlight in the highlighter's colour, a line in the active ink. */
+    private fun markInk(type: MarkupType): Rgba =
+        controller.configFor(Tool.HIGHLIGHTER).colorOverride?.takeIf { type == MarkupType.HIGHLIGHT } ?: controller.inkColor
 
     /** Marks the PDF text selection as [type]: the selection bar's mark buttons. */
     fun markPdfSelection(type: MarkupType) {
         pdfText.selection?.let { markSelection(it, type) }
     }
 
-    /** Marks [sel] as [type] in the active ink colour, a markup on each page it covers, as one undo step. */
-    fun markSelection(sel: com.atlasnotes.core.pdf.TextSelection, type: MarkupType) {
+    /** Marks [sel] as [type] in [color], the active ink unless given, a markup on each page it covers, as one undo step. */
+    fun markSelection(sel: com.atlasnotes.core.pdf.TextSelection, type: MarkupType, color: Rgba = controller.inkColor) {
         val intensity = controller.configFor(Tool.MARKUP).markupIntensity
-        val color = controller.inkColor
         readPdfTexts(sel.start.page..sel.end.page) { texts ->
             pdfText.clear()
             val made = com.atlasnotes.core.pdf.Markups.of(sel, { texts[it] }, type, color, intensity, System.currentTimeMillis())
