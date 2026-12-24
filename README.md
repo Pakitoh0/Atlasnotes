@@ -1,52 +1,64 @@
 <div align="center">
 
-# AtlasNotes
-
-**Apuntes a mano en tu tablet. Sin cuenta, sin nube, sin distracciones.**
-
-Cuadernos, pizarras infinitas y PDF para tablets Android con lápiz.
-Todo se queda en tu dispositivo: la app no pide permiso de Internet.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-oscuro.svg">
+  <img src="docs/brand/banner-claro.svg" width="100%" alt="AtlasNotes. Apuntes a mano, solo tuyos. Cuadernos, pizarras y PDF, sin cuenta y sin Internet.">
+</picture>
 
 <p>
-  <a href="https://github.com/Pakitoh0/Atlasnotes/releases/latest"><img src="https://img.shields.io/github/v/release/Pakitoh0/Atlasnotes?style=flat-square&label=versión&color=3b68d9" alt="Última versión" /></a>
-  <a href="https://github.com/Pakitoh0/Atlasnotes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Pakitoh0/Atlasnotes/ci.yml?branch=main&style=flat-square&label=CI" alt="Estado de la CI" /></a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 o posterior" />
-  <img src="https://img.shields.io/badge/Kotlin-Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose" />
-  <img src="https://img.shields.io/badge/permiso%20INTERNET-no-555?style=flat-square" alt="Sin permiso INTERNET" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-orange?style=flat-square" alt="Licencia MIT" /></a>
+  <a href="https://github.com/Pakitoh0/Atlasnotes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Pakitoh0/Atlasnotes/ci.yml?branch=main&style=flat-square&label=CI" alt="Estado de la CI"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 o posterior">
+  <img src="https://img.shields.io/badge/Kotlin-Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin y Jetpack Compose">
+  <img src="https://img.shields.io/badge/permiso%20de%20Internet-ninguno-3c69d8?style=flat-square" alt="Sin permiso de Internet">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-orange?style=flat-square" alt="Licencia MIT"></a>
 </p>
 
-<img src="docs/screenshots/guia-biblioteca.png" width="92%" alt="Biblioteca de AtlasNotes con carpetas, notas y buscador" />
-
-**[Descargar AtlasNotes.apk](https://github.com/Pakitoh0/Atlasnotes/releases/latest)**
-
-[Funciones](#funciones) · [Instalar](#instalar) · [Privacidad](#privacidad) · [Compilar](#compilar) ·
-[Calidad](#calidad) · [Contribuir](#contribuir) · [Créditos y licencia](#créditos-y-licencia)
+**[Descargar](https://github.com/Pakitoh0/Atlasnotes/releases)** ·
+**[Página web](https://pakitoh0.github.io/Atlasweb/)** ·
+[Funciones](#funciones) · [Instalar](#instalar) · [Compilar](#compilar) · [Contribuir](#contribuir)
 
 </div>
 
----
+AtlasNotes es una app de apuntes para tablets Android con lápiz. Reúne cuadernos, pizarras infinitas y PDF
+en una sola biblioteca, y todo se queda en tu tablet: la app no pide permiso de Internet.
 
 ## Funciones
 
-| | |
-|---|---|
-| **Escribir** | Pluma de ave, estilográfica, bolígrafo y lápiz de grafito, con trazo continuo, discontinuo o punteado. Subrayador, caligrafía, y goma que muestra su contorno. Cada pluma recuerda su color y tiene tres grosores rápidos. |
-| **Pizarra infinita** | Lienzo sin bordes con marcadores de zona, regla, pósits, tablas, figuras y conectores que siguen a los objetos. |
-| **Cuadernos** | Páginas rayadas, cuadriculadas, de puntos, Cornell o pentagrama, en vertical u horizontal, y 16 portadas. |
-| **PDF** | Abre un PDF, escribe encima y guárdalo. Si lo vuelves a abrir en AtlasNotes, tus trazos siguen siendo editables. |
-| **Audio** | Graba la clase mientras escribes. La tinta queda vinculada a la grabación. |
-| **Reconocimiento** | En la pizarra: figuras a mano convertidas en figuras limpias, texto manuscrito en español e inglés y fórmulas a LaTeX. Siempre con vista previa antes de aplicar. |
-| **Exportar** | Notas y pizarras a PDF, PNG o JPEG. Las pizarras también a PDF repartido en páginas A4, para imprimir. |
-| **Organizar** | Carpetas anidadas con color, favoritas, recientes, buscador, papelera y copia de seguridad. |
+### Escribir y dibujar
 
-La barra de herramientas se coloca en cualquiera de los cuatro bordes, y el modo de pantalla completa la
-oculta. Tema claro y oscuro. Interfaz en español e inglés, y chino simplificado a medias.
+- **Tres plumas**: pluma de ave, estilográfica y bolígrafo, con trazo continuo, discontinuo o punteado y
+  estabilizado opcional.
+- **Subrayador** que, en un PDF, puede ajustarse al texto. También hay caligrafía, regla y puntero láser.
+- **Cuadernos** con más de 20 tipos de papel (rayado, cuadrícula, puntos, Cornell, pentagrama...) y 16
+  portadas.
+- **Pizarra infinita** con pósits, tablas, figuras, vistas guardadas y conectores que siguen a los objetos.
+- **Figuras limpias**: en la pizarra, la app corrige las figuras que dibujas a mano.
 
 <p align="center">
-  <img src="docs/screenshots/guia-portadas.png" width="48%" alt="Selector de portadas de cuaderno" />
-  <img src="docs/screenshots/guia-biblioteca-oscuro.png" width="48%" alt="Biblioteca en tema oscuro" />
+  <img src="docs/screenshots/guia-plantillas.png" width="49%" alt="Selector de papel: rayado, cuadrícula, puntos, Cornell y otros">
+  <img src="docs/screenshots/guia-portadas.png" width="49%" alt="Selector de portadas de cuaderno">
 </p>
+
+### Estudiar
+
+- **PDF**: escribe encima y guárdalo. Al volver a abrirlo en AtlasNotes, tus trazos siguen siendo editables.
+- **Audio**: graba la clase mientras escribes. La tinta queda vinculada a la grabación.
+- **Repaso con cinta**: tapa lo que quieras memorizar y destápalo de uno en uno.
+- **Calcular**: selecciona una operación con el lazo y la app escribe el resultado.
+- **Texto y fórmulas**: en la pizarra, convierte una línea manuscrita en texto o una fórmula en LaTeX.
+
+### Organizar y compartir
+
+- **Biblioteca** con carpetas anidadas, etiquetas de color, favoritas y papelera.
+- **Búsqueda global** en nombres, etiquetas, texto escrito con teclado, PDF y fórmulas LaTeX. No busca en la
+  letra a mano ni en PDF escaneados.
+- **Enlaces**: rodea algo con el lazo y enlázalo a otra nota, una página, una página de PDF o una vista de
+  una pizarra. Cada nota muestra qué enlaces llegan a ella.
+- **Exportar** a PDF, PNG o JPEG, la nota entera o un rango de páginas. Las pizarras también salen en
+  páginas A4 para imprimir.
+
+La interfaz está en español e inglés, y en parte en chino simplificado. Tiene tema claro y oscuro, y la barra
+de herramientas se coloca en cualquiera de los cuatro bordes.
 
 <details>
 <summary><strong>Qué necesita el reconocimiento de texto y fórmulas</strong></summary>
@@ -56,7 +68,7 @@ actuales). Los modelos no vienen en la app: se descargan aparte y se importan de
 
 - Texto: [`latin_PP-OCRv5_rec_mobile_infer.onnx`](https://huggingface.co/pitapo/rapidocr/blob/main/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile_infer.onnx),
   unos 8 MB.
-- Fórmulas: [TexTeller ONNX](https://huggingface.co/onnx-community/TexTeller-ONNX), codificador, decodificador
+- Fórmulas, y «Calcular» con letra a mano: [TexTeller ONNX](https://huggingface.co/onnx-community/TexTeller-ONNX), codificador, decodificador
   y `tokenizer.json`, unos 320 MB en total.
 
 Las figuras no necesitan ningún modelo. El reconocimiento se equivoca a veces, sobre todo con tildes y
@@ -66,31 +78,33 @@ fórmulas largas, así que revisa la vista previa.
 
 ### Pizarras grandes
 
-Medido en una Samsung SM-X400 (pantalla a 90 Hz), con toda la pizarra a la vista:
-
-| Trazos | Al mover la pizarra |
-|---:|---:|
-| 25.000 | 91 fps |
-| 50.000 | 91 fps |
+Al mover una pizarra de **50.000 trazos** con todo a la vista, la app mantiene **91 fps**. Está medido en una
+Samsung Galaxy Tab S10 Lite (SM-X400), con la pantalla a 90 Hz.
 
 ### Dual: tu nota en el PC (experimental)
 
-Conecta la tablet por USB a un PC con Linux y la nota o pizarra abierta aparece en el ordenador, donde
-también puedes dibujar y escribir texto. Si se suelta el cable, tienes 30 segundos para volver a
-enchufarlo sin perder la sesión. De momento funciona solo con la versión que compilas tú y con la
-depuración USB activada. El programa del PC está en la carpeta `dual/`.
+Conecta la tablet por USB a un PC con Linux y la nota o pizarra abierta aparece en el ordenador, donde también
+puedes dibujar y escribir texto. Si se suelta el cable, tienes 30 segundos para volver a enchufarlo sin perder
+la sesión.
+
+Por ahora necesita la depuración USB activada y la versión que compilas tú, porque la app de las releases no lo
+incluye. El programa del PC está en [`dual/`](dual).
 
 ## Instalar
 
 > [!NOTE]
-> La versión 1.0.0 está en preparación. Mientras no aparezca en Releases, puedes [compilarla](#compilar).
+> La primera versión pública está en preparación. Hasta que aparezca en
+> [Releases](https://github.com/Pakitoh0/Atlasnotes/releases), puedes [compilar la app](#compilar).
 
-1. Descarga `AtlasNotes-X.Y.Z.apk` de la [última release](https://github.com/Pakitoh0/Atlasnotes/releases/latest).
-2. Ábrelo en la tablet. Android te pedirá permiso para instalar apps de esa fuente la primera vez.
-3. Las actualizaciones se instalan encima, sin perder tus notas.
+1. Descarga `AtlasNotes-X.Y.Z.apk` desde [Releases](https://github.com/Pakitoh0/Atlasnotes/releases).
+2. Ábrelo en la tablet. La primera vez, Android te pedirá permiso para instalar apps de esa fuente.
+3. Para actualizar, instala la versión nueva encima. Tus notas se conservan.
 
-Necesitas Android 8.0 o posterior. Está pensada para tablets con lápiz y probada en una Samsung SM-X400
-con S Pen. El reconocimiento de texto y fórmulas solo funciona en tablets ARM de 64 bits.
+| | |
+|---|---|
+| **Android** | 8.0 o posterior |
+| **Probada en** | Samsung Galaxy Tab S10 Lite (SM-X400) con S Pen |
+| **Texto y fórmulas a mano** | Solo en tablets ARM de 64 bits |
 
 <details>
 <summary><strong>Comprobar que el APK es el original</strong></summary>
@@ -107,19 +121,18 @@ La huella SHA-256 del certificado debe ser la misma en todas las versiones. Si c
 
 </details>
 
-### Copia de seguridad
+## Tus datos
 
-Selecciona tus carpetas en la biblioteca y pulsa **Copia de seguridad…**. Se guarda un archivo
-`.atlasnotes` con tus notas tal cual. **Nuevo → Restaurar copia de seguridad…** lo recupera en una carpeta
-nueva, sin sobrescribir nada. Los ajustes van aparte, en **Ajustes → Copia de seguridad**.
+- No hay cuenta, anuncios ni telemetría.
+- La app no tiene el permiso `INTERNET`, y la CI comprueba que ninguna biblioteca lo añada.
+- El micrófono se pide la primera vez que grabas audio.
+- Cada nota es un archivo ZIP con un JSON y tus imágenes dentro. También se abren los `.xnote` y `.xcanvas`
+  de XNotes.
 
-## Privacidad
-
-- Sin cuenta, anuncios ni telemetría.
-- El manifiesto elimina el permiso `INTERNET`, también el que añaden las bibliotecas.
-- El micrófono se pide solo la primera vez que grabas audio.
-- Tus notas son archivos normales: un ZIP con un JSON y tus imágenes dentro. También se abren los
-  archivos `.xnote` y `.xcanvas` de XNotes.
+**Copia de seguridad.** AtlasNotes no entra en la copia automática de Android, así que conviene hacer la tuya.
+Selecciona tus carpetas en la biblioteca y pulsa **Copia de seguridad…** para guardarlas en un archivo
+`.atlasnotes`. Con **Nuevo → Restaurar copia de seguridad…** vuelven en una carpeta nueva, sin sobrescribir
+nada. Los ajustes se guardan aparte, desde **Ajustes**.
 
 ## Compilar
 
@@ -135,23 +148,35 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Cambia `JAVA_HOME` por la ruta de tu JDK 21. La versión que compilas se instala como una app aparte, con
 sus propias notas.
 
+<details>
+<summary><strong>Cómo está organizado el código</strong></summary>
+
+Las rutas de la app parten de `app/src/main/java/com/atlasnotes/`.
+
+| Carpeta | Qué contiene |
+|---|---|
+| `core/` | Modelo, trazos, historial, búsqueda, enlaces y cálculo. Kotlin sin dependencias de Android |
+| `canvas/` y `gl/` | Dibujo de las páginas y de la pizarra infinita (OpenGL ES 3) |
+| `format/` | Lectura y escritura de los archivos |
+| `formula/` y `handwriting/` | Reconocimiento de fórmulas y de texto en la tablet |
+| `platform/` y `settings/` | Archivos, PDF, audio y preferencias |
+| `ui/` | Interfaz en Jetpack Compose |
+| `app/src/main/cpp/` | Código nativo: PDFium y tree-sitter |
+| `dual/` | Programa de Dual para el PC, en Rust |
+
+</details>
+
 ## Calidad
 
-Cada cambio en `main` y cada pull request pasan por GitHub Actions:
+Cada pull request y cada cambio en `main` pasan por GitHub Actions:
 
-| Control | Qué comprueba |
-|---|---|
-| Alcance | Avisa de cambios en el motor, el formato de archivo, el código nativo, los permisos o la propia CI, y bloquea los permisos prohibidos o el borrado de licencias |
-| Idiomas | Español e inglés con las mismas cadenas, marcadores y plurales |
-| Android | Lint sin errores nuevos, más de 3.000 pruebas JVM y los APK debug y release |
-| APK release | Sin permiso `INTERNET`, no depurable, bibliotecas nativas de las tres ABI, avisos de licencias y piezas del reconocimiento intactas tras R8 |
-| Dual | Pruebas del servidor en Rust |
+- **Pruebas**: más de 3.000 pruebas de la app, las del servidor de Dual y Android Lint.
+- **Privacidad**: el APK de release no puede tener el permiso `INTERNET` ni ser depurable.
+- **Alcance**: avisa si cambian el motor, el formato de archivo, el código nativo o los permisos.
+- **Idiomas**: español e inglés deben tener las mismas cadenas y plurales.
 
-Una etiqueta `vX.Y.Z` lanza la release: repite todo eso con el APK firmado, comprueba la firma y deja un
-borrador con `AtlasNotes-X.Y.Z.apk` y sus sumas. El borrador se publica a mano.
-
-Lo que no se puede probar en un servidor (S Pen, palma, fluidez y batería) se prueba en una SM-X400 antes de
-cada versión.
+Una etiqueta `vX.Y.Z` compila y firma el APK, repite los controles y deja un borrador de release, que se
+publica a mano. Lo que un servidor no puede probar, como el S Pen o la fluidez, se prueba en la tablet.
 
 ## Contribuir
 
