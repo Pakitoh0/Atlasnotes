@@ -8,6 +8,14 @@
 </a>
 
 <p>
+  <a href="https://github.com/Pakitoh0/Atlasnotes/releases/latest/download/AtlasNotes.apk"><img src="docs/brand/boton-descargar.svg" width="340" alt="Descargar AtlasNotes para Android"></a>
+</p>
+
+<p>
+  <strong>¿Es tu primera vez?</strong> Ábrelo desde la tablet y sigue <a href="#instalar">estos tres pasos</a>.
+</p>
+
+<p>
   <a href="https://pakitoh0.github.io/Atlasweb/"><img src="https://img.shields.io/badge/Visita%20la%20web%20de%20AtlasNotes-3c69d8?style=for-the-badge" alt="Visita la web de AtlasNotes"></a>
 </p>
 
@@ -19,7 +27,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-orange?style=flat-square" alt="Licencia MIT"></a>
 </p>
 
-**[Descargar](https://github.com/Pakitoh0/Atlasnotes/releases)** ·
 [Funciones](#funciones) · [Instalar](#instalar) · [Compilar](#compilar) · [Contribuir](#contribuir)
 
 </div>
@@ -97,13 +104,28 @@ incluye. El programa del PC está en [`dual/`](dual).
 
 ## Instalar
 
-> [!NOTE]
-> La primera versión pública está en preparación. Hasta que aparezca en
-> [Releases](https://github.com/Pakitoh0/Atlasnotes/releases), puedes [compilar la app](#compilar).
+Hazlo desde la tablet donde quieras usar la app.
 
-1. Descarga `AtlasNotes-X.Y.Z.apk` desde [Releases](https://github.com/Pakitoh0/Atlasnotes/releases).
-2. Ábrelo en la tablet. La primera vez, Android te pedirá permiso para instalar apps de esa fuente.
-3. Para actualizar, instala la versión nueva encima. Tus notas se conservan.
+1. **Descarga.** Pulsa **[Descargar AtlasNotes](https://github.com/Pakitoh0/Atlasnotes/releases/latest/download/AtlasNotes.apk)** y espera a que termine. Si el navegador dice que
+   el archivo puede ser dañino, pulsa **Descargar igualmente**: sale con cualquier app que no venga de Google
+   Play.
+2. **Abre el archivo.** Toca el aviso de descarga completada. Si ya no lo ves, abre **Archivos** o
+   **Mis archivos**, entra en Descargas y toca `AtlasNotes.apk`.
+3. **Instala.** La primera vez, la tablet te pedirá permiso: pulsa **Ajustes**, activa el interruptor, vuelve
+   atrás y pulsa **Instalar**.
+
+Para actualizar, repite los mismos pasos sin borrar la app. Tus notas se conservan.
+
+<details>
+<summary><strong>¿No te deja instalarla?</strong></summary>
+
+- **Tablet Samsung**: entra en Ajustes → Seguridad y privacidad → **Bloqueador automático** y apágalo. Instala
+  AtlasNotes y vuelve a encenderlo.
+- **Aviso de Google Play Protect**: si la has descargado desde aquí, pulsa **Más detalles** y después
+  **Instalar de todas formas**.
+- **«No es compatible»**: hace falta Android 8.0 o posterior. No funciona en iPad ni en ordenadores.
+
+</details>
 
 | | |
 |---|---|
@@ -115,7 +137,8 @@ incluye. El programa del PC está en [`dual/`](dual).
 <summary><strong>Comprobar que el APK es el original</strong></summary>
 
 Cada release trae `SHA256SUMS.txt` y `release-info.json`, con la huella del APK y la del certificado de
-firma. Con el APK y `SHA256SUMS.txt` en la misma carpeta:
+firma. Descarga `AtlasNotes-X.Y.Z.apk` y
+`SHA256SUMS.txt` desde [Releases](https://github.com/Pakitoh0/Atlasnotes/releases), en la misma carpeta:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
