@@ -635,6 +635,13 @@
     <string name="export_note_pdf_detail">Todas las páginas, y se vuelve a abrir editable en AtlasNotes.</string>
     <string name="export_note_png_detail">Una imagen sin pérdida por página. Si hay varias, van en un ZIP.</string>
     <string name="export_note_jpeg_detail">Una imagen más ligera por página. Si hay varias, van en un ZIP.</string>
+    <string name="pages_all">Todas</string>
+    <string name="pages_range">De X a Y</string>
+    <string name="pages_from">Desde la página</string>
+    <string name="pages_to">Hasta la página</string>
+    <string name="pages_range_error">Escribe páginas entre 1 y %1$d, la menor primero.</string>
+    <string name="export_note_pdf_range_detail">Solo las páginas elegidas.</string>
+    <string name="snap_to_text">Ajustar al texto del PDF</string>
     <string name="exported_image">Imagen exportada.</string>
     <string name="err_export_image">No se pudo exportar la imagen.</string>
     <string name="export_pdf_action">Exportar PDF</string>

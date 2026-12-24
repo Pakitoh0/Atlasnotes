@@ -37,7 +37,7 @@ object PdfImages {
     /**
      * Writes [pdf]'s pages to [out] as [format]. [onProgress] counts pages; [isCancelled] is polled
      * between them. Throws when the PDF does not open or a page does not render, so a failed export
-     * is never mistaken for a finished one.
+     * is never mistaken for a finished one. The files are numbered from [firstPage], an index.
      */
     fun write(
         pdf: File,
@@ -46,6 +46,7 @@ object PdfImages {
         stem: String,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
+        firstPage: Int = 0,
     ) {
         PdfiumDocument.open(pdf).use { doc ->
             val count = doc.pageCount
@@ -60,7 +61,7 @@ object PdfImages {
                 val zip = ZipOutputStream(sink)
                 for (i in 0 until count) {
                     if (isCancelled()) return
-                    zip.putNextEntry(ZipEntry("%s-p%02d.%s".format(stem, i + 1, format.extension)))
+                    zip.putNextEntry(ZipEntry("%s-p%02d.%s".format(stem, firstPage + i + 1, format.extension)))
                     encodePage(doc, i, sizes, format, zip)
                     zip.closeEntry()
                     onProgress(i + 1, count)

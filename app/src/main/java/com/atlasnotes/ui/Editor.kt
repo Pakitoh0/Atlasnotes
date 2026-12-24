@@ -1329,27 +1329,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         ctrl.onSettled = { pdfTextMenu = ctrl.menuAnchor() }
         ctrl.onCleared = { pdfTextMenu = null }
-        ctrl.onMarked = { sel -> controller.configFor(Tool.MARKUP).markupMode.type?.let { markSelection(sel, it) } }
+        ctrl.onMarked = { sel -> controller.configFor(Tool.MARKUP).markupMode.type?.let { markSelection(sel, it, markInk(it)) } }
         ctrl.drawMark = { r, page, quads ->
             val cfg = controller.configFor(Tool.MARKUP)
             val type = cfg.markupMode.type
             val p = state.document.pages.getOrNull(page)
             if (type != null && p != null) {
-                val mark = TextMarkup("", type, controller.inkColor.withAlpha(255), cfg.markupIntensity, quads, "", null, 0L, 0L)
+                val mark = TextMarkup("", type, markInk(type).withAlpha(255), cfg.markupIntensity, quads, "", null, 0L, 0L)
                 markupOverlay.paintOn(r, page, p, listOf(mark))
             }
         }
     }
+
+    /** What the markup tool marks in: a highlight in the highlighter's colour, a line in the active ink. */
+    private fun markInk(type: MarkupType): Rgba =
+        controller.configFor(Tool.HIGHLIGHTER).colorOverride?.takeIf { type == MarkupType.HIGHLIGHT } ?: controller.inkColor
 
     /** Marks the PDF text selection as [type]: the selection bar's mark buttons. */
     fun markPdfSelection(type: MarkupType) {
         pdfText.selection?.let { markSelection(it, type) }
     }
 
-    /** Marks [sel] as [type] in the active ink colour, a markup on each page it covers, as one undo step. */
-    fun markSelection(sel: com.atlasnotes.core.pdf.TextSelection, type: MarkupType) {
+    /** Marks [sel] as [type] in [color], the active ink unless given, a markup on each page it covers, as one undo step. */
+    fun markSelection(sel: com.atlasnotes.core.pdf.TextSelection, type: MarkupType, color: Rgba = controller.inkColor) {
         val intensity = controller.configFor(Tool.MARKUP).markupIntensity
-        val color = controller.inkColor
         readPdfTexts(sel.start.page..sel.end.page) { texts ->
             pdfText.clear()
             val made = com.atlasnotes.core.pdf.Markups.of(sel, { texts[it] }, type, color, intensity, System.currentTimeMillis())
@@ -7493,6 +7496,21 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return meta.also { docMeta.put(key, it) }
     }
 
+    /** How many pages the note or PDF stored at [uri] has, as the file is now; 0 for a canvas or one that can't be read. IO. */
+    fun pagesIn(uri: String): Int {
+        val u = android.net.Uri.parse(uri)
+        return when (DocumentKind.ofName(queryDisplayName(u).orEmpty())) {
+            DocumentKind.NOTE -> peekFile(uri, { codec.peek(it) }, { codec.peek(it) })?.pages ?: 0
+            DocumentKind.PDF -> runCatching {
+                withNoteInside(u) { codec.peek(it) }?.pages
+                    ?: appContext.contentResolver.openFileDescriptor(u, "r")?.use { fd ->
+                        android.graphics.pdf.PdfRenderer(fd).use { it.pageCount }
+                    }
+            }.getOrNull() ?: 0
+            else -> 0
+        }
+    }
+
     /** Record how many pages [doc] has, just read from the PDF at [uri] as it was at [modified]: a PDF without a note inside is only counted by opening it. */
     private fun countPages(uri: String, doc: Document, modified: Long) {
         docMeta.put(documentKey(uri), com.atlasnotes.platform.DocMetaStore.Meta(doc.pages.size, false, modified))
@@ -7845,12 +7863,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * export). Dispatches on the stored file's kind, because a canvas is a different bundle read by a
      * different codec and flattened by a different exporter. The decision lives here rather than at
      * the call sites so neither of them can forget it and export an `.xcanvas` as a paged note.
+     * [pages], indices, keeps only those of a note or a PDF; none of them there is an error.
      */
     fun exportFileToPdf(
         srcUri: String,
         out: OutputStream,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
+        pages: IntRange? = null,
     ) {
         val name = queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()
         val title = com.atlasnotes.core.util.Paths.stem(name)
@@ -7859,7 +7879,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             return
         }
         // A PDF nothing has been written on is its own export.
-        if (com.atlasnotes.core.util.DocumentKind.ofName(name) == com.atlasnotes.core.util.DocumentKind.PDF && !holdsNote(srcUri)) {
+        if (pages == null && com.atlasnotes.core.util.DocumentKind.ofName(name) == com.atlasnotes.core.util.DocumentKind.PDF && !holdsNote(srcUri)) {
             onProgress(0, 1)
             copyFileTo(srcUri, out)
             onProgress(1, 1)
@@ -7868,10 +7888,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val doc = readStoredNote(srcUri, name) ?: return
         val src = doc.pdfFile?.let { com.atlasnotes.platform.PdfSource.create(it) }
         try {
+            val kept = if (pages == null) doc else subsetOf(doc, doc.pages.filterIndexed { i, _ -> i in pages })
+            check(kept.pages.isNotEmpty()) { "no such pages" }
             com.atlasnotes.platform.PdfExporter.export(
-                appContext, doc, src, out,
-                { exportPaper(doc, it) },
-                { page, r -> paintExportRuling(doc, page, r) },
+                appContext, kept, src, out,
+                { exportPaper(kept, it) },
+                { page, r -> paintExportRuling(kept, page, r) },
                 onProgress, isCancelled,
                 flow = flowExportHooks(doc),
                 title = title.ifEmpty { doc.title },
@@ -7910,14 +7932,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         format: com.atlasnotes.platform.CanvasImageExporter.Format,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
+        pages: IntRange? = null,
     ) {
         val stem = com.atlasnotes.core.util.Paths.stem(queryDisplayName(android.net.Uri.parse(srcUri)).orEmpty()).ifEmpty { "page" }
         val dir = java.io.File(appContext.cacheDir, "export-images").apply { mkdirs() }
         val pdf = java.io.File.createTempFile("pages", ".pdf", dir)
         try {
-            java.io.FileOutputStream(pdf).use { exportFileToPdf(srcUri, it, onProgress, isCancelled) }
+            java.io.FileOutputStream(pdf).use { exportFileToPdf(srcUri, it, onProgress, isCancelled, pages) }
             if (isCancelled()) return
-            com.atlasnotes.platform.PdfImages.write(pdf, out, format, stem, onProgress, isCancelled)
+            com.atlasnotes.platform.PdfImages.write(pdf, out, format, stem, onProgress, isCancelled, firstPage = pages?.first ?: 0)
         } finally {
             pdf.delete()
         }
@@ -9376,11 +9399,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     ) {
         val pages = indices.distinct().sorted().mapNotNull { pageAt(it) }
         if (pages.isEmpty()) return
-        val sub = Document(dpi = state.document.dpi, pdfFile = state.document.pdfFile)
-        sub.pages.addAll(pages) // share the page objects; export only reads them
-        sub.style = state.document.style // carry the note's "all pages" style into the subset export
-        sub.templates = state.document.templates
-        sub.templatePackages = state.document.templatePackages
+        val sub = subsetOf(state.document, pages)
         // A private source per export, see [exportPdf]. The shared PDF file is read-only and owned
         // by the open document, so closing src won't delete it.
         val src = sub.pdfFile?.let { com.atlasnotes.platform.PdfSource.create(it) }
@@ -9398,6 +9417,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         } finally {
             src?.close()
         }
+    }
+
+    /** [doc] with only [pages] of its own, sharing the page objects: an export only reads them. */
+    private fun subsetOf(doc: Document, pages: List<Page>) = Document(dpi = doc.dpi, pdfFile = doc.pdfFile).also {
+        it.pages.addAll(pages)
+        it.style = doc.style // the note's "all pages" style and margins go with them
+        it.margins = doc.margins
+        it.templates = doc.templates
+        it.templatePackages = doc.templatePackages
     }
 
     /** PNG bytes for page [index], rendered at full page resolution (paper + background + items), or null. */

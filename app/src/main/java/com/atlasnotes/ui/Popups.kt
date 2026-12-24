@@ -104,16 +104,16 @@ import kotlin.math.roundToInt
  * taper pen) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
  */
 @Composable
-fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPenType: ((Tool) -> Unit)? = null, nibs: Boolean = false, onDismiss: () -> Unit) {
+fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPenType: ((Tool) -> Unit)? = null, nibs: Boolean = false, onSnapToText: (() -> Unit)? = null, onDismiss: () -> Unit) {
     // A new stroke type (even dashed ↔ dotted on the same tool) starts the controls afresh from its stored config;
     // only the controls, so the menu stays open where it is and a pick never blinks it shut.
     var picks by remember { mutableIntStateOf(0) }
-    ToolConfigPopupContent(editor, tool, picks, onPenType?.let { cb -> { t: Tool -> cb(t); picks++ } }, nibs, onDismiss)
+    ToolConfigPopupContent(editor, tool, picks, onPenType?.let { cb -> { t: Tool -> cb(t); picks++ } }, nibs, onSnapToText, onDismiss)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int, onPenType: ((Tool) -> Unit)?, nibs: Boolean, onDismiss: () -> Unit) {
+private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int, onPenType: ((Tool) -> Unit)?, nibs: Boolean, onSnapToText: (() -> Unit)?, onDismiss: () -> Unit) {
     val base = remember(tool, picks) { editor.toolConfig(tool) }
     var pressure by remember(tool, picks) { mutableStateOf(base.pressureEnabled) }
     var sensitivity by remember(tool, picks) { mutableStateOf(ToolConversions.minFactorToSensitivity(base.pressureMinFactor).toFloat()) }
@@ -204,8 +204,9 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
                     }
                 }
             }
-            // The Focus bar sets width with its own presets (owner, 16 dic 2026), so its panels leave it out.
-            if (!nibs) add {
+            // The Focus bar sets width with its own presets (owner, 16 dic 2026), so its panels leave it out,
+            // all but the highlighter's (owner, 23 dic 2026): a wider one was not being found.
+            if (!nibs || tool == Tool.HIGHLIGHTER) add {
                 InkWidthSlider(tool, width) { width = it; emit() }
             }
             if (tool == Tool.HIGHLIGHTER) add { MenuSlider(stringResource(R.string.caption_intensity), intensity, 10f..100f) { intensity = it; emit() } }
@@ -255,6 +256,7 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
             // multiplica, así el texto negro debajo sigue negro y destaca sobre el color.
             if (tool != Tool.HIGHLIGHTER) add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
         })
+        if (onSnapToText != null) MenuAction(stringResource(R.string.snap_to_text), AtlasNotesIcons.markup, Modifier.fillMaxWidth(), onSnapToText)
       }
     }
 }

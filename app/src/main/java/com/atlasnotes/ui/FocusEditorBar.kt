@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
 import com.atlasnotes.core.model.Rgba
+import com.atlasnotes.core.tools.MarkupMode
 import com.atlasnotes.core.tools.Tool
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.abs
@@ -245,7 +246,7 @@ internal fun FocusToolbar(
                 // With the eraser or the lasso in hand a colour is meant for the pen last used, never for no pen at all.
                 var lastInk by remember { mutableStateOf(Tool.PEN) }
                 if (t.tool in INK_TOOLS && t.tool != lastInk) SideEffect { lastInk = t.tool }
-                val target = if (t.tool in INK_TOOLS) t.tool else lastInk
+                val target = if (t.tool == Tool.MARKUP) Tool.HIGHLIGHTER else if (t.tool in INK_TOOLS) t.tool else lastInk
                 // A pick recolours that pen, or the whole carousel for one of its instruments (owner, 16 dic 2026);
                 // every other pen is pinned at the colour it draws in now.
                 fun isolate() {
@@ -329,9 +330,19 @@ private fun ToolControls(t: FocusTools, tool: Tool, onPenType: (Tool) -> Unit = 
         tool == Tool.SHAPE -> ShapeConfigPopup(t.host, onDismiss)
         tool == Tool.SELECT || tool == Tool.LASSO -> SelectionPopup(t, onDismiss)
         tool == Tool.TAPE -> TapeConfigPopup(t.host, onDismiss)
-        tool.isStroke -> ToolConfigPopup(t.host, tool, onPenType = if (tool in PEN_FAMILY) onPenType else null, nibs = true, onDismiss = onDismiss)
+        tool.isStroke -> ToolConfigPopup(
+            t.host, tool, onPenType = if (tool in PEN_FAMILY) onPenType else null, nibs = true,
+            onSnapToText = if (tool == Tool.HIGHLIGHTER && Tool.MARKUP in t.noteTools) ({ t.armTextHighlight(); onDismiss() }) else null,
+            onDismiss = onDismiss,
+        )
         else -> onDismiss()
     }
+}
+
+/** The PDF text markup in the highlighter's place, set to highlight; it marks in the highlighter's colour. */
+private fun FocusTools.armTextHighlight() {
+    host.updateToolConfig(Tool.MARKUP, host.toolConfig(Tool.MARKUP).copy(markupMode = MarkupMode.HIGHLIGHT))
+    arm(Tool.MARKUP)
 }
 
 /** The two selections the one lasso button stands for. */
