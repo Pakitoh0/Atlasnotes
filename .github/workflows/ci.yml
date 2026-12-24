@@ -74,7 +74,7 @@ jobs:
           test -d "$ANDROID_HOME/ndk/$ANDROID_NDK"
           test -d "$ANDROID_HOME/cmake/$ANDROID_CMAKE"
       - name: Lint, tests JVM, APK debug y APK release sin firmar
-        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon --stacktrace :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
       - name: Verificar informes y APK
         if: ${{ always() }}
         run: |
