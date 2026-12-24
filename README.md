@@ -1,9 +1,15 @@
 <div align="center">
 
+<a href="https://pakitoh0.github.io/Atlasweb/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-oscuro.svg">
   <img src="docs/brand/banner-claro.svg" width="100%" alt="AtlasNotes. Apuntes a mano, solo tuyos. Cuadernos, pizarras y PDF, sin cuenta y sin Internet.">
 </picture>
+</a>
+
+<p>
+  <a href="https://pakitoh0.github.io/Atlasweb/"><img src="https://img.shields.io/badge/Visita%20la%20web%20de%20AtlasNotes-3c69d8?style=for-the-badge" alt="Visita la web de AtlasNotes"></a>
+</p>
 
 <p>
   <a href="https://github.com/Pakitoh0/Atlasnotes/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Pakitoh0/Atlasnotes/ci.yml?branch=main&style=flat-square&label=CI" alt="Estado de la CI"></a>
@@ -14,7 +20,6 @@
 </p>
 
 **[Descargar](https://github.com/Pakitoh0/Atlasnotes/releases)** ·
-**[Página web](https://pakitoh0.github.io/Atlasweb/)** ·
 [Funciones](#funciones) · [Instalar](#instalar) · [Compilar](#compilar) · [Contribuir](#contribuir)
 
 </div>
@@ -179,6 +184,9 @@ Una etiqueta `vX.Y.Z` compila y firma el APK, repite los controles y deja un bor
 publica a mano. Lo que un servidor no puede probar, como el S Pen o la fluidez, se prueba en la tablet.
 
 ## Contribuir
+
+La [página web](https://pakitoh0.github.io/Atlasweb/) tiene su propio repositorio:
+[Atlasweb](https://github.com/Pakitoh0/Atlasweb).
 
 Los fallos y las propuestas van en [Issues](https://github.com/Pakitoh0/Atlasnotes/issues). En un fallo,
 indica el modelo de tablet, la versión de Android y los pasos para repetirlo.
