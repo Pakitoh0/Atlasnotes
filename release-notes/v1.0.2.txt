@@ -1,4 +1,18 @@
-Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, sin conexión, sin cuentas y sin anuncios.
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/banner-oscuro.svg">
+  <img src="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/banner-claro.svg" width="100%" alt="AtlasNotes. Apuntes a mano, solo tuyos.">
+</picture>
+
+<br><br>
+
+<a href="https://github.com/Pakitoh0/Atlasnotes/releases/latest/download/AtlasNotes.apk"><img src="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/boton-descargar.svg" width="340" alt="Descargar AtlasNotes para Android"></a>
+
+**Pulsa el botón desde tu tablet** y abre el archivo cuando termine de descargarse.<br>
+¿Dudas al instalarla? [Guía paso a paso](https://pakitoh0.github.io/Atlasweb/#instalar) · Android 8.0 o posterior
+
+</div>
 
 ## Novedades y cambios en 1.0.2
 
@@ -18,6 +32,17 @@ Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, 
 - Los trazos muy rápidos se pintan enteros, y al levantar el lápiz ya no queda una punta de más.
 - Al salir con Inicio de una pizarra muy grande, se guarda antes.
 - Interruptor «Estabilizado» en el menú de los bolis.
+
+**Subrayador**
+
+- El grosor vuelve a su panel y llega hasta 120.
+- En los PDF con texto, «Ajustar al texto del PDF» hace que el subrayado siga las líneas.
+- «Marcado de texto PDF» resalta con el color del subrayador.
+
+**Exportar y compartir**
+
+- Puedes elegir todas las páginas o solo un rango, «De X a Y».
+- Al exportar páginas sueltas ya no se pierden los márgenes puestos a toda la nota.
 
 **Biblioteca**
 
@@ -45,11 +70,8 @@ Versión estable de AtlasNotes: apuntes a mano para tablets Android con lápiz, 
 - AtlasNotes ya no entra en la copia automática de Android. Usa la copia de seguridad de la app.
 - Las licencias de terceros se pueden leer desde «Acerca de».
 
-## Descargar
-
-Instala **`AtlasNotes-1.0.2.apk`** (abajo, en *Assets*). Necesitas Android 8.0 o posterior. Las actualizaciones se instalan encima sin perder tus notas.
-
-## Qué trae
+<details>
+<summary><strong>Todo lo que trae AtlasNotes</strong></summary>
 
 - **Escribir** con pluma de ave, estilográfica o bolígrafo, y también subrayador, caligrafía y goma. Cada pluma recuerda su color.
 - **Pizarra infinita** con regla, pósits, tablas, figuras y conectores. Sigue fluida con decenas de miles de trazos.
@@ -58,15 +80,14 @@ Instala **`AtlasNotes-1.0.2.apk`** (abajo, en *Assets*). Necesitas Android 8.0 o
 - **Audio** grabado mientras escribes, con la tinta vinculada a la grabación.
 - **Figuras** a mano convertidas en figuras limpias, en la pizarra.
 - **Texto y fórmulas**: en la pizarra, pasa a texto una línea escrita a mano o a LaTeX una fórmula, sin Internet. Hay que importar antes los modelos, que no vienen con la app, y solo funciona en tablets ARM de 64 bits.
-- **Exportar** a PDF, PNG o JPEG.
+- **Exportar** a PDF, PNG o JPEG, la nota entera o un rango de páginas.
 - **Organizar** en carpetas y con etiquetas y enlaces, con favoritas, buscador, papelera y copia de seguridad.
 - Tema claro y oscuro. Interfaz en español e inglés.
 
-## Privacidad
+</details>
 
-La app no tiene permiso de Internet; la CI lo comprueba en cada versión. Tus notas no salen de la tablet.
-
-## Comprobar el APK
+<details>
+<summary><strong>Comprobar que el APK es el original</strong></summary>
 
 `SHA256SUMS.txt` trae la huella del APK y `release-info.json` la del certificado de firma:
 
@@ -76,4 +97,6 @@ La app no tiene permiso de Internet; la CI lo comprueba en cada versión. Tus no
 
 Esa huella del certificado será la misma en todas las versiones. Si no coincide, no instales.
 
-AtlasNotes parte de [XNotes](https://github.com/shardulvs/xnotes-android), de Shardul Vikram Singh. Licencia MIT.
+</details>
+
+La app no tiene permiso de Internet: tus notas no salen de la tablet. AtlasNotes parte de [XNotes](https://github.com/shardulvs/xnotes-android), de Shardul Vikram Singh. Licencia MIT.
