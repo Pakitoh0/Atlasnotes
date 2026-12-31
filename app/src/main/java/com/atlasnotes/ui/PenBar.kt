@@ -49,6 +49,7 @@ import com.atlasnotes.core.tools.ToolbarLayout
 import com.atlasnotes.settings.ToolbarPosition
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /*
@@ -129,7 +130,7 @@ private fun PenBar(
             .shadow(4.dp, shape)
             .clip(shape)
             .background(palette.menuBg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), shape)
+            .edge(palette.border.toComposeColor(), shape)
             // A narrow page (portrait beside the side panel) scrolls the bar instead of cutting it.
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 6.dp, vertical = 2.dp),

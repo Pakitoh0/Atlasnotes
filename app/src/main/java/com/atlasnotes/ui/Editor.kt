@@ -127,17 +127,15 @@ import com.atlasnotes.platform.AndroidImageCodec
 import com.atlasnotes.platform.AndroidSurfaceFactory
 import com.atlasnotes.platform.AndroidTextMeasurer
 import com.atlasnotes.settings.ExplorerView
+import com.atlasnotes.settings.has
 import com.atlasnotes.settings.LiveSettings
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.settings.Preferences
 import com.atlasnotes.settings.CornerStyle
 import com.atlasnotes.settings.ToolbarLook
-import com.atlasnotes.settings.MaterialColourMode
 import com.atlasnotes.settings.Settings
 import com.atlasnotes.settings.SettingsRepository
-import com.atlasnotes.ui.theme.MaterialColors
 import com.atlasnotes.ui.theme.Palette
-import com.atlasnotes.ui.theme.dynamicMaterialColors
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.roundToInt
@@ -408,7 +406,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Encoded inserted images, streamed to disk so a note full of large images never loads all their
      *  bytes into the heap; the renderer decodes from these files on demand. Under filesDir (not the
      *  reclaimable cacheDir). */
-    private val imageDir = tempDir("noteimg")
+    internal val imageDir = tempDir("noteimg")
 
     /** Scratch dir for [writeNoteSafely]: a note is encoded here in full before any SAF file is
      *  touched, so a failed encode can never truncate a good note. Lives under filesDir (not the
@@ -707,6 +705,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** How the toolbar is drawn, [Preferences.toolbarLook]. */
     var toolbarLook by mutableStateOf(ToolbarLook())
         private set
+    /** The theme in use, [Preferences.theme]. */
+    var theme by mutableStateOf(com.atlasnotes.settings.AppTheme.PREDETERMINADO)
+        private set
+    /** The Themes screen is open, from Settings. */
+    var choosingTheme by mutableStateOf(false)
     /** Whether and how tinted the chrome is glass, [Preferences.liquidGlass] and [Preferences.glassIntensity]. */
     var glassLook by mutableStateOf(com.atlasnotes.ui.glass.GlassLook())
         private set
@@ -892,7 +895,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun expectBarSpace() {
         val look = toolbarLook
         if (look.floating || !noteOpen) return
-        val px = barMetrics(look.size).thickness.value * state.devicePxPerDp
+        val px = barMetrics(look.scale).thickness.value * state.devicePxPerDp
         when (look.position) {
             com.atlasnotes.settings.ToolbarPosition.TOP -> state.expectEdgeMove(top = true, px)
             com.atlasnotes.settings.ToolbarPosition.LEFT -> state.expectEdgeMove(top = false, px)
@@ -912,6 +915,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun say(text: String, action: Pair<String, () -> Unit>? = null) {
         messageAction = action
         message = text
+    }
+
+    /** The theme function whose panel is open. */
+    var addonOpen by mutableStateOf<com.atlasnotes.settings.Addon?>(null)
+
+    fun openAddon(addon: com.atlasnotes.settings.Addon) {
+        flowText.flushBurst()
+        addonOpen = addon
     }
 
     /** Windows over the main screen that show [message] themselves, such as New note, which would hide it. */
@@ -1250,13 +1261,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             // the caret and can leave a frame behind that neither one matches.
             val box = ctrl.box
             if (box != null) {
-                // A box sets its own text: opening or closing a formula there is its layout's to redo.
-                val key = revealedMathKey()
-                if (key != boxRevealedMath) {
-                    boxRevealedMath = key
-                    box.item.reflow()
-                    onRender()
-                }
+                dual?.changed()
+                if (reflowBoxMath(box)) onRender()
             } else if (revealedMathKey() != revealedMath) {
                 republishFlow(invalidate = true)
                 onRender()
@@ -1751,18 +1757,232 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         )
     }
 
+    // --- the theme functions (see [com.atlasnotes.settings.Addon]) ---
+
+    /** Whether a function may write here: into a note's text; a board is only read, but for what it is given as items. */
+    val addonWrites: Boolean get() = !canvasOpen && !readOnly
+
+    /** The text the functions read: the note's own, or what a board says set out in reading order. */
+    fun addonFlow(): com.atlasnotes.core.text.TextFlow = if (canvasOpen) boardFlow(infinite.document.items).first else state.document.flow
+
+    /** The pictures on a note or board, each with the paragraph of [addonFlow] it stands behind (-1: before all). */
+    fun addonFigures(): List<Pair<com.atlasnotes.core.model.ImageItem, Int>> {
+        if (canvasOpen) return boardFlow(infinite.document.items).second
+        val frame = publishedFlow?.frame
+        val out = ArrayList<Pair<com.atlasnotes.core.model.ImageItem, Int>>()
+        var last = -1
+        state.document.pages.forEachIndexed { i, page ->
+            val lines = frame?.pages?.getOrNull(i)?.lines.orEmpty()
+            for (item in page.items.filterIsInstance<com.atlasnotes.core.model.ImageItem>().sortedBy { it.bounds().top }) {
+                out += item to (lines.lastOrNull { it.bottom <= item.bounds().centerY }?.paraIndex ?: last)
+            }
+            lines.lastOrNull()?.let { last = it.paraIndex }
+        }
+        return out
+    }
+
+    /** Puts [paras] at the caret, or behind all the text when there is none. */
+    fun addonInsert(paras: List<Paragraph>) {
+        if (!addonWrites) return
+        if (flowText.box != null) flowText.endSession()
+        val flow = state.document.flow
+        val (at, blocks) = com.atlasnotes.core.paper.Paper.placeBlocks(flow, if (flowText.active) flowText.selection else FlowRange.caret(flow.endPos()), paras)
+        insertFlowParagraphs(blocks, at)
+    }
+
+    /** Puts a table with its caption, [paras], and the caret in the first cell to fill in, ready to type. */
+    fun addonInsertTable(paras: List<Paragraph>, table: FlowTable) {
+        addonInsert(paras)
+        val flow = state.document.flow
+        val first = flow.paragraphs.indexOfFirst { it.table === table }
+        if (first < 0) return
+        selectTool(Tool.TEXT)
+        flowText.startSession(FlowRange.caret(FlowPos(first + table.widths.size, 0)))
+        // The keyboard only comes once the dialog's window is gone.
+        beat.postDelayed({ flowReshowIme() }, 250)
+        beat.postDelayed({ flowText.ensureCaretVisible() }, 900)
+        flowSelTick++
+    }
+
+    /** Puts [latex] where one is typing, in the line unless it is [display]; with no caret, on a line at the end. */
+    fun addonInsertMath(latex: String, display: Boolean) {
+        val text = latex.replace('\n', ' ').trim()
+        if (!addonWrites || text.isEmpty()) return
+        if (display && flowText.box == null) return addonInsert(listOf(com.atlasnotes.core.paper.Paper.display(text)))
+        if (flowText.active) flowInsertMath(text)
+        else addonInsert(listOf(Paragraph(mutableListOf(com.atlasnotes.core.text.Run(text, CharStyle(math = true))))))
+    }
+
+    /** A text box holding [latex] alone, in the look new boxes start with but [sizePt] tall. */
+    private fun formulaBox(latex: String, at: Pt, sizePt: Double): TextItem {
+        val d = controller.boxDefaults
+        val flow = TextItem.boxFlow(d.color, sizePt, d.face)
+        flow.paragraphs += com.atlasnotes.core.paper.Paper.display(latex)
+        return TextItem(at, TextItem.DEFAULT_WIDTH, true, flow, textMeasurer).also { it.box = d.box }
+    }
+
+    /** Leaves [latex], read off [zone] of a page, where one is typing, or else in a text box under it. */
+    fun addonInsertRead(latex: String, zone: Rect) {
+        if (!addonWrites) return
+        if (flowText.active) return addonInsertMath(latex, display = false)
+        val i = state.pageIndexAtContent(Pt(zone.centerX, zone.centerY)) ?: return
+        val page = state.document.pages[i]
+        val under = state.toPageSpaceRect(i, zone)
+        val item = formulaBox(latex, Pt(under.left, under.bottom), controller.boxDefaults.sizePt)
+        val cover = state.footprint(page)
+        val b = item.bounds()
+        item.translate(minOf(0.0, cover.right - b.right), minOf(0.0, cover.bottom - b.bottom))
+        page.items.add(item)
+        state.appendToCache(page, item)
+        history.push(AddItem(page, item))
+        state.document.dirty = true
+        refreshContent()
+        view.requestRender()
+    }
+
+    /** The PDF under [zone] of the page its middle is on, in its own colours and without what was written over it; null where there is none. */
+    suspend fun pdfPicture(zone: Rect): android.graphics.Bitmap? {
+        val src = pdfSource ?: return null
+        val i = state.pageIndexAtContent(Pt(zone.centerX, zone.centerY)) ?: return null
+        val page = state.document.pages[i]
+        val key = page.pdfKey ?: return null
+        val w = page.sourceWidth
+        val h = page.sourceHeight
+        val part = state.toPageSpaceRect(i, zone).let { if (page.rooms.isEmpty()) it else com.atlasnotes.core.model.Rooms.sourceOf(it, page.rooms, w, h) }
+        val slice = part?.let { clampToContent(it, w, h) } ?: return null
+        val res = (PDF_READ_PX / maxOf(slice.w, slice.h)).coerceAtMost(8.0)
+        val perPt = res * state.document.dpi / 72.0
+        return withContext(Dispatchers.Default) {
+            com.atlasnotes.platform.PdfSource.withPriority(com.atlasnotes.platform.PdfPriority.INTERACTIVE) {
+                src.renderRegion(key, perPt, (slice.left * res).toInt(), (slice.top * res).toInt(), kotlin.math.ceil(slice.w * res).toInt(), kotlin.math.ceil(slice.h * res).toInt())?.bitmap
+            }
+        }
+    }
+
+    /** Keeps the user's own LaTeX commands, and draws the note's formulas with them. */
+    fun saveShortcuts(list: List<com.atlasnotes.core.paper.Shortcut>) {
+        applyPreferences(preferences.copy(shortcuts = list))
+    }
+
+    /** One undoable change to the note's text; [edit] makes it and says it, or null for none. */
+    fun addonEdit(caretTo: FlowPos? = null, edit: (com.atlasnotes.core.text.TextFlow) -> Command?) {
+        if (!addonWrites) return
+        if (flowText.box != null) flowText.endSession()
+        flowText.flushBurst()
+        flowText.mirrorStale = true
+        val cmd = edit(state.document.flow) ?: return
+        flowText.commitEdit(cmd, caretTo)
+        flowSelTick++
+    }
+
+    /** Puts a reference to [part] at the caret, or at the end of the text; it follows the number from then on. */
+    fun addonCite(part: com.atlasnotes.core.paper.Part) {
+        if (!addonWrites) return
+        // A caret in a box is not in the note's text, where the numbers are.
+        if (flowText.box != null) flowText.endSession()
+        flowText.flushBurst()
+        val flow = state.document.flow
+        val at = if (flowText.active) flowText.selection.normalized().start else flow.endPos()
+        flowText.mirrorStale = true
+        val (cmd, caret) = com.atlasnotes.core.paper.Paper.citeAt(flow, part, at)
+        flowText.commitEdit(cmd, caret)
+        flowText.pendingStyle = CharStyle.DEFAULT
+        flowSelTick++
+    }
+
+    /** A layout for paper: black on white, its code in the light colours, sets formulas there and then. Any thread. */
+    internal fun paperLayout(flow: com.atlasnotes.core.text.TextFlow): FlowLayout =
+        themedFlowLayout(flow, com.atlasnotes.core.text.HighlightTheme.LIGHT).also { l ->
+            l.codeBackground = { Rgba(244, 244, 242) }
+            l.autoColor = { Rgba(28, 28, 28) }
+            l.ruleColor = { Rgba(150, 150, 150) }
+        }
+
+    /** [text] as code: a block of the note, or on a board a picture with the code in it, as a formula is. False when that cannot be made. */
+    suspend fun addonInsertCode(text: String, language: String): Boolean {
+        val lang = if (language == "plain") "" else language
+        settings = settings.copy(prefs = settings.prefs.copy(lastCodeLanguage = language))
+        saveSettingsSoon()
+        val whole = text.trimEnd().replace("\t", "    ")
+        if (!canvasOpen) {
+            addonInsert(com.atlasnotes.core.paper.Paper.codeLines(whole, lang))
+            return true
+        }
+        // shortcut: the picture keeps the colours of when it went in; live ones need boards that draw text boxes.
+        val dark = infinite.hostPaperColor.luminance() < 0.5
+        val theme = customCodeTheme ?: if (dark) com.atlasnotes.core.text.HighlightTheme.DARK else com.atlasnotes.core.text.HighlightTheme.LIGHT
+        val image = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            val spans = highlighter?.takeIf { lang.isNotEmpty() && it.supports(lang) }?.highlight(whole, lang).orEmpty()
+            FormulaImage.code(whole, spans, theme, dark)
+        }
+        return image != null && canvasOpen && infinite.insertLatex(image, com.atlasnotes.core.paper.Paper.codeSource(whole, lang), CODE_EM_DP)
+    }
+
+    fun viewportToContent(p: Pt): Pt = state.viewportToContent(p)
+
+    fun contentToViewport(p: Pt): Pt = state.contentToViewport(p)
+
+    /** A name for a file made from what is open. */
+    fun addonFileStem(): String = (if (canvasOpen) infinite.document.title else state.document.title).replace(Regex("""[\\/:*?"<>|]"""), " ").trim().ifEmpty { "nota" }
+
+    /** Leaves measured [lines] in the drawing, each from one point on screen's content to another with its length on it. */
+    fun addonDimensions(lines: List<Triple<Pt, Pt, String>>) {
+        if (canvasOpen) return infinite.addDimensions(lines)
+        if (readOnly) return
+        val cmds = lines.mapNotNull { (a, b, text) ->
+            val i = state.pageIndexAtContent(a) ?: return@mapNotNull null
+            val page = state.document.pages[i]
+            val item = dimensionItem(state.toPageSpace(i, a), state.toPageSpace(i, b), text, controller.configFor(Tool.PEN).colorOverride ?: toolbarInk(), textMeasurer)
+            page.items.add(item)
+            state.appendToCache(page, item)
+            AddItem(page, item)
+        }
+        if (cmds.isEmpty()) return
+        history.push(CompositeCommand(cmds))
+        state.document.dirty = true
+        refreshContent()
+        view.requestRender()
+    }
+
+    /** Works the note's tables out again after a change to its text, as part of that change's undo step. */
+    private fun recalculateTables() {
+        val flow = state.document.flow
+        if (readOnly || flow.paragraphs.none { it.table != null } || !preferences.has(com.atlasnotes.settings.Addon.TABLE)) return
+        val comma = java.text.DecimalFormatSymbols.getInstance(appContext.resources.configuration.locales[0]).decimalSeparator == ','
+        val ed = FlowEditor(flow)
+        val cmds = ArrayList<Command>()
+        for (b in CellIndex(flow.paragraphs).tables) {
+            for (c in com.atlasnotes.core.paper.TableCalc.changes(flow, b, comma)) {
+                val para = b.cellFirstPara(c.row, c.col)
+                // A result is one line: a cell with more was written by hand.
+                if (b.cellLastPara(c.row, c.col) != para) continue
+                ed.replaceRange(FlowRange(FlowPos(para, 0), FlowPos(para, flow.paragraphs[para].length)), c.text).first?.let(cmds::add)
+            }
+        }
+        if (cmds.isEmpty()) return
+        val newest = history.nextUndo
+        val cause = if (newest != null) history.takeLastWhile { it === newest } else emptyList()
+        history.push(CompositeCommand(cause + cmds))
+        flowText.mirrorStale = true
+        onFlowChanged(flowText.active)
+        // The caret may have stood in a result that is shorter now.
+        val caret = flowText.selection.end
+        val room = flow.paragraphs.getOrNull(caret.para)?.length ?: 0
+        if (flowText.active && flowText.box == null && caret.offset > room) flowText.placeCaret(FlowPos(caret.para, room))
+    }
+
     /**
      * Splice ready-made paragraphs at the caret as one undo step (rich paste). Inside a
      * table cell they join the cell as plain rich text (a pasted table flattens); in body
      * text any pasted table gets the empty lines it needs around it.
      */
-    private fun insertFlowParagraphs(input: List<Paragraph>) {
+    private fun insertFlowParagraphs(input: List<Paragraph>, over: FlowRange = flowText.selection) {
         if (input.isEmpty()) return
         flowText.flushBurst()
         val flow = state.document.flow
         val ed = FlowEditor(flow)
         val cmds = mutableListOf<Command>()
-        val sel = flowText.selection.normalized()
+        val sel = over.normalized()
         var p = sel.start
         if (!sel.collapsed) {
             val (c, np) = ed.replaceRange(sel, "")
@@ -1829,6 +2049,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** A burst landed. */
     private fun onFlowFlushed() {
+        recalculateTables()
         refreshContent()
     }
 
@@ -2508,7 +2729,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         // A template covers a blank note page whole; on an imported PDF page it rules the
         // margins only, so the page itself is never drawn over.
-        TemplateLibrary.paint(renderer, state.document, page, state.footprint(page), region, minLine)
+        TemplateLibrary.paint(renderer, state.document, page, state.footprint(page), region, minLine, themeRule(state.document, page))
         if (pi == null) MarkupPainter.paint(renderer, markups, state.document.dpi / 72.0)
     }
 
@@ -2700,6 +2921,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             frame.pagesWithLines().forEach { i -> publishedPageList.getOrNull(i)?.let(stale::add) }
             stale.forEach { if (index.containsKey(it)) state.invalidatePage(it) }
         }
+        dual?.changed()
     }
 
     /** Republish the flow when its content or the page list moved (cheap no-op otherwise). */
@@ -2931,9 +3153,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * layout, so [flow]'s code blocks are parsed synchronously here — cheap (blocks are
      * small) and safe off-thread (the highlighter is stateless per call).
      */
-    private fun themedFlowLayout(flow: com.atlasnotes.core.text.TextFlow): FlowLayout {
+    private fun themedFlowLayout(flow: com.atlasnotes.core.text.TextFlow, theme: com.atlasnotes.core.text.HighlightTheme = activeCodeTheme()): FlowLayout {
         val layout = FlowLayout(textMeasurer, com.atlasnotes.platform.MathRendering.Blocking)
-        val theme = activeCodeTheme()
         layout.codeBackground = { theme.background }
         layout.autoColor = { defaultTextColor() }
         val accent = palette.accent
@@ -3060,25 +3281,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun resolvedAppearance(p: Preferences): String =
         if (p.uiAppearance == "system") (if (systemInDarkMode) "dark" else "light") else p.uiAppearance
 
-    /** The chrome palette for [p]: the system scheme (default-seeded below Android 12) or a custom seed. */
-    private fun buildPalette(p: Preferences): Palette {
-        val appearance = resolvedAppearance(p)
-        val dark = appearance != "light"
-        val systemColors = if (p.materialMode == MaterialColourMode.SYSTEM) dynamicMaterialColors(appContext, dark = dark) else null
-        val m = when (p.materialMode) {
-            MaterialColourMode.CUSTOM -> MaterialColors.seeded(p.materialAccent, dark, p.materialStyle, p.materialSurface, p.materialContrast)
-            MaterialColourMode.SYSTEM -> systemColors ?: MaterialColors.seeded(Palette.FOCUS_ACCENT, dark)
-        }
-        val focusPreset = p.materialMode == MaterialColourMode.CUSTOM &&
-            p.materialAccent == Palette.FOCUS_ACCENT && p.materialSurface == Palette.FOCUS_SURFACE &&
-            p.materialContrast == 0.0 && p.materialStyle == com.atlasnotes.settings.MaterialStyle.TONAL_SPOT
-        return when {
-            focusPreset -> Palette.focus(appearance, m, useFocusAccent = true)
-            p.materialMode == MaterialColourMode.SYSTEM ->
-                Palette.focus(appearance, m, useFocusAccent = systemColors == null)
-            else -> Palette.material(appearance, m)
-        }
-    }
+    /** The chrome palette for [p], all of it the theme's. */
+    private fun buildPalette(p: Preferences): Palette = com.atlasnotes.ui.theme.themedPalette(p.theme, resolvedAppearance(p))
+
+    /** The theme's ruling for [page], when its paper is the theme's too. */
+    private fun themeRule(doc: Document, page: Page): Rgba? =
+        state.palette.rule.takeIf { page.resolvedPageColor(doc, state.pageColorOverride) == null }
 
     /** The OS dark/light state flipped (uiMode arrives via onConfigurationChanged, no activity
      *  recreation): under the "system" appearance, rebuild the chrome and themed content live. */
@@ -3113,7 +3321,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         com.atlasnotes.platform.AppNightMode.follow(appContext, p.uiAppearance)
         useSwatchesFor(dark = resolvedAppearance(p) != "light")
         cornerStyle = p.cornerStyle
-        toolbarLook = p.toolbarLook
+        toolbarLook = p.barLook
+        theme = p.theme
         state.palette = palette
         textMeasurer.autoTextColor = { defaultTextColor() }
         // Boxes following the theme take its text colour afresh.
@@ -3266,7 +3475,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun applyHomePreferences(p: Preferences) {
         settings = settings.copy(prefs = p)
         cornerStyle = p.cornerStyle
-        toolbarLook = p.toolbarLook
+        toolbarLook = p.barLook
+        theme = p.theme
         saveSettingsSoon()
         prefsVersion++
     }
@@ -3274,7 +3484,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Put the toolbar on [position], floating or docked there, as a carry of the bar chose. */
     fun placeToolbar(position: com.atlasnotes.settings.ToolbarPosition, floating: Boolean) {
         val look = toolbarLook.copy(position = position, floating = floating)
-        if (look != toolbarLook) applyHomePreferences(preferences.copy(toolbarLook = look))
+        if (look != toolbarLook) applyHomePreferences(preferences.copy(toolbarLook = look, toolbarPlaced = true))
     }
 
     /** Apply an edited toolbar layout live and persist (used by the toolbar customiser). */
@@ -3577,7 +3787,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun editSelectedTextBox() {
         selectionMenu = null
+        val formula = selectedTextBox()?.flow?.paragraphs?.singleOrNull()?.runs?.let { runs -> runs.isNotEmpty() && runs.all { it.style.math } } == true
         controller.editSelectedText()
+        // A box that is one formula opens on its LaTeX, not on the picture of it.
+        if (formula) stepIntoMath(-1)
     }
 
     override fun setSelectedBoxStyle(style: com.atlasnotes.core.model.BoxStyle, preview: Boolean) = controller.restyleSelectedBox(style, preview)
@@ -3802,13 +4015,19 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                             state.paintPageBackground?.invoke(page, r, res, local)
                         }
                         val items = itemsSnapshot(page).filter { it !is com.atlasnotes.core.model.Stroke }
-                        PageLayers.paint(items, { state.paintFlow?.invoke(page, r, local) }) { it.paint(r) }
+                        PageLayers.paint(items, {
+                            state.paintFlow?.invoke(page, r, local)
+                            state.paintMath?.invoke(page, r, local)
+                        }) { it.paint(r) }
                     }
                 }
             }
             surface.bitmap
         }
     }
+
+    /** Huella del texto de la nota en la página [index], para saber si el PC enseña otra cosa. */
+    internal fun flowLook(index: Int): Long = publishedFlow?.frame?.let { com.atlasnotes.dual.DualLook.of(it, index) } ?: 0L
 
     internal fun addDualStroke(page: Page, stroke: com.atlasnotes.core.model.Stroke) {
         check(!readOnly && state.document.pages.any { it === page })
@@ -3822,14 +4041,80 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Un texto del PC: un cuadro como el de la herramienta de texto, con su estilo por defecto, en [pos] de [page]. */
     internal fun addDualText(page: Page, pos: com.atlasnotes.core.geometry.Pt, text: String) {
-        check(!readOnly && state.document.pages.any { it === page })
         val d = controller.boxDefaults
-        val item = com.atlasnotes.core.model.TextItem(pos, text = text, rgba = d.color, pointSize = d.sizePt, face = d.face, measurer = textMeasurer)
-        item.box = d.box
+        addDualBox(page, TextItem(pos, text = text, rgba = d.color, pointSize = d.sizePt, face = d.face, measurer = textMeasurer).also { it.box = d.box })
+    }
+
+    /** Una fórmula del PC: el mismo cuadro que deja «Fórmula a LaTeX». */
+    internal fun addDualFormula(page: Page, pos: Pt, latex: String) = addDualBox(page, formulaBox(latex, pos, controller.boxDefaults.sizePt))
+
+    private fun addDualBox(page: Page, item: TextItem) {
+        check(!readOnly && state.document.pages.any { it === page })
         page.items.add(item)
         state.appendToCache(page, item)
         history.push(AddItem(page, item))
         state.document.dirty = true
+        refreshContent()
+        view.requestRender()
+    }
+
+    /** Las líneas del texto de la nota en la página [index], como se ven. */
+    internal fun flowLines(index: Int): List<com.atlasnotes.core.text.PlacedLine> = publishedFlow?.frame?.pages?.getOrNull(index)?.lines.orEmpty()
+
+    /** Dónde está un párrafo: en un cuadro de [page] o, sin [box], en el texto de la nota. */
+    internal class DualHome(val box: TextItem?, val page: Page?, val at: Int)
+
+    internal fun dualHome(para: Paragraph): DualHome? {
+        fun at(flow: com.atlasnotes.core.text.TextFlow) = flow.paragraphs.indexOfFirst { it === para }
+        at(state.document.flow).let { if (it >= 0) return DualHome(null, null, it) }
+        for (page in state.document.pages) for (item in page.items) if (item is TextItem) at(item.flow).let { if (it >= 0) return DualHome(item, page, it) }
+        return null
+    }
+
+    /** Si se está escribiendo en [para] o hay algo suyo seleccionado: cambiarlo desde fuera movería el cursor. */
+    internal fun typingIn(para: Paragraph): Boolean {
+        if (!flowText.active) return false
+        val sel = flowText.selection.normalized()
+        return (sel.start.para..sel.end.para).any { liveFlow.paragraphs.getOrNull(it) === para }
+    }
+
+    /** Una fórmula corregida desde el PC: la que empieza en [start] de [para] pasa a ser [latex], en un solo paso de deshacer. */
+    internal fun fixDualFormula(home: DualHome, para: Paragraph, start: Int, run: com.atlasnotes.core.text.Run, latex: String) {
+        check(!readOnly)
+        flowText.flushBurst()
+        val box = home.box
+        val flow = box?.flow ?: state.document.flow
+        check(flow.paragraphs.getOrNull(home.at) === para)
+        val range = FlowRange(FlowPos(home.at, start), FlowPos(home.at, start + run.text.length))
+        val cmd = FlowEditor(flow).replaceRange(range, latex, run.style).first ?: return
+        when {
+            // Lo que tiene el cursor se edita por su sitio: así el teclado y las páginas nuevas van al paso.
+            flow === liveFlow -> flowText.commitEdit(cmd, null)
+            box == null -> {
+                history.push(cmd)
+                onFlowChanged(false)
+                onFlowFlushed()
+            }
+            else -> {
+                val was = box.paintBounds()
+                box.retype()
+                history.push(com.atlasnotes.core.history.BoxEdit(box, cmd))
+                state.repairInkRegions(listOf(home.page!! to was, home.page to box.paintBounds()))
+            }
+        }
+        state.document.dirty = true
+        refreshContent()
+        view.requestRender()
+    }
+
+    /** Lo mismo con una fórmula que es una imagen. */
+    internal fun fixDualFormula(edit: Command) {
+        check(!readOnly)
+        val was = touchedRegions(edit)
+        edit.redo()
+        history.push(edit)
+        state.document.dirty = true
+        spanning(was, touchedRegions(edit))?.let { state.repairInkRegions(it) } ?: state.refreshAllInk()
         refreshContent()
         view.requestRender()
     }
@@ -3869,8 +4154,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Whether the side panel is showing search instead of its tabs. */
     val searchOpen: Boolean get() = sidebarVisible && sidePanelTab == SidePanelTab.SEARCH
 
+    /** Whether the query is a formula, looked for whatever its spaces and braces. */
+    var searchFormula by mutableStateOf(false)
+        private set
+
+    /** Looks for the formula [latex] in the note's own, in the side panel's search. */
+    fun searchForFormula(latex: String) {
+        openSearch()
+        searchFormula = true
+        searchMatchCase = false // a v and a V read off handwriting are easily taken for each other
+        searchWholeWords = false
+        searchQuery = latex
+        runSearch(now = true)
+    }
+
     /** Shows the side panel's search with its field focused (Ctrl+F, the toolbar's Search). */
     fun openSearch() {
+        searchFormula = false
         if (sidePanelTab != SidePanelTab.SEARCH) tabBeforeSearch = if (sidebarVisible) sidePanelTab else SidePanelTab.PAGES
         sidePanelTab = SidePanelTab.SEARCH
         sidebarVisible = true
@@ -3970,6 +4270,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun searchFor(text: String) {
         if (text == searchQuery) return
         searchQuery = text
+        if (text.isBlank()) searchFormula = false
         runSearch(now = false)
     }
 
@@ -4009,7 +4310,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         searchKeep = keep
         searchReveal = keep == null
         searchFrom = keep?.page ?: state.currentPageIndex()
-        s.search(SearchQuery(searchQuery, searchMatchCase, searchWholeWords), searchFrom, now)
+        s.search(SearchQuery(searchQuery, searchMatchCase, searchWholeWords, searchFormula), searchFrom, now)
     }
 
     private fun onSearchResults(r: SearchResults?) {
@@ -4702,7 +5003,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         r.translate(-cover.left, -cover.top)
         paintPaperStrips(r, page.paperStrips(doc, paper))
         // A pixel per 300 px of tile, so the ruling survives the disk cache's half-size decode.
-        TemplateLibrary.paint(r, doc, page, cover, cover, maxOf(1.0, maxOf(w, h) / 300.0) / scale)
+        TemplateLibrary.paint(r, doc, page, cover, cover, maxOf(1.0, maxOf(w, h) / 300.0) / scale, themeRule(doc, page))
         doc.pdfFile?.let { file ->
             runCatching {
                 com.atlasnotes.platform.PdfSource.create(file)?.let { src ->
@@ -8686,6 +8987,83 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
+    // --- F19 in notes: circled ink read as a formula, left as a text box that stays LaTeX ---
+
+    override var formulaReading by mutableStateOf<FormulaReading?>(null)
+        private set
+    private var formulaCancel: java.util.concurrent.atomic.AtomicBoolean? = null
+    private var formulaPage: Page? = null
+    private var formulaInk = emptyList<com.atlasnotes.core.model.Stroke>()
+
+    override val formulaReplaces get() = true
+    override val formulaDarkPaper: Boolean get() = formulaPage?.let { state.paperColor(it).luminance() < 0.5 } ?: false
+
+    override fun canReadFormula(): Boolean = !readOnly && formulaReading == null && com.atlasnotes.formula.FormulaRecognizer.supported &&
+        controller.selectedItems().any { it is com.atlasnotes.core.model.Stroke } && selectionPage() != null
+
+    override fun readFormula() {
+        if (!canReadFormula()) return
+        val page = selectionPage() ?: return
+        if (!com.atlasnotes.formula.FormulaRecognizer.ModelFiles(appContext).present) {
+            formulaReading = FormulaReading.Failed(R.string.addon_model_missing)
+            return
+        }
+        val ink = controller.selectedItems().filterIsInstance<com.atlasnotes.core.model.Stroke>()
+        val paper = state.paperColor(page)
+        val (argb, w, h) = SelectionCalc.inkPixels(ink, paper, paper.luminance() < 0.5) ?: return
+        formulaPage = page
+        formulaInk = ink
+        val cancel = java.util.concurrent.atomic.AtomicBoolean(false)
+        formulaCancel = cancel
+        formulaReading = FormulaReading.Reading
+        kotlin.concurrent.thread(name = "atlasnotes-formula") {
+            val result = readFormulaPicture(appContext, argb, w, h) { cancel.get() }
+            view.post { if (formulaCancel === cancel && !cancel.get()) formulaReading = result ?: FormulaReading.Failed(R.string.formula_failed) }
+        }
+    }
+
+    override fun closeFormula() {
+        formulaCancel?.set(true)
+        formulaCancel = null
+        formulaReading = null
+        formulaPage = null
+        formulaInk = emptyList()
+    }
+
+    /** Leaves [latex] where its ink is, or beside it when the ink stays; one undo takes it all back. */
+    override fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String?, replace: Boolean): Boolean {
+        val page = formulaPage
+        val at = state.document.pages.indexOfFirst { it === page }
+        if (page == null || latex == null || readOnly || at < 0 || formulaInk.any { s -> page.items.none { it === s } }) {
+            formulaReading = FormulaReading.Failed(R.string.ink_changed)
+            return true
+        }
+        val ink = formulaInk.map { it.paintBounds() }.reduce { a, b -> a.union(b) }
+        val cover = state.footprint(page)
+        val usual = controller.boxDefaults.sizePt
+        val size = formulaPoints(ink, formulaBox(latex, Pt.ZERO, usual).bounds(), usual, cover)
+        val item = formulaBox(latex, Pt.ZERO, size)
+        val b = item.bounds()
+        val to = formulaSpot(ink, b, cover, replace, gap = size / 2)
+        item.translate(to.x - b.left, to.y - b.top)
+        val steps = ArrayList<Command>()
+        if (replace) {
+            val stood = formulaInk.map { s -> page.items.indexOfFirst { it === s }.also { page.items.removeAt(it) } }
+            steps += EraseItems(formulaInk.map { page to it }, stood)
+        }
+        closeFormula()
+        controller.clearSelection()
+        page.items.add(item)
+        state.appendToCache(page, item)
+        steps += AddItem(page, item)
+        history.push(steps.singleOrNull() ?: CompositeCommand(steps))
+        state.document.dirty = true
+        refreshContent()
+        controller.selectPlaced(at, listOf(item))
+        view.requestRender()
+        return true
+    }
+
     // --- pages ---
 
     /** The page typed text starts on: past the cover, when the note has one. */
@@ -10928,9 +11306,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun settleMathEdge(held: Long) {
         mathHeld = held
         flowText.pendingStyle = null
-        republishFlow(invalidate = true)
+        val box = flowText.box
+        if (box == null) republishFlow(invalidate = true)
+        else {
+            reflowBoxMath(box)
+            dual?.changed()
+        }
         flowSelTick++
         onRender()
+    }
+
+    /** A box sets its own text: opening or closing a formula there is its layout's to redo. True when it did. */
+    private fun reflowBoxMath(box: com.atlasnotes.canvas.BoxSurface): Boolean {
+        val key = revealedMathKey()
+        if (key == boxRevealedMath) return false
+        boxRevealedMath = key
+        box.item.reflow()
+        return true
     }
 
     /**

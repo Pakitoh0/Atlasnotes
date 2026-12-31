@@ -3,6 +3,10 @@ package com.atlasnotes.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +70,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.atlasnotes.R
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.theme.titleWeight
+import com.atlasnotes.ui.theme.LocalTitleFont
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /*
@@ -106,6 +113,8 @@ internal fun SheetDialog(
     text: String? = null,
     gap: Dp = 12.dp,
     properties: DialogProperties = DialogProperties(),
+    /** For one with fields: it keeps clear of the keyboard, its foot always in sight. */
+    typed: Boolean = false,
     action: (@Composable RowScope.() -> Unit)? = null,
     foot: (@Composable ColumnScope.() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
@@ -113,7 +122,7 @@ internal fun SheetDialog(
     // The eyedropper samples what is under a dialog, so the dialog steps aside while it is armed.
     if (Eyedropper.target != null) return
     val palette = LocalPalette.current
-    Dialog(onDismissRequest = onDismiss, properties = properties) {
+    val sheet = @Composable {
         DialogSheet(width, gap) {
             // Held in from the sheet's round corners, as a tool menu's title is.
             Column(
@@ -130,7 +139,8 @@ internal fun SheetDialog(
                         title,
                         color = palette.text.toComposeColor(),
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontFamily = LocalTitleFont.current,
+                        fontWeight = titleWeight(FontWeight.Medium),
                         lineHeight = 22.sp,
                         modifier = Modifier.weight(1f),
                     )
@@ -148,6 +158,15 @@ internal fun SheetDialog(
             if (foot != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = foot)
         }
     }
+    if (!typed) return Dialog(onDismissRequest = onDismiss, properties = properties, content = sheet)
+    val dismiss by rememberUpdatedState(onDismiss)
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        MatchActivityWindow()
+        // The window is the whole screen, so a tap beside the sheet is told from one on it here.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.safeDrawingPadding().padding(8.dp), Alignment.Center) {
+            Box(Modifier.pointerInput(Unit) { detectTapGestures { } }) { sheet() }
+        }
+    }
 }
 
 /** A dialog's frame: the panel's sheet, [width] across unless the window is narrower. */
@@ -161,7 +180,7 @@ private fun DialogSheet(width: Dp, gap: Dp, content: @Composable ColumnScope.() 
                 .width(width)
                 .clip(shape)
                 .background(panelColors().sheet)
-                .border(1.dp, LocalPalette.current.border.toComposeColor(), shape)
+                .edge(LocalPalette.current.border.toComposeColor(), shape)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(gap),
             content = content,
@@ -220,10 +239,11 @@ internal fun ConfirmButtons(
     onCancel: () -> Unit,
     kind: ButtonKind = ButtonKind.CONFIRM,
     enabled: Boolean = true,
+    cancel: String = stringResource(R.string.cancel),
     onConfirm: () -> Unit,
 ) {
     DialogButtons {
-        DialogButton(stringResource(R.string.cancel), onClick = onCancel)
+        DialogButton(cancel, onClick = onCancel)
         DialogButton(confirm, kind, enabled, onConfirm)
     }
 }
@@ -417,3 +437,16 @@ internal fun ProgressDialog(
         }
     }
 }
+
+/** Material's text button with its letters in the text colour: the accent is for icons and edges, never for reading. */
+@Composable
+internal fun TextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) = androidx.compose.material3.TextButton(
+    onClick, modifier, enabled,
+    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = LocalPalette.current.accentText.toComposeColor()),
+    content = content,
+)

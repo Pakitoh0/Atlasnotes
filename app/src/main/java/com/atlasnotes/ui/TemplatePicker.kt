@@ -57,6 +57,7 @@ import com.atlasnotes.platform.AndroidRenderer
 import com.atlasnotes.platform.TemplateLibrary
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -209,13 +210,13 @@ private fun GridCell(label: String, selected: Boolean, thumbH: Dp, onClick: () -
                 .then(if (selected) Modifier.border(2.dp, palette.accent.toComposeColor(), ring) else Modifier)
                 .padding(3.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(3.dp)),
+                .edge(palette.border.toComposeColor(), RoundedCornerShape(3.dp)),
             contentAlignment = Alignment.Center,
         ) { thumb() }
         Spacer(Modifier.height(5.dp))
         Text(
             label,
-            color = (if (selected) palette.accent else palette.textDim).toComposeColor(),
+            color = (if (selected) palette.accentText else palette.textDim).toComposeColor(),
             fontSize = 11.sp,
             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal,
             // Two lines hold every bundled name; all cells keep both so the rows stay level.
@@ -240,7 +241,7 @@ internal fun TemplatePreview(
     width: Dp,
 ) {
     val h = width * (pageMm.second / pageMm.first).coerceIn(0.5, 2.0).toFloat()
-    Box(Modifier.size(width, h).border(1.dp, LocalPalette.current.border.toComposeColor(), RoundedCornerShape(3.dp)).padding(1.dp)) {
+    Box(Modifier.size(width, h).edge(LocalPalette.current.border.toComposeColor(), RoundedCornerShape(3.dp)).padding(1.dp)) {
         val bmp = rememberTemplateThumb(t, TemplateThumbs.spec(key, pageMm, ink, accent, paper, values, thumbPx(width)), keep = false)
         if (bmp != null) Image(bmp, contentDescription = t.name, Modifier.size(width, h))
     }

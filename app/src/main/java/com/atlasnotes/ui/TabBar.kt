@@ -66,6 +66,7 @@ import com.atlasnotes.core.util.DocumentKind
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.nested
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** The strip's height, docked across the top of the window. */
@@ -639,7 +640,7 @@ internal fun TabDragLayer(editor: Editor, bar: TabBarState) {
                 .scale(1.04f)
                 .shadow(8.dp, small)
                 .background(palette.surfaceHi.toComposeColor(), small)
-                .border(1.dp, palette.border.toComposeColor(), small)
+                .edge(palette.border.toComposeColor(), small)
                 .padding(horizontal = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),

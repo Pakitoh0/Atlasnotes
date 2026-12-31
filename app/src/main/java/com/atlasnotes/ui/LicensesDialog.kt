@@ -31,6 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.atlasnotes.R
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,7 +52,7 @@ internal fun LicensesDialog(onDismiss: () -> Unit) {
                 .heightIn(max = 760.dp)
                 .clip(shape)
                 .background(palette.menuBg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape),
+                .edge(palette.border.toComposeColor(), shape),
         ) {
             // ~10.000 líneas: una lista perezosa, no un solo Text de medio mega.
             LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 20.dp)) {

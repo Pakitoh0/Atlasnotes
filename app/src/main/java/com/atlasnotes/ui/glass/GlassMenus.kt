@@ -251,6 +251,8 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
     val dx = entry.offset.x.roundToPx() * (if (rtl) -1 else 1)
     val dy = entry.offset.y.roundToPx()
     var x = if (a == null) edge else if (rtl) a.right.roundToInt() - p.width + dx else a.left.roundToInt() + dx
+    // Only a side rail lifts its menus to open beside it: on the right one they open to its left, not over it.
+    if (a != null && !rtl && dy < 0 && x + p.width > w - edge) x = a.right.roundToInt() - dx - p.width
     if (x + p.width > w - edge) x = w - edge - p.width
     x = x.coerceAtLeast(edge)
     var y = if (a == null) edge else a.bottom.roundToInt() + dy

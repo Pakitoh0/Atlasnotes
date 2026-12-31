@@ -71,6 +71,7 @@ import com.atlasnotes.core.tools.ToolbarItem
 import com.atlasnotes.platform.ImageDecoder
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.PI
 import kotlin.math.abs
@@ -596,7 +597,7 @@ private fun StickerTile(file: java.io.File, onInsert: () -> Unit, onRemove: () -
         modifier = Modifier
             .size(72.dp)
             .clip(MaterialTheme.shapes.small)
-            .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
+            .edge(palette.border.toComposeColor(), MaterialTheme.shapes.small)
             .combinedClickable(onClick = onInsert, onLongClick = onRemove),
         contentAlignment = Alignment.Center,
     ) {

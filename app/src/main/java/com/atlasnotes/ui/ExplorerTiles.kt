@@ -75,7 +75,9 @@ import com.atlasnotes.settings.ExplorerSortKey
 import com.atlasnotes.settings.ExplorerView
 import com.atlasnotes.settings.ThumbShape
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.theme.panelShape
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import java.time.ZoneId
 
@@ -284,13 +286,13 @@ internal fun ExportRing(e: BrowseEntry, modifier: Modifier = Modifier) {
             .size(22.dp)
             .clip(CircleShape)
             .background(palette.bg.withAlpha(if (palette.isDark) 200 else 235).toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), CircleShape),
+            .edge(palette.border.toComposeColor(), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(
             progress = { fraction },
             modifier = Modifier.size(13.dp),
-            color = palette.accent.toComposeColor(),
+            color = palette.accentText.toComposeColor(),
             trackColor = palette.border.toComposeColor(),
             strokeWidth = 2.dp,
         )
@@ -371,7 +373,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val selected = b.host.isSelected(e)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val accent = palette.accent.toComposeColor()
-    val shape = RoundedCornerShape(18.dp)
+    val shape = panelShape(18)
     Column(
         Modifier
             .alpha(if (b.host.isCut(e)) 0.4f else 1f)
@@ -435,7 +437,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
             b.host.onPulseDone(e)
         }
     }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = panelShape(16)
     Row(
         Modifier
             .fillMaxWidth()
@@ -560,7 +562,7 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
                 Icon(kindIcon(kind), null, tint = code ?: dim, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
             }
         } else {
-            EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.size(box).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
+            EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.size(box).clip(shape).edge(palette.border.toComposeColor(), shape))
         }
         Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f, fill = false)) {
@@ -779,7 +781,7 @@ internal fun HomeShelves(
                 pins.forEach { pin ->
                     val shape = MaterialTheme.shapes.small
                     Row(
-                        Modifier.height(44.dp).clip(shape).background(palette.chipFill.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
+                        Modifier.height(44.dp).clip(shape).background(palette.chipFill.toComposeColor()).edge(palette.border.toComposeColor(), shape)
                             .clickable { onOpenPin(pin) }.padding(start = 12.dp, end = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -892,7 +894,7 @@ internal fun ShelfTitle(title: String, action: String? = null, onAction: () -> U
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = palette.text.toComposeColor(), fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         if (action != null) {
-            Text(action, color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
+            Text(action, color = palette.accentText.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 4.dp))
         }
     }

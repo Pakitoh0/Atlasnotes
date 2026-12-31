@@ -70,6 +70,7 @@ import com.atlasnotes.core.search.SearchResults
 import com.atlasnotes.core.search.SearchSnippet
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /**
@@ -105,7 +106,10 @@ private fun QueryField(editor: Editor) {
     val focus = remember { FocusRequester() }
     // The last query comes back selected, so typing replaces it.
     var field by remember { mutableStateOf(TextFieldValue(editor.searchQuery, TextRange(0, editor.searchQuery.length))) }
+    LaunchedEffect(editor.searchQuery) { if (field.text != editor.searchQuery) field = TextFieldValue(editor.searchQuery) }
     LaunchedEffect(editor.searchFocusTick) {
+        // One brought from elsewhere is there to be stepped through, not typed over.
+        if (editor.searchFormula) return@LaunchedEffect
         runCatching { focus.requestFocus() }
         field = field.copy(selection = TextRange(0, field.text.length))
     }
@@ -117,7 +121,7 @@ private fun QueryField(editor: Editor) {
             .height(36.dp)
             .clip(CircleShape)
             .background(palette.surface.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), CircleShape)
+            .edge(palette.border.toComposeColor(), CircleShape)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

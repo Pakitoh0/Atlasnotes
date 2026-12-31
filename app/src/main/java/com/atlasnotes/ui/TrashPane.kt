@@ -53,6 +53,7 @@ import com.atlasnotes.settings.Preferences
 import com.atlasnotes.settings.ThumbShape
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,7 +117,7 @@ internal fun TrashPane(
                 val enabled = !busy && !items.isNullOrEmpty()
                 Row(
                     Modifier.onSizeChanged { emptyWidth = with(density) { it.width.toDp() } }
-                        .height(40.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape)
+                        .height(40.dp).clip(shape).edge(palette.border.toComposeColor(), shape)
                         .clickable(enabled = enabled) { confirmEmpty = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -131,7 +132,7 @@ internal fun TrashPane(
         val bannerShape = MaterialTheme.shapes.medium
         Row(
             Modifier.fillMaxWidth().clip(bannerShape).background(palette.surface.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), bannerShape).padding(horizontal = 14.dp, vertical = 10.dp),
+                .edge(palette.border.toComposeColor(), bannerShape).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -145,7 +146,7 @@ internal fun TrashPane(
                 color = palette.text.toComposeColor(), fontSize = 13.5.sp, modifier = Modifier.weight(1f),
             )
             Text(
-                stringResource(R.string.change), color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
+                stringResource(R.string.change), color = palette.accentText.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onOpenPreferences).padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
@@ -244,7 +245,7 @@ private fun label(item: TrashItem): String = if (item.entry.isDir) item.entry.na
 @Composable
 private fun TrashHead(text: String, modifier: Modifier, on: Boolean = false) {
     val palette = LocalPalette.current
-    Text(text, color = (if (on) palette.accent else palette.textDim).toComposeColor(), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = modifier)
+    Text(text, color = (if (on) palette.accentText else palette.textDim).toComposeColor(), fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = modifier)
 }
 
 @Composable
@@ -275,7 +276,7 @@ private fun TrashRow(
                 Icon(AtlasNotesIcons.folder, null, tint = e.color?.let { codeTint(it, palette) } ?: dim, modifier = Modifier.size(22.dp))
             }
         } else {
-            EntryThumb(editor, e, ThumbShape.TOP, Modifier.size(40.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
+            EntryThumb(editor, e, ThumbShape.TOP, Modifier.size(40.dp).clip(shape).edge(palette.border.toComposeColor(), shape))
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(label(item), color = palette.text.toComposeColor(), fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -312,7 +313,7 @@ private fun TrashRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(AtlasNotesIcons.restore, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.restore), color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.restore), color = palette.accentText.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             }
             var menu by remember { mutableStateOf(false) }
             Box {

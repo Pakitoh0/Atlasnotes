@@ -59,6 +59,7 @@ import com.atlasnotes.core.model.Rgba
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -247,7 +248,7 @@ internal fun ParamSlider(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(shown, color = (if (own) palette.accent else palette.textDim).toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(shown, color = (if (own) palette.accentText else palette.textDim).toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             if (own && onReset != null) {
                 val tip = stringResource(R.string.use_default)
                 Tooltip(tip) {
@@ -340,7 +341,7 @@ internal fun MenuStepper(
             .height(36.dp)
             .clip(shape)
             .background(panelColors().well)
-            .border(1.dp, palette.border.toComposeColor(), shape),
+            .edge(palette.border.toComposeColor(), shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepperEnd(AtlasNotesIcons.minus, less, canLess, onLess)

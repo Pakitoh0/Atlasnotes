@@ -64,10 +64,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.settings.ToolbarLook
 import com.atlasnotes.settings.ToolbarPosition
-import com.atlasnotes.settings.ToolbarSize
 import com.atlasnotes.ui.glass.GlassSides
 import com.atlasnotes.ui.glass.glass
+import androidx.compose.foundation.shape.CircleShape
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.LocalAppTheme
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** The toolbar look from Preferences, provided once above both panes. */
@@ -81,19 +83,21 @@ internal data class BarMetrics(
     val swatch: Dp,
     val rule: Dp,
     val label: TextUnit,
+    /** Every size over its original, 1 at 100 %. */
+    val scale: Float,
     val vertical: Boolean = false,
 ) {
     /** Across the bar: one button with a little air either side. */
-    val thickness: Dp get() = button + 8.dp
+    val thickness: Dp get() = button + 8.dp * scale
 }
 
-internal fun barMetrics(size: ToolbarSize): BarMetrics = when (size) {
-    ToolbarSize.COMPACT -> BarMetrics(36.dp, 30.dp, 20.dp, 24.dp, 22.dp, 11.sp)
-    ToolbarSize.REGULAR -> BarMetrics(42.dp, 34.dp, 22.dp, 28.dp, 26.dp, 12.sp)
-    ToolbarSize.COMFORTABLE -> BarMetrics(50.dp, 40.dp, 26.dp, 34.dp, 30.dp, 13.sp)
+/** The bar's sizes at [percent] of the original ones; its labels stop shrinking where they would stop being read. */
+internal fun barMetrics(percent: Int): BarMetrics {
+    val k = percent / 100f
+    return BarMetrics(42.dp * k, 34.dp * k, 22.dp * k, 28.dp * k, 26.dp * k, (12 * k).coerceAtLeast(10f).sp, k)
 }
 
-internal val LocalBar = staticCompositionLocalOf { barMetrics(ToolbarSize.REGULAR) }
+internal val LocalBar = staticCompositionLocalOf { barMetrics(100) }
 
 /** Where a menu opens from its anchor; a side rail sets it so its menus open beside the rail. */
 internal val LocalMenuOffset = compositionLocalOf { DpOffset.Zero }
@@ -134,7 +138,7 @@ internal fun ColumnScope.ToolbarAround(
     // The canvas keeps its view and the panels their state while the bar changes edge around them.
     val latest by rememberUpdatedState(content)
     val body = remember { movableContentOf<@Composable BoxScope.() -> Unit> { floatingBar -> latest(floatingBar) } }
-    val thickness = barMetrics(look.size).thickness
+    val thickness = barMetrics(look.scale).thickness
     val depth = thickness + FLOAT_MARGIN
     val floats = look.floating && !reading
     val gone = reading || hidden
@@ -162,7 +166,7 @@ internal fun ColumnScope.ToolbarAround(
     }
     val (barUp, leaving) = barLeaving(gone, position)
     // Overlays keep clear of the islands along the top as they do of a floating bar.
-    val readingCover = PaddingValues(top = ISLAND_MARGIN + barMetrics(look.size).thickness)
+    val readingCover = PaddingValues(top = ISLAND_MARGIN + barMetrics(look.scale).thickness)
     // Overlays keep clear of the strip too where it lies over the canvas.
     val stripCover = with(LocalDensity.current) { stripPx.toFloat().toDp() }
     SideEffect {
@@ -219,7 +223,7 @@ internal fun ColumnScope.ToolbarAround(
                     }
                 }
             }
-            if (own) ToolbarLandingMark(move, look.size) { move.strip }
+            if (own) ToolbarLandingMark(move, look.scale) { move.strip }
         }
     }
 }
@@ -254,7 +258,7 @@ internal fun SplitToolbar(
                     if (reading) TouchSink()
                 }
             }
-            ToolbarLandingMark(move, look.size) { split.stripBeside(it) }
+            ToolbarLandingMark(move, look.scale) { split.stripBeside(it) }
         }
     }
 }
@@ -328,7 +332,7 @@ private fun edgeCover(position: ToolbarPosition, depth: Dp, strip: Dp): PaddingV
 }
 
 /** Where a bar on [position] sits in its pane. */
-private fun edgeOf(position: ToolbarPosition): Alignment = when (position) {
+internal fun edgeOf(position: ToolbarPosition): Alignment = when (position) {
     ToolbarPosition.TOP -> Alignment.TopCenter
     ToolbarPosition.BOTTOM -> Alignment.BottomCenter
     ToolbarPosition.LEFT -> AbsoluteAlignment.CenterLeft
@@ -399,10 +403,10 @@ internal val LocalToolbarMove = staticCompositionLocalOf<ToolbarMove?> { null }
  * floating. [stripAt] is how tall the strip row is beside a bar docked on an edge.
  */
 @Composable
-private fun BoxScope.ToolbarLandingMark(move: ToolbarMove, size: ToolbarSize, stripAt: (ToolbarPosition) -> Int) {
+private fun BoxScope.ToolbarLandingMark(move: ToolbarMove, scale: Int, stripAt: (ToolbarPosition) -> Int) {
     val landing = move.landing ?: return
     val accent = LocalPalette.current.accent.toComposeColor()
-    val thickness = barMetrics(size).thickness
+    val thickness = barMetrics(scale).thickness
     val vertical = landing.position.vertical
     val length = with(LocalDensity.current) { move.hug.toDp() }
     val shape = if (landing.floating) MaterialTheme.shapes.large else RectangleShape
@@ -421,19 +425,21 @@ private fun BoxScope.ToolbarLandingMark(move: ToolbarMove, size: ToolbarSize, st
 @Composable
 internal fun Modifier.barPill(): Modifier {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.large
+    val look = LocalAppTheme.current
+    val shape = if (look.pill) CircleShape else MaterialTheme.shapes.large
     if (com.atlasnotes.ui.glass.glassHere()) return glass(shape).clip(shape)
-    return shadow(6.dp, shape).clip(shape).background(palette.panel.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
+    return shadow(6.dp, shape).clip(shape).background(palette.panel.toComposeColor()).edge(palette.border.toComposeColor(), shape)
 }
 
 /** Light docks white strips beside white pages, so a hairline on the strip's [side] facing them keeps the two apart. */
 @Composable
 internal fun Modifier.dockedEdge(side: ToolbarPosition): Modifier {
     val palette = LocalPalette.current
-    if (palette.isDark) return this
+    val look = LocalAppTheme.current
+    if (look.edge == 0f) return this
     val line = palette.border.toComposeColor()
     return drawBehind {
-        val w = 1.dp.toPx()
+        val w = look.edge.dp.toPx()
         when (side) {
             ToolbarPosition.TOP -> drawRect(line, Offset.Zero, Size(size.width, w))
             ToolbarPosition.BOTTOM -> drawRect(line, Offset(0f, size.height - w), Size(size.width, w))
@@ -502,7 +508,7 @@ internal fun ToolbarFrame(
     content: @Composable () -> Unit,
 ) {
     val look = LocalToolbarLook.current
-    val bar = barMetrics(look.size).copy(vertical = look.position.vertical)
+    val bar = barMetrics(look.scale).copy(vertical = look.position.vertical)
     val palette = LocalPalette.current
     // Docked, the strip fills its edge; floating, a pill only as long as its tools, up to that edge.
     val inner = when (look.position) {

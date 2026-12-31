@@ -2,10 +2,10 @@ package com.atlasnotes.ui.theme
 
 import com.atlasnotes.core.model.AudioLook
 import com.atlasnotes.core.model.Rgba
-import com.atlasnotes.settings.Preferences
+import com.atlasnotes.settings.AppTheme
 import kotlin.math.abs
 
-/** The design tokens for one appearance (spec 11 §1), built from a Material 3 scheme. */
+/** The design tokens for one appearance (spec 11 §1), built from a theme by [themedPalette]. */
 data class Palette(
     val bg: Rgba,
     val panel: Rgba,
@@ -20,8 +20,13 @@ data class Palette(
     val menuBg: Rgba,
     val isDark: Boolean,
     val materialColors: MaterialColors,
+    /** A theme's ruling for pages and boards without a colour of their own for it; null leaves the built-in grey. */
+    val rule: Rgba? = null,
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
+
+    /** Lettering that stands out from [textDim]: the text colour, never the accent (owner, 27 dic 2026). */
+    val accentText: Rgba get() = text
 
     val onAccent: Rgba get() = materialColors.onPrimary
     /** A chosen thing: dark sets it on its tonal container, light fills it with the accent itself. */
@@ -42,101 +47,7 @@ data class Palette(
 
     companion object {
         /** Stands in wherever no theme is provided yet (and in tests). */
-        val DEFAULT: Palette by lazy { materialDark(MaterialColors.seeded(Preferences.DEFAULT_MATERIAL_ACCENT, dark = true)) }
-
-        /** Build the full chrome from a Material 3 scheme's tonal surfaces. */
-        fun material(appearance: String, m: MaterialColors): Palette = when (appearance) {
-            "light" -> materialLight(m)
-            "oled" -> materialOled(m)
-            else -> materialDark(m)
-        }
-
-        /** Clean white: bars, menus and paper are white over a near-white desk, edged by hairlines, not grey fills. */
-        fun materialLight(m: MaterialColors): Palette = Palette(
-            bg = m.surfaceContainer,
-            panel = m.surfaceContainerLowest,
-            paper = m.surfaceContainerLowest,
-            paperBorder = ColorMath.mix(m.outlineVariant, m.surfaceContainerLowest, 0.2),
-            accent = m.primary,
-            // Near outlineVariant, so a white chip or field still shows its edge on the grey desk.
-            border = ColorMath.mix(m.outlineVariant, m.surfaceContainerHighest, 0.3),
-            text = m.onSurface,
-            textDim = ColorMath.mix(m.onSurfaceVariant, m.outline, 0.5),
-            surface = m.surfaceContainerLowest,
-            surfaceHi = m.surfaceContainerHigh,
-            menuBg = m.surfaceContainerLowest,
-            isDark = false,
-            materialColors = m,
-        )
-
-        fun materialDark(m: MaterialColors): Palette = Palette(
-            bg = m.surfaceContainerLowest,
-            panel = m.surface,
-            paper = m.surfaceContainerLow,
-            paperBorder = m.outlineVariant,
-            accent = m.primary,
-            // Raw outlineVariant reads too hard against the chrome; sink it a third of the way in.
-            border = ColorMath.mix(m.outlineVariant, m.surfaceContainerLowest, 0.35),
-            text = m.onSurface,
-            textDim = m.onSurfaceVariant,
-            surface = m.surfaceContainerHigh,
-            surfaceHi = m.surfaceContainerHighest,
-            menuBg = m.surfaceContainerLow,
-            isDark = true,
-            materialColors = m,
-        )
-
-        /** Material OLED: the big surfaces drop to pure black, small lifts step down one slot. */
-        fun materialOled(m: MaterialColors): Palette {
-            val black = hex(0x000000)
-            return materialDark(m).copy(
-                bg = black,
-                panel = black,
-                paper = black,
-                menuBg = black,
-                surface = m.surfaceContainerLow,
-                surfaceHi = m.surfaceContainer,
-            )
-        }
-
-        val FOCUS_ACCENT = hex(0x3c69d8)
-        val FOCUS_SURFACE = hex(0x181c24)
-
-        fun focus(appearance: String, scheme: MaterialColors, useFocusAccent: Boolean): Palette {
-            if (appearance == "oled") return materialOled(scheme)
-            val dark = appearance == "dark"
-            val desk = hex(if (dark) 0x181c24 else 0xedf0f4)
-            val surface = hex(if (dark) 0x232933 else 0xffffff)
-            val raised = hex(if (dark) 0x2b323e else 0xf5f6f8)
-            val ink = hex(if (dark) 0xe7eaf0 else 0x202733)
-            val muted = hex(if (dark) 0xa0a9ba else 0x5c6879)
-            val line = hex(if (dark) 0x39414e else 0xe4e8ee)
-            val colors = scheme.copy(
-                primary = if (useFocusAccent && dark) hex(0x9bb6ff) else if (useFocusAccent) FOCUS_ACCENT else scheme.primary,
-                onPrimary = if (useFocusAccent) hex(if (dark) 0x17223c else 0xffffff) else scheme.onPrimary,
-                primaryContainer = if (useFocusAccent) hex(if (dark) 0x34466c else 0xe9efff) else scheme.primaryContainer,
-                onPrimaryContainer = if (useFocusAccent) hex(if (dark) 0xd4e1ff else 0x204baf) else scheme.onPrimaryContainer,
-                background = desk,
-                onBackground = ink,
-                surface = desk,
-                onSurface = ink,
-                surfaceVariant = raised,
-                onSurfaceVariant = muted,
-                surfaceContainerLowest = surface,
-                surfaceContainerLow = surface,
-                surfaceContainer = raised,
-                surfaceContainerHigh = raised,
-                surfaceContainerHighest = raised,
-                outlineVariant = line,
-            )
-            return material(appearance, colors).copy(
-                bg = desk, panel = surface, border = line, text = ink, textDim = muted,
-                surface = surface, surfaceHi = raised, menuBg = surface,
-            )
-        }
-
-        private fun hex(rgb: Int): Rgba =
-            Rgba((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF, 255)
+        val DEFAULT: Palette by lazy { themedPalette(AppTheme.PREDETERMINADO, "dark") }
     }
 }
 

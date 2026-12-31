@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -205,7 +206,7 @@ private fun Action(icon: ImageVector, title: String, about: String, onClick: () 
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.medium)
+            .edge(palette.border.toComposeColor(), MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

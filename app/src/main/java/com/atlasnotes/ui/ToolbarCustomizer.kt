@@ -47,6 +47,7 @@ import com.atlasnotes.core.tools.ToolbarLayout
 import com.atlasnotes.core.tools.ToolbarSection
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /**
@@ -105,7 +106,7 @@ fun ToolbarCustomizerBody(
                 if (section.entries.isEmpty()) {
                     Text(
                         stringResource(R.string.drop_here),
-                        color = (if (dragging && dropTarget == sec to 0) palette.accent else palette.textDim).toComposeColor(),
+                        color = (if (dragging && dropTarget == sec to 0) palette.accentText else palette.textDim).toComposeColor(),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     )
@@ -334,7 +335,7 @@ private fun ChipFace(item: ToolbarItem, visible: Boolean, modifier: Modifier = M
             .alpha(if (!visible) 0.4f else 1f)
             .clip(MaterialTheme.shapes.small)
             .background(palette.surface.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
+            .edge(palette.border.toComposeColor(), MaterialTheme.shapes.small)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -359,7 +360,7 @@ fun ToolbarDragGhost(item: ToolbarItem) {
     ) {
         Icon(itemIcon(item), null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
-        Text(stringResource(item.labelRes), color = palette.accent.toComposeColor(), fontSize = 12.sp)
+        Text(stringResource(item.labelRes), color = palette.accentText.toComposeColor(), fontSize = 12.sp)
     }
 }
 
@@ -416,7 +417,7 @@ private fun AddSectionChip(onClick: () -> Unit) {
     ) {
         Icon(AtlasNotesIcons.plus, stringResource(R.string.add_section), tint = palette.accent.toComposeColor(), modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
-        Text(stringResource(R.string.add_section), color = palette.accent.toComposeColor(), fontSize = 12.sp)
+        Text(stringResource(R.string.add_section), color = palette.accentText.toComposeColor(), fontSize = 12.sp)
     }
 }
 

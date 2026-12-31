@@ -221,7 +221,9 @@ interface SelectionMenuHost : SwatchHost {
     fun closeFormula() {}
 
     val formulaDarkPaper: Boolean get() = false
-    fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String? = null): Boolean = false
+    /** Whether the ink read can give way to its formula. */
+    val formulaReplaces: Boolean get() = false
+    fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String? = null, replace: Boolean = false): Boolean = false
 
     /** Whether the selection is a sum or the like that [calculateSelection] can try. */
     fun canCalculate(): Boolean

@@ -85,7 +85,12 @@ import com.atlasnotes.core.util.DocumentKind
 import com.atlasnotes.settings.ExplorerSortKey
 import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.theme.titleWeight
+import com.atlasnotes.ui.theme.LocalTitleFont
+import com.atlasnotes.ui.theme.panelShape
+import com.atlasnotes.ui.theme.controlShape
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,8 +111,12 @@ private sealed interface LibraryView {
     data class Folder(val entry: BrowseEntry, val docId: String) : LibraryView
 }
 
-/** The logo mark's fixed blue (`.mark` in the prototype), the same in light and dark. */
-private val MARK_BLUE = Color(0xFF3C69D8)
+/** The mark's tile: the accent of the theme in use. */
+@Composable
+internal fun markColor(): Color = LocalPalette.current.accent.toComposeColor()
+
+@Composable
+internal fun markInk(): Color = LocalPalette.current.onAccent.toComposeColor()
 
 private val TOP_BAR_HEIGHT = 68.dp
 private val SIDEBAR_WIDTH = 220.dp
@@ -645,10 +654,10 @@ private fun TopBar(onSettings: () -> Unit, onNewBoard: () -> Unit, onNewNote: ()
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(MARK_BLUE), contentAlignment = Alignment.Center) {
-            Icon(FocusIcons.logo, null, tint = Color.White, modifier = Modifier.size(23.dp))
+        Box(Modifier.size(35.dp).clip(controlShape(11)).background(markColor()), contentAlignment = Alignment.Center) {
+            Icon(FocusIcons.logo, null, tint = markInk(), modifier = Modifier.size(23.dp))
         }
-        Text(stringResource(R.string.app_name), color = palette.text.toComposeColor(), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.035).em)
+        Text(stringResource(R.string.app_name), color = palette.text.toComposeColor(), fontSize = 20.sp, fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.ExtraBold), letterSpacing = (-0.035).em)
         Spacer(Modifier.weight(1f))
         FocusButton(FocusIcons.settings, stringResource(R.string.settings), outlined = true, onClick = onSettings)
         var menu by remember { mutableStateOf(false) }
@@ -685,7 +694,7 @@ internal fun FocusButton(
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = controlShape(12)
     val fg = when {
         primary -> palette.onAccent
         active -> palette.accent
@@ -700,7 +709,7 @@ internal fun FocusButton(
                 when {
                     primary -> Modifier.background(palette.accent.toComposeColor())
                     active -> Modifier.background(palette.materialColors.primaryContainer.toComposeColor())
-                    outlined -> Modifier.background(palette.surface.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
+                    outlined -> Modifier.background(palette.surface.toComposeColor()).edge(palette.border.toComposeColor(), shape)
                     else -> Modifier
                 },
             )
@@ -759,7 +768,7 @@ private fun Sidebar(
         SideRow(FocusIcons.trash, stringResource(R.string.trash), false, count = trashCount.takeIf { it > 0 }, onClick = onTrash)
         Column(
             Modifier.padding(vertical = 25.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp)).background(palette.surfaceHi.toComposeColor()).padding(13.dp),
+                .clip(panelShape(14)).background(palette.surfaceHi.toComposeColor()).padding(13.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(FocusIcons.shield, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
@@ -793,7 +802,7 @@ private fun SideFolder(
         Row(Modifier.padding(start = (depth.coerceAtMost(5) * 12).dp), verticalAlignment = Alignment.CenterVertically) {
             SideRow(FocusIcons.folder, folder.name, uri == activeUri, Modifier.weight(1f), onLongClick = { menu = true }, iconTint = folder.color?.let { codeTint(it, palette) }) { onFolder(folder) }
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onToggle(uri) },
+                Modifier.size(44.dp).clip(controlShape(12)).clickable(role = Role.Button) { onToggle(uri) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -838,7 +847,7 @@ internal fun SideRow(
     val fg = (if (active) palette.accent else palette.text).toComposeColor()
     Row(
         modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(controlShape(12))
             .focusSelection(active)
             .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .semantics { selected = active }
@@ -847,7 +856,7 @@ internal fun SideRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, tint = iconTint ?: fg, modifier = Modifier.size(20.dp))
-        Text(text, color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(text, color = palette.accentText.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (count != null) Text(count.toString(), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
     }
 }
@@ -952,7 +961,7 @@ private fun LibraryBody(
                     Column(Modifier.weight(1f)) {
                         MiniLabel(stringResource(R.string.focus_study_space))
                         Spacer(Modifier.height(4.dp))
-                        Text(stringResource(R.string.focus_library), color = palette.text.toComposeColor(), fontSize = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.04).em)
+                        Text(stringResource(R.string.focus_library), color = palette.text.toComposeColor(), fontSize = 33.sp, fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.Bold), letterSpacing = (-0.04).em)
                     }
                     if (!compact) SearchField(query, onQuery, Modifier.width(264.dp))
                 }
@@ -1027,10 +1036,10 @@ private val CARD_FADE_OUT: androidx.compose.animation.core.FiniteAnimationSpec<F
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(13.dp)
+    val shape = controlShape(13)
     Row(
         modifier.widthIn(min = 180.dp).heightIn(min = 44.dp).clip(shape)
-            .background(palette.surface.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
+            .background(palette.surface.toComposeColor()).edge(palette.border.toComposeColor(), shape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -1056,7 +1065,7 @@ private fun SectionHead(title: String, icon: ImageVector, action: String, onActi
 private fun SectionTitle(title: String, modifier: Modifier) {
     Text(
         title, modifier, color = LocalPalette.current.text.toComposeColor(),
-        fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        fontSize = 19.sp, fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.Bold), letterSpacing = (-0.02).em, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -1107,12 +1116,12 @@ private fun FolderGrid(editor: Editor, root: String, folders: List<BrowseEntry>,
                                 value = withContext(Dispatchers.IO) { editor.folderItemCount(root, f) }
                             }
                             val picked = actions.isSelected(f)
-                            val shape = RoundedCornerShape(17.dp)
+                            val shape = panelShape(17)
                             Box(Modifier.weight(1f)) {
                                 Column(
                                     Modifier.fillMaxWidth().clip(shape)
                                         .background(f.color?.let { codeTint(it, palette).copy(alpha = 0.14f).compositeOver(palette.surface.toComposeColor()) } ?: palette.surface.toComposeColor())
-                                        .border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent.toComposeColor() else f.color?.let { codeTint(it, palette) } ?: palette.border.toComposeColor()), shape)
+                                        .edge((if (picked) palette.accent.toComposeColor() else f.color?.let { codeTint(it, palette) } ?: palette.border.toComposeColor()), shape, picked)
                                         .combinedClickable(role = Role.Button, onLongClick = { actions.toggle(f) }) { if (actions.selecting) actions.toggle(f) else onFolder(f) }
                                         .semantics { selected = picked }
                                         .padding(17.dp),
@@ -1154,14 +1163,14 @@ private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, f: BrowseEntry,
 @Composable
 private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = panelShape(18)
     val favorite = editor.notePins.let { editor.isNotePinned(e.documentUri) }
     val kind = entryKind(e)
     val picked = actions.isSelected(e)
     Box {
         Column(
             Modifier.fillMaxWidth().clip(shape)
-                .background(palette.surface.toComposeColor()).border(if (picked) 2.dp else 1.dp, (if (picked) palette.accent else palette.border).toComposeColor(), shape)
+                .background(palette.surface.toComposeColor()).edge((if (picked) palette.accent else palette.border).toComposeColor(), shape, picked)
                 .combinedClickable(role = Role.Button, onLongClick = { actions.toggle(e) }) { if (actions.selecting) actions.toggle(e) else actions.open(e) }
                 .semantics { selected = picked }
                 .padding(10.dp),
@@ -1182,7 +1191,7 @@ private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
                 }
                 val starLabel = stringResource(if (favorite) R.string.focus_unfavorite else R.string.focus_favorite)
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.size(44.dp).clip(controlShape(12))
                         .then(if (favorite) Modifier.background(palette.materialColors.primaryContainer.toComposeColor()) else Modifier)
                         .clickable(role = Role.Button, onClickLabel = starLabel) { actions.favorite(e) }
                         .semantics { selected = favorite },
@@ -1201,7 +1210,7 @@ private fun BoardCard(editor: Editor, e: BrowseEntry, actions: BoardActions) {
 private fun PickMark(modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     Box(modifier.size(24.dp).clip(CircleShape).background(palette.accent.toComposeColor()), contentAlignment = Alignment.Center) {
-        Icon(FocusIcons.check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(FocusIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -1213,7 +1222,7 @@ private fun BoardPreview(editor: Editor, e: BrowseEntry) {
     val ground = if (palette.isDark) palette.surfaceHi.toComposeColor() else Color(0xFFF9FAFB)
     val dot = if (palette.isDark) palette.border.toComposeColor() else Color(0xFFD5DCE5)
     Box(
-        Modifier.fillMaxWidth().height(145.dp).clip(RoundedCornerShape(12.dp)).background(ground).dotted(dot),
+        Modifier.fillMaxWidth().height(145.dp).clip(panelShape(12)).background(ground).dotted(dot),
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) {
@@ -1230,7 +1239,7 @@ private fun CreateCard(onClick: () -> Unit) {
     val palette = LocalPalette.current
     val line = palette.border.toComposeColor()
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 220.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().heightIn(min = 220.dp).clip(panelShape(18))
             .background(palette.surface.toComposeColor())
             .drawBehind {
                 val r = 18.dp.toPx()

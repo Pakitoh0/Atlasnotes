@@ -40,6 +40,9 @@ struct Part {
 }
 
 /// Páginas de una nota: más que esto es un error de la tablet.
+/// Fórmulas que se ofrecen a la vez y correcciones rechazadas que se recuerdan.
+const MAX_FORMULAS: usize = 400;
+const MAX_REFUSED: usize = 16;
 const MAX_PAGES: u64 = 100_000;
 /// Memoria para las páginas guardadas, en base64: al pasarse se olvidan las más antiguas.
 const PAGE_BUDGET: usize = 256 << 20;
@@ -72,6 +75,12 @@ pub(super) struct Board {
     page_count: Option<u32>,
     /// `"note"` o `"board"`; una app antigua no lo dice.
     doc: Option<&'static str>,
+    /// La tablet sabe poner fórmulas escritas en el PC.
+    pub(super) math: bool,
+    /// Las fórmulas que se pueden corregir desde el PC; `None` si la tablet no sabe de esto.
+    pub(super) formulas: Option<Vec<Value>>,
+    /// Las últimas correcciones que la tablet no aplicó: `[número, motivo]`, y si había cambiado, su versión y LaTeX de ahora.
+    refused: Vec<Value>,
 }
 
 /// One validated tablet message; nothing is applied until all of it parses.
@@ -89,6 +98,9 @@ pub(super) struct Delta {
     pdf: Option<bool>,
     page_count: Option<u32>,
     doc: Option<&'static str>,
+    math: Option<bool>,
+    formulas: Option<Vec<Value>>,
+    refused: Option<Vec<Value>>,
 }
 
 /// `[l, t, r, b]` con números finitos razonables y área no vacía.
@@ -102,6 +114,17 @@ fn rect(v: &Value) -> Option<[f64; 4]> {
         *slot = n.as_f64().filter(|x| x.is_finite() && x.abs() <= 1e8)?;
     }
     (out[2] > out[0] && out[3] > out[1]).then_some(out)
+}
+
+/// `[id, versión, izquierda, arriba, derecha, abajo, latex]`.
+fn formula(v: &Value) -> bool {
+    v.as_array().is_some_and(|a| {
+        a.len() == 7
+            && a[0].is_u64()
+            && a[1].is_u64()
+            && rect(&json!(a[2..6])).is_some()
+            && a[6].as_str().is_some_and(|t| !t.is_empty() && t.encode_utf16().count() <= super::MAX_TEXT)
+    })
 }
 
 fn part(v: &Value) -> Option<Part> {
@@ -204,6 +227,16 @@ impl Delta {
             Some("board") => Some("board"),
             _ => None,
         };
+        // La tablet acepta fórmulas del PC; una APK antigua no lo dice y la web no las ofrece.
+        d.math = obj.get("math").and_then(Value::as_bool);
+        // Una lista rara no cierra la sesión: solo se ofrecen las fórmulas que se entienden.
+        d.formulas = obj.get("formulas").and_then(Value::as_array).map(|all| {
+            all.iter().filter(|v| formula(v)).take(MAX_FORMULAS).cloned().collect()
+        });
+        d.refused = obj.get("refused").and_then(Value::as_array).map(|all| {
+            let known = |v: &&Value| v.as_array().is_some_and(|a| a.len() >= 2 && a[0].is_u64() && a[1].is_string() && (a.len() == 2 || a.len() == 4 && a[2].is_u64() && a[3].is_string()));
+            all.iter().filter(known).take(MAX_REFUSED).cloned().collect()
+        });
         if let Some(add) = obj.get("add") {
             for item in add.as_array().ok_or("add inválido")? {
                 d.add.push(stroke(item).ok_or("trazo inválido")?);
@@ -219,7 +252,10 @@ impl Delta {
             && d.bg.is_none()
             && d.pdf.is_none()
             && d.page_count.is_none()
-            && d.doc.is_none();
+            && d.doc.is_none()
+            && d.math.is_none()
+            && d.formulas.is_none()
+            && d.refused.is_none();
         Ok((!empty).then_some(d))
     }
 }
@@ -245,6 +281,9 @@ impl Board {
     pub(super) fn disconnect(&mut self) {
         *self = Self {
             edit: self.edit,
+            // Es la misma app la que vuelve: lo que se envíe durante el corte espera en la cola.
+            math: self.math,
+            formulas: self.formulas.as_ref().map(|_| Vec::new()),
             ..Self::default()
         };
     }
@@ -296,6 +335,15 @@ impl Board {
         }
         if d.doc.is_some() {
             self.doc = d.doc;
+        }
+        if let Some(formulas) = d.formulas {
+            self.formulas = Some(formulas);
+        }
+        if let Some(refused) = d.refused {
+            self.refused = refused;
+        }
+        if let Some(math) = d.math {
+            self.math = math;
         }
         if let Some(n) = d.page_count {
             self.page_count = Some(n);
@@ -400,6 +448,15 @@ impl Board {
         }
         if let Some(doc) = self.doc {
             view["doc"] = json!(doc);
+        }
+        if self.math {
+            view["math"] = json!(true);
+        }
+        if let Some(formulas) = &self.formulas {
+            view["formulas"] = json!(formulas);
+        }
+        if !self.refused.is_empty() {
+            view["refused"] = json!(self.refused);
         }
         if !self.pages.is_empty() {
             let pages: Vec<Value> =

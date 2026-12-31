@@ -7,7 +7,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.atlasnotes.ui.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.atlasnotes.ui.focusReveal

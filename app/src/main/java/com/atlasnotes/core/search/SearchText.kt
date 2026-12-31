@@ -3,9 +3,15 @@ package com.atlasnotes.core.search
 import com.atlasnotes.core.pdf.PageText
 
 /** What to look for, as typed, and the two toggles. */
-data class SearchQuery(val text: String, val matchCase: Boolean = false, val wholeWords: Boolean = false) {
+data class SearchQuery(
+    val text: String,
+    val matchCase: Boolean = false,
+    val wholeWords: Boolean = false,
+    /** [text] is LaTeX: spaces, braces and other marks that say nothing are looked past, there and in what is searched. */
+    val formula: Boolean = false,
+) {
     /** The query as [SearchText.find] compares it: built like a text, then folded. */
-    internal val pattern: String = SearchText.pattern(text, matchCase)
+    internal val pattern: String = SearchText.pattern(if (formula) SearchText.bare(text) else text, matchCase)
 
     val isEmpty: Boolean get() = pattern.isEmpty()
 }
@@ -58,7 +64,7 @@ class SearchText private constructor(
         var i = 0
         while (i < n) {
             if (SearchFold.fold(text[i], matchCase) == p[0]) {
-                val end = matchAt(i, p, matchCase)
+                val end = matchAt(i, p, matchCase, query.formula)
                 if (end > 0 && (!query.wholeWords || !touchesWord(i, end))) {
                     if (count + 2 > out.size) out = out.copyOf(2 * out.size)
                     out[count++] = i
@@ -73,11 +79,12 @@ class SearchText private constructor(
     }
 
     /** The end of a match of [p] whose first char is at [start], or -1. */
-    private fun matchAt(start: Int, p: String, matchCase: Boolean): Int {
+    private fun matchAt(start: Int, p: String, matchCase: Boolean, formula: Boolean): Int {
         val n = text.length
         var j = start + 1
         var k = 1
         while (k < p.length) {
+            while (formula && j < n) j += idle(text, j).also { if (it == 0) break }
             if (j >= n) return -1
             val f = SearchFold.fold(text[j], matchCase)
             j++
@@ -174,6 +181,23 @@ class SearchText private constructor(
                 i += units
             }
             return b.build()
+        }
+
+        private val IDLE = listOf("\\left", "\\right", "\\displaystyle", "\\limits")
+
+        /** How many chars of LaTeX at [i] change nothing in what it says: spaces, braces, sizes. */
+        private fun idle(s: String, i: Int): Int {
+            val c = s[i]
+            if (c.isWhitespace() || c == '{' || c == '}') return 1
+            if (c != '\\' || i + 1 >= s.length) return 0
+            if (s[i + 1] in ",;:! ") return 2
+            return IDLE.firstOrNull { s.startsWith(it, i) && s.getOrNull(i + it.length)?.isLetter() != true }?.length ?: 0
+        }
+
+        /** [latex] without what [idle] looks past. */
+        internal fun bare(latex: String): String = buildString {
+            var i = 0
+            while (i < latex.length) idle(latex, i).let { if (it == 0) append(latex[i++]) else i += it }
         }
 
         internal fun pattern(query: String, matchCase: Boolean): String {

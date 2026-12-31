@@ -55,6 +55,35 @@ class FlowMathLayoutTest {
     }
 
     @Test
+    fun aMatchInsideADrawnFormulaMarksAllOfIt() {
+        val flow = flowWith(Paragraph(mutableListOf(Run("so ", CharStyle()), Run("v = x^2", CharStyle(math = true)), Run(" end", CharStyle()))))
+        flow.margins = FlowMargins(0.0, 0.0, 0.0, 0.0)
+        val f = layout().layout(flow, listOf(PageBox(400.0, 200.0)), 150)
+        fun rect(from: Int, to: Int) = f.selectionRects(FlowRange(FlowPos(0, from), FlowPos(0, to))).single().second
+        val whole = rect(3, 10)
+        assertTrue(whole.w > 0.0)
+        assertEquals(whole, rect(7, 10))
+        assertEquals(whole, rect(5, 8))
+        assertTrue(rect(10, 12).left >= whole.right)
+    }
+
+    @Test
+    fun aFormulaIsSetAgainWhenAShortcutInItChanges() {
+        val flow = flowWith(mathPara("\\half x"))
+        val l = layout()
+        fun drawn() = paint(flow, l).filter { it.startsWith("drawMath:") }.map { it.substringAfter(':').substringBefore('@') }
+        try {
+            for (body in listOf("\\frac12", "\\tfrac12")) {
+                com.atlasnotes.core.paper.Shortcuts.all = listOf(com.atlasnotes.core.paper.Shortcut("\\half", body))
+                assertEquals(listOf("$body x"), drawn())
+            }
+        } finally {
+            com.atlasnotes.core.paper.Shortcuts.all = emptyList()
+        }
+        assertEquals(listOf("\\half x"), drawn())
+    }
+
+    @Test
     fun aRevealedFormulaIsPaintedAsTheTextItIs() {
         val p = mathPara("a + b")
         val l = layout()

@@ -56,6 +56,7 @@ import com.atlasnotes.R
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.nested
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /*
@@ -200,7 +201,7 @@ internal fun PanelCaption(text: String, modifier: Modifier = Modifier, end: (@Co
 /** The accent figure at a caption's end, such as an edge's percentage. */
 @Composable
 internal fun CaptionValue(text: String) {
-    Text(text, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    Text(text, color = LocalPalette.current.accentText.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
 }
 
 /** A quiet hint at a caption's end. */
@@ -271,7 +272,7 @@ internal fun PanelSegmented(
             .fillMaxWidth()
             .clip(outer)
             .then(
-                if (sunken) Modifier.background(panelColors().well).border(1.dp, palette.border.toComposeColor(), outer)
+                if (sunken) Modifier.background(panelColors().well).edge(palette.border.toComposeColor(), outer)
                 else Modifier.background(panelColors().card),
             )
             .padding(3.dp),
@@ -444,7 +445,7 @@ internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn
             .height(44.dp)
             .clip(shape)
             .background(panelColors().well)
-            .border(1.dp, palette.border.toComposeColor(), shape),
+            .edge(palette.border.toComposeColor(), shape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val out = stringResource(R.string.zoom_out)

@@ -40,7 +40,7 @@ en una sola biblioteca, y todo se queda en tu tablet: la app no pide permiso de 
 
 - **Tres plumas**: pluma de ave, estilográfica y bolígrafo, con trazo continuo, discontinuo o punteado y
   estabilizado opcional.
-- **Subrayador** que, en un PDF, puede ajustarse al texto. También hay caligrafía, regla y puntero láser.
+- **Subrayador** que, en un PDF, puede ajustarse al texto. También hay regla y puntero láser.
 - **Cuadernos** con más de 20 tipos de papel (rayado, cuadrícula, puntos, Cornell, pentagrama...) y 16
   portadas.
 - **Pizarra infinita** con pósits, tablas, figuras, vistas guardadas y conectores que siguen a los objetos.
@@ -57,7 +57,16 @@ en una sola biblioteca, y todo se queda en tu tablet: la app no pide permiso de 
 - **Audio**: graba la clase mientras escribes. La tinta queda vinculada a la grabación.
 - **Repaso con cinta**: tapa lo que quieras memorizar y destápalo de uno en uno.
 - **Calcular**: selecciona una operación con el lazo y la app escribe el resultado.
-- **Texto y fórmulas**: en la pizarra, convierte una línea manuscrita en texto o una fórmula en LaTeX.
+- **Texto y fórmulas**: convierte una fórmula manuscrita en LaTeX o, en la pizarra, una línea en texto.
+
+### Personalizar
+
+- **Ocho temas**: Predeterminado, Focus, Nórdico, Terminal, Plano, Teorema, Estudio y Manuscrito. Cada uno
+  cambia los colores, las formas y el sitio de la barra, en claro y en oscuro.
+- **15 añadidos** que cada tema activa y tú puedes poner o quitar en Ajustes: maquetar la nota, tablas que se
+  calculan, comprobar los pasos de un desarrollo, reacciones químicas, bloques de código, regla a escala,
+  probar bocetos de pantallas y llevar el documento a LaTeX, entre otros.
+- **Barra a tu medida**: en cualquiera de los cuatro bordes y del 70 al 120 % de tamaño.
 
 ### Organizar y compartir
 
@@ -69,8 +78,7 @@ en una sola biblioteca, y todo se queda en tu tablet: la app no pide permiso de 
 - **Exportar** a PDF, PNG o JPEG, la nota entera o un rango de páginas. Las pizarras también salen en
   páginas A4 para imprimir.
 
-La interfaz está en español e inglés, y en parte en chino simplificado. Tiene tema claro y oscuro, y la barra
-de herramientas se coloca en cualquiera de los cuatro bordes.
+La interfaz está en español e inglés, y en parte en chino simplificado. Tiene modo claro y oscuro.
 
 <details>
 <summary><strong>Qué necesita el reconocimiento de texto y fórmulas</strong></summary>

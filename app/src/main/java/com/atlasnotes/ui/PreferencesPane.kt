@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
+import kotlin.math.roundToInt
 import com.atlasnotes.core.model.Orientation
 import com.atlasnotes.core.model.PageSize
 import com.atlasnotes.core.model.Rgba
@@ -86,15 +87,17 @@ import com.atlasnotes.core.tools.ToolbarItem
 import com.atlasnotes.core.tools.ToolbarLayout
 import com.atlasnotes.core.util.NameTemplate
 import com.atlasnotes.settings.Preferences
-import com.atlasnotes.settings.MaterialStyle
 import com.atlasnotes.settings.CornerStyle
 import com.atlasnotes.settings.ToolbarPosition
-import com.atlasnotes.settings.ToolbarSize
-import com.atlasnotes.settings.MaterialColourMode
+import com.atlasnotes.settings.ToolbarLook
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.theme.titleWeight
+import com.atlasnotes.ui.theme.LocalTitleFont
+import com.atlasnotes.ui.theme.panelShape
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.nested
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
@@ -219,7 +222,7 @@ fun PreferencesPane(
             foot = {
                 ConfirmButtons(stringResource(R.string.reset), { confirmReset = false }, ButtonKind.DESTROY) {
                     confirmReset = false
-                    update(Preferences())
+                    update(Preferences(themesSeen = true))
                 }
             },
         )
@@ -248,13 +251,13 @@ fun PreferencesPane(
     @Composable
     fun PrefCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
         if (if (only != null) title != only else PREF_GROUPS.indexOf(title) >= cardsShown) return
-        val shape = RoundedCornerShape(18.dp)
+        val shape = panelShape(18)
         Column(
             Modifier.fillMaxWidth()
                 .onGloballyPositioned { val y = it.positionInParent().y.toInt(); if (anchors[title] != y) anchors[title] = y }
                 .clip(shape)
                 .background(palette.surface.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -271,16 +274,16 @@ fun PreferencesPane(
     ) {
     Column(Modifier.fillMaxSize()) {
         if (only != null) {
-            Text(stringResource(only), color = palette.text.toComposeColor(), fontSize = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.04).em)
+            Text(stringResource(only), color = palette.text.toComposeColor(), fontSize = 33.sp, fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.Bold), letterSpacing = (-0.04).em)
             Spacer(Modifier.height(20.dp))
         } else {
             // Leading button inline with the title, at a constant row height so toggling the sidebar never
             // shifts the settings below: a back arrow to Home on compact, else a hamburger when hidden.
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(panelShape(16))
                     .background(palette.surface.toComposeColor())
-                    .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(16.dp))
+                    .edge(palette.border.toComposeColor(), panelShape(16))
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -333,28 +336,17 @@ fun PreferencesPane(
                     FieldLabel(stringResource(R.string.pref_language))
                     LanguageChips()
                 }
+                FieldLabel(stringResource(R.string.themes))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Chip(stringResource(R.string.themes_choose), false) { editor.choosingTheme = true }
+                    Text(stringResource(prefs.theme.label), color = palette.textDim.toComposeColor(), fontSize = 13.sp)
+                }
                 FieldLabel(stringResource(R.string.pref_ui_theme))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(stringResource(R.string.theme_system), prefs.uiAppearance == "system") { update(prefs.copy(uiAppearance = "system")) }
                     Chip(stringResource(R.string.theme_dark), prefs.uiAppearance == "dark") { update(prefs.copy(uiAppearance = "dark")) }
                     Chip(stringResource(R.string.theme_light), prefs.uiAppearance == "light") { update(prefs.copy(uiAppearance = "light")) }
                     Chip(stringResource(R.string.theme_oled), prefs.uiAppearance == "oled") { update(prefs.copy(uiAppearance = "oled")) }
-                }
-                val systemColours = prefs.materialMode == MaterialColourMode.SYSTEM
-                FieldLabel(stringResource(R.string.material_tone))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip(stringResource(R.string.material_system_colours), systemColours) {
-                        update(prefs.copy(materialMode = MaterialColourMode.SYSTEM))
-                    }
-                    Chip(stringResource(R.string.material_custom), !systemColours) {
-                        update(prefs.copy(materialMode = MaterialColourMode.CUSTOM))
-                    }
-                }
-                if (!systemColours) {
-                    MaterialColourPicker(prefs, ::update)
-                    CustomMaterialControls(prefs, ::update)
-                } else if (Build.VERSION.SDK_INT < 31) {
-                    Text(stringResource(R.string.material_system_fallback), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
                 }
                 FieldLabel(stringResource(R.string.pref_corners))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -363,6 +355,7 @@ fun PreferencesPane(
                     }
                 }
             }
+            PrefCard(R.string.addons) { AddonsList(prefs, prefs.theme) { updateHome(it) } }
             PrefCard(R.string.pref_input) {
                 CheckRow(stringResource(R.string.pref_finger_draws), prefs.fingerDraws) { update(prefs.copy(fingerDraws = it)) }
                 CheckRow(stringResource(R.string.pref_scroll_momentum), prefs.scrollMomentum) { update(prefs.copy(scrollMomentum = it)) }
@@ -544,7 +537,7 @@ fun PreferencesPane(
                         editor.colorNames.entries.sortedBy { it.value.lowercase() }.forEach { (c, name) ->
                             Row(
                                 Modifier.clip(MaterialTheme.shapes.small).background(palette.surface.toComposeColor())
-                                    .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
+                                    .edge(palette.border.toComposeColor(), MaterialTheme.shapes.small)
                                     .clickable { namingColor = c }.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -568,11 +561,12 @@ fun PreferencesPane(
             }
             PrefCard(R.string.pref_toolbar) {
                 // The look, like the swatch count below, is one setting for both bars.
-                val look = prefs.toolbarLook
+                val look = prefs.barLook
+                fun place(to: ToolbarLook) = updateHome(prefs.copy(toolbarLook = to, toolbarPlaced = true))
                 FieldLabel(stringResource(R.string.pref_toolbar_style))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip(stringResource(R.string.toolbar_docked), !look.floating) { updateHome(prefs.copy(toolbarLook = look.copy(floating = false))) }
-                    Chip(stringResource(R.string.toolbar_floating), look.floating) { updateHome(prefs.copy(toolbarLook = look.copy(floating = true))) }
+                    Chip(stringResource(R.string.toolbar_docked), !look.floating) { place(look.copy(floating = false)) }
+                    Chip(stringResource(R.string.toolbar_floating), look.floating) { place(look.copy(floating = true)) }
                 }
                 FieldLabel(stringResource(R.string.pref_toolbar_position))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -582,19 +576,30 @@ fun PreferencesPane(
                         ToolbarPosition.LEFT to R.string.edge_left,
                         ToolbarPosition.RIGHT to R.string.edge_right,
                     )) {
-                        Chip(stringResource(label), look.position == position) { updateHome(prefs.copy(toolbarLook = look.copy(position = position))) }
+                        Chip(stringResource(label), look.position == position) { place(look.copy(position = position)) }
                     }
                 }
-                FieldLabel(stringResource(R.string.pref_toolbar_size))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((size, label) in listOf(
-                        ToolbarSize.COMPACT to R.string.toolbar_size_compact,
-                        ToolbarSize.REGULAR to R.string.toolbar_size_regular,
-                        ToolbarSize.COMFORTABLE to R.string.toolbar_size_comfortable,
-                    )) {
-                        Chip(stringResource(label), look.size == size) { updateHome(prefs.copy(toolbarLook = look.copy(size = size))) }
+                val scale = look.scale
+                fun resize(to: Int) = updateHome(prefs.copy(toolbarLook = prefs.toolbarLook.copy(scale = to.coerceIn(ToolbarLook.SCALE_MIN, ToolbarLook.SCALE_MAX))))
+                val sizeLabel = stringResource(R.string.pref_toolbar_size)
+                val percent = stringResource(R.string.toolbar_size_percent, scale)
+                FieldLabel("$sizeLabel: $percent")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { resize(scale - ToolbarLook.SCALE_STEP) }, enabled = scale > ToolbarLook.SCALE_MIN) {
+                        Icon(AtlasNotesIcons.minus, stringResource(R.string.decrease), Modifier.size(18.dp))
+                    }
+                    Slider(
+                        value = scale.toFloat(),
+                        onValueChange = { v -> (v / ToolbarLook.SCALE_STEP).roundToInt().times(ToolbarLook.SCALE_STEP).let { if (it != scale) resize(it) } },
+                        valueRange = ToolbarLook.SCALE_MIN.toFloat()..ToolbarLook.SCALE_MAX.toFloat(),
+                        steps = (ToolbarLook.SCALE_MAX - ToolbarLook.SCALE_MIN) / ToolbarLook.SCALE_STEP - 1,
+                        modifier = Modifier.width(280.dp).semantics { contentDescription = sizeLabel; stateDescription = percent },
+                    )
+                    IconButton(onClick = { resize(scale + ToolbarLook.SCALE_STEP) }, enabled = scale < ToolbarLook.SCALE_MAX) {
+                        Icon(AtlasNotesIcons.plus, stringResource(R.string.increase), Modifier.size(18.dp))
                     }
                 }
+                ToolbarSample(editor, look)
                 FieldLabel(stringResource(R.string.pref_toolbar_colours_n, editor.toolbarColorCount))
                 Slider(
                     value = editor.toolbarColorCount.toFloat(),
@@ -742,7 +747,7 @@ fun PreferencesPane(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, color = LocalPalette.current.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    Text(text, color = LocalPalette.current.text.toComposeColor(), fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.Bold), fontSize = 16.sp)
 }
 
 /** A part inside a group card (e.g. «Página» inside «Notas y páginas»). */
@@ -756,7 +761,7 @@ private fun SubTitle(text: String) {
  * are not shown (owner, AN1-06: the app is for everyday users); their stored values still apply.
  */
 internal val PREF_GROUPS = listOf(
-    R.string.pref_appearance, R.string.pref_input, R.string.pref_notes_pages,
+    R.string.pref_appearance, R.string.addons, R.string.pref_input, R.string.pref_notes_pages,
     R.string.pref_home_explorer, R.string.pref_toolbar, R.string.focus_general,
 )
 
@@ -770,7 +775,7 @@ private fun PrefIndex(groups: List<Int>, current: Int, onPick: (Int) -> Unit) {
             val on = id == current
             Text(
                 stringResource(id),
-                color = (if (on) palette.accent else palette.textDim).toComposeColor(),
+                color = (if (on) palette.accentText else palette.textDim).toComposeColor(),
                 fontSize = 14.sp,
                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 2,
@@ -837,53 +842,6 @@ private fun FieldLabel(text: String) {
     Text(text, color = LocalPalette.current.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CustomMaterialControls(prefs: Preferences, update: (Preferences) -> Unit) {
-    val palette = LocalPalette.current
-    val styles = listOf(
-        MaterialStyle.TONAL_SPOT to R.string.material_style_soft,
-        MaterialStyle.VIBRANT to R.string.material_style_vivid,
-        MaterialStyle.FIDELITY to R.string.material_style_original,
-        MaterialStyle.EXPRESSIVE to R.string.material_style_playful,
-        MaterialStyle.FRUIT_SALAD to R.string.material_style_fresh,
-        MaterialStyle.RAINBOW to R.string.material_style_clean,
-        MaterialStyle.NEUTRAL to R.string.material_style_muted,
-        MaterialStyle.MONOCHROME to R.string.material_style_grayscale,
-    )
-    // The light theme takes the accent as picked, so only a theme that can turn dark offers a style.
-    if (prefs.uiAppearance != "light") {
-        FieldLabel(stringResource(R.string.material_style))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            styles.forEach { (style, label) ->
-                Chip(stringResource(label), prefs.materialStyle == style) {
-                    update(prefs.copy(materialStyle = style))
-                }
-            }
-        }
-        val description = when (prefs.materialStyle) {
-            MaterialStyle.TONAL_SPOT -> R.string.material_style_soft_description
-            MaterialStyle.VIBRANT -> R.string.material_style_vivid_description
-            MaterialStyle.FIDELITY -> R.string.material_style_original_description
-            MaterialStyle.EXPRESSIVE -> R.string.material_style_playful_description
-            MaterialStyle.FRUIT_SALAD -> R.string.material_style_fresh_description
-            MaterialStyle.RAINBOW -> R.string.material_style_clean_description
-            MaterialStyle.NEUTRAL -> R.string.material_style_muted_description
-            MaterialStyle.MONOCHROME -> R.string.material_style_grayscale_description
-        }
-        Text(stringResource(description), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
-    }
-    val percent = Math.round(prefs.materialContrast * 100).toInt()
-    FieldLabel(stringResource(R.string.material_contrast, if (percent > 0) "+$percent%" else "$percent%"))
-    Slider(
-        value = prefs.materialContrast.toFloat(),
-        onValueChange = { update(prefs.copy(materialContrast = Math.round(it * 10) / 10.0)) },
-        valueRange = -1f..1f,
-        steps = 19,
-        modifier = Modifier.width(280.dp),
-    )
-}
-
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -922,7 +880,7 @@ internal fun ColorDot(color: Color, selected: Boolean, enabled: Boolean = true, 
             .padding(4.dp)
             .clip(CircleShape)
             .background(color)
-            .border(1.dp, palette.border.toComposeColor(), CircleShape)
+            .edge(palette.border.toComposeColor(), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
     )
 }
@@ -962,7 +920,7 @@ internal fun ColorPickerDot(
                 .padding(4.dp)
                 .clip(CircleShape)
                 .then(if (custom && current != null) Modifier.background(current.toComposeColor()) else Modifier.background(spectrumBrush))
-                .border(1.dp, palette.border.toComposeColor(), CircleShape)
+                .edge(palette.border.toComposeColor(), CircleShape)
                 .clickable(enabled = enabled) { open = true },
         )
         // A live picker (e.g. the page/ink popup) edits across several taps, so it stays open until a
@@ -999,7 +957,7 @@ internal fun ColorOrNone(
             .height(36.dp)
             .clip(outer)
             .background(palette.bg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), outer)
+            .edge(palette.border.toComposeColor(), outer)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -1039,7 +997,7 @@ internal fun ColorOrNone(
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(18.dp).clip(CircleShape).background(shown.toComposeColor()).border(1.dp, palette.border.toComposeColor(), CircleShape))
+                Box(Modifier.size(18.dp).clip(CircleShape).background(shown.toComposeColor()).edge(palette.border.toComposeColor(), CircleShape))
                 if (on) Icon(AtlasNotesIcons.chevronDown, null, tint = onChosen, modifier = Modifier.size(12.dp))
             }
             // The picker edits live across several taps, so it stays until a tap outside.
@@ -1156,7 +1114,7 @@ private fun OptionDropdown(options: List<Pair<String, String>>, selectedId: Stri
         Box(
             Modifier
                 .clip(MaterialTheme.shapes.small)
-                .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
+                .edge(palette.border.toComposeColor(), MaterialTheme.shapes.small)
                 .clickable(role = Role.DropdownList) { expanded = true }
                 .heightIn(min = 44.dp)
                 .padding(horizontal = 12.dp, vertical = 6.dp),

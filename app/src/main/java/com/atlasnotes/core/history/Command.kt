@@ -490,19 +490,24 @@ class ReplaceImage(
     private val item: ImageItem,
     private val before: Pair<ImageData, Rect>,
     private val after: Pair<ImageData, Rect>,
+    /** The LaTeX it is the picture of afterwards. */
+    private val latex: String? = item.latex,
 ) : Command {
     private val partBefore = item.part
+    private val latexBefore = item.latex
 
     override fun redo() {
         item.image = after.first
         item.rect = after.second
         item.part = null
+        item.latex = latex
     }
 
     override fun undo() {
         item.image = before.first
         item.rect = before.second
         item.part = partBefore
+        item.latex = latexBefore
     }
 
     override fun touched(locate: (CanvasItem) -> Page?) = pagedItems(listOf(item), locate)

@@ -22,7 +22,10 @@ object LiveSettings {
     @Volatile private var value: Settings? = null
 
     /** The current settings, loaded through [repo] the first time anything asks for them. */
-    fun get(repo: SettingsRepository): Settings = value ?: repo.load().also { value = it }
+    fun get(repo: SettingsRepository): Settings = value ?: repo.load().also(::set)
 
-    fun set(settings: Settings) { value = settings }
+    fun set(settings: Settings) {
+        value = settings
+        com.atlasnotes.core.paper.Shortcuts.all = settings.prefs.shortcuts
+    }
 }

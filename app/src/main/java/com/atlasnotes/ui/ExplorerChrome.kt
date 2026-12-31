@@ -68,6 +68,7 @@ import com.atlasnotes.settings.TileSize
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.Palette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -203,7 +204,7 @@ internal fun LayoutSwitcher(layouts: List<ExplorerLayout>, current: ExplorerLayo
     val shape = MaterialTheme.shapes.medium
     Row(
         Modifier.height(40.dp).floatingBacking(lift, shape, palette.surface.toComposeColor(), Color.Transparent)
-            .clip(shape).border(1.dp, palette.border.toComposeColor(), shape),
+            .clip(shape).edge(palette.border.toComposeColor(), shape),
     ) {
         layouts.forEach { l ->
             val on = l == current
@@ -327,7 +328,7 @@ internal fun TileBadge(icon: ImageVector, text: String, modifier: Modifier = Mod
             .height(22.dp)
             .clip(shape)
             .background(palette.bg.withAlpha(if (palette.isDark) 200 else 235).toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), shape)
+            .edge(palette.border.toComposeColor(), shape)
             .padding(start = 6.dp, end = if (text.isEmpty()) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

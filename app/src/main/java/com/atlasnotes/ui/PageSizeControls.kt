@@ -30,6 +30,7 @@ import com.atlasnotes.core.model.PageSize
 import com.atlasnotes.core.model.PageSizeChoice
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** The page size menu: every named size and Custom, after an [unset] choice (picking null) when one is named. */
@@ -44,7 +45,7 @@ internal fun SizeDropdown(size: PageSize?, unset: String? = null, onSelect: (Pag
                 .height(36.dp)
                 .clip(shape)
                 .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .clickable { expanded = true }
                 .padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

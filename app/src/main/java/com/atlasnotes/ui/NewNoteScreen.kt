@@ -141,7 +141,7 @@ import kotlin.math.roundToInt
  * hides them, and no resizing when the keyboard comes and goes, so neither flashes a bar or jumps.
  */
 @Composable
-private fun MatchActivityWindow() {
+internal fun MatchActivityWindow() {
     val view = LocalView.current
     val context = LocalContext.current
     DisposableEffect(view) {
@@ -383,7 +383,7 @@ internal fun NewNoteScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(Modifier.border(2.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(6.dp)).padding(4.dp)) { content() }
-                Text(label, color = if (selected) accent else dim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = if (selected) LocalPalette.current.accentText.toComposeColor() else dim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
 
@@ -667,7 +667,7 @@ internal fun NewNoteScreen(
                 Spacer(Modifier.size(4.dp))
                 Text(
                     label,
-                    color = if (selected) accent else dim,
+                    color = if (selected) LocalPalette.current.accentText.toComposeColor() else dim,
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,

@@ -47,6 +47,7 @@ import com.atlasnotes.core.tools.Tool
 import com.atlasnotes.core.tools.ToolConfig
 import com.atlasnotes.core.tools.ToolConversions
 import com.atlasnotes.core.tools.ToolDefaults
+import com.atlasnotes.ui.theme.panelShape
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.abs
@@ -134,8 +135,8 @@ internal fun PenCarousel(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Unit
             val inkColor = host.inkOf(type.tool)
             Column(
                 // They share the panel's width, so none hides past its edge.
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                    .border(0.5.dp, if (on) palette.border.toComposeColor() else Color.Transparent, RoundedCornerShape(12.dp))
+                Modifier.weight(1f).clip(panelShape(12))
+                    .border(0.5.dp, if (on) palette.border.toComposeColor() else Color.Transparent, panelShape(12))
                     .background(if (on) palette.surfaceHi.toComposeColor() else Color.Transparent)
                     .clickable(role = Role.RadioButton) { if (!on) onPick(host.choosePenType(type)) }
                     .semantics { selected = on }
@@ -246,7 +247,7 @@ internal fun PenTypePicker(host: ToolPopupHost, tool: Tool, onPick: (Tool) -> Un
                         Modifier
                             .weight(1f)
                             .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(panelShape(12))
                             .background((if (on) palette.selectionBackground else palette.surface).toComposeColor())
                             .clickable(role = Role.RadioButton) { if (!on) onPick(host.choosePenType(type)) }
                             .semantics { selected = on }

@@ -50,6 +50,8 @@ internal class DualSession(
     // El fondo (PDF, imágenes, plantilla) va como imagen de lo que se ve, solo con la vista quieta.
     private var backdrop = Long.MIN_VALUE
     private var backdropAt = 0L
+    /** Lo que se edita sin moverse de sitio se junta: escribir no reenvía la página en cada letra. */
+    private val pace = DualPace(EDIT_PAUSE_MS, EDIT_MOST_MS)
     /** Zonas ya enviadas en esta conexión: dónde, a qué ancho de vista y con qué fondo. */
     private class Sent(val area: Rect, val shownW: Double, val backdrop: Long)
     private val sent = ArrayList<Sent>()
@@ -64,6 +66,11 @@ internal class DualSession(
     private val pageSent = HashMap<Int, Long>()
     /** Páginas que se dijeron al PC por última vez (-1: ninguna aún). */
     private var sentPages = -1
+    /** Las fórmulas que el PC puede corregir: hay que volver a mirarlas, cuándo se miraron y lo último que se le dijo. */
+    private var formulasDue = true
+    private var formulasAt = 0L
+    private var sentFormulas: String? = null
+    private var sentRefused: String? = null
     /** Píxeles de la ventana del PC, para pintar el fondo a su medida. */
     @Volatile private var window = intArrayOf(1600, 1000)
     @Volatile private var painting: Future<*>? = null
@@ -91,7 +98,10 @@ internal class DualSession(
         }
     }
 
-    fun changed() { dirty = true }
+    fun changed() {
+        board.edited()
+        dirty = true
+    }
     fun preview(stroke: Stroke?) { wet = stroke; dirty = true }
 
     fun close() {
@@ -130,6 +140,8 @@ internal class DualSession(
         val still: Boolean,
         val pdf: Boolean,
         val pages: Int,
+        /** Las fórmulas a la vista y los cambios del PC que no se aplicaron, si hay algo nuevo que decir. */
+        val formulas: List<String>,
     )
 
     private fun cycle(): Cycle {
@@ -152,10 +164,12 @@ internal class DualSession(
         val pages = if (pdf) board.pageRects().size else 0
         val view = if (!near(shown, sentView) || pages != sentPages) shown.also { sentView = it; sentPages = pages } else null
         val now2 = board.scope()
-        if (now2 != scope) {
+        val moved = now2 != scope
+        if (moved) {
             scope = now2
             dirty = true
         }
+        if (dirty || view != null) formulasDue = true
         var ink: (() -> DualSync.Delta)? = null
         var force = false
         if (dirty || accepted != sentAccepted) {
@@ -163,7 +177,7 @@ internal class DualSession(
             val key = board.backdropKey()
             if (key != backdrop) {
                 backdrop = key
-                backdropAt = now
+                if (moved) backdropAt = now else pace.changed(now)
             }
             val strokes = board.strokes()
             val top = wet?.let(DualSync::Placed)
@@ -172,7 +186,19 @@ internal class DualSession(
             sentAccepted = accepted
         }
         val still = !touching && now - viewAt >= SETTLE_MS
-        return Cycle(ink, accepted, force, view, backgroundJob(shown, now), still, pdf, pages)
+        return Cycle(ink, accepted, force, view, backgroundJob(shown, now), still, pdf, pages, if (edit) formulas(now, still) else emptyList())
+    }
+
+    /** Con la vista quieta y unas pocas veces por segundo como mucho: solo sirven para pulsarlas. */
+    private fun formulas(now: Long, still: Boolean): List<String> {
+        val news = ArrayList<String>()
+        if (formulasDue && still && now - formulasAt >= FORMULAS_MS) {
+            formulasDue = false
+            formulasAt = now
+            DualFormulas.frame(board.shownFormulas()).takeIf { it != sentFormulas }?.let { news += it; sentFormulas = it }
+        }
+        board.formulas.refusedFrame()?.takeIf { it != sentRefused }?.let { news += it; sentRefused = it }
+        return news
     }
 
     /**
@@ -185,7 +211,9 @@ internal class DualSession(
         if (painting != null || outgoing.isNotEmpty() || touching) return null
         if (shown.w <= 0.0 || shown.h <= 0.0) return null
         // El primero de la conexión sale sin esperar: es el que el PC está mirando en blanco.
-        if (bgStarted && (now - viewAt < SETTLE_MS || now - backdropAt < SETTLE_MS)) return null
+        if (bgStarted && (now - viewAt < SETTLE_MS || now - backdropAt < SETTLE_MS || !pace.ready(now))) return null
+        // Lo que ya se veía se queda en el PC hasta que llega nítido lo nuevo: sin pasar por la vista previa borrosa.
+        val seen = sent.any { covers(it.area, shown) }
         sent.removeAll { it.backdrop != backdrop }
         fun covered(r: Rect) = sent.any { covers(it.area, r) && r.w >= it.shownW * 0.7 && r.w <= it.shownW * 1.4 }
         if (board.hasPdf) {
@@ -196,7 +224,7 @@ internal class DualSession(
             if (viewRes(shown) <= pageRes(under) * 1.25 || covered(shown)) return null
             return paintJob(shown, preview = false)
         }
-        if (!covered(shown)) return paintJob(shown, preview = true)
+        if (!covered(shown)) return paintJob(shown, preview = !seen)
         if (now - viewAt < PREFETCH_MS || prefetched === lastView) return null
         prefetched = lastView
         val next = shown.translate(panX * shown.w, panY * shown.h)
@@ -237,6 +265,7 @@ internal class DualSession(
         val draw = board.background(page, res)
         pageSent[index] = key
         bgStarted = true
+        pace.painted()
         val id = ++bgId
         val box = "[${page.left},${page.top},${page.right},${page.bottom}]"
         return { encode(draw(), id, box, 0L, quick = false, page = index) }
@@ -253,6 +282,7 @@ internal class DualSession(
         val sharp = board.background(area, res)
         val generation = backdrop
         bgStarted = true
+        pace.painted()
         sent.add(Sent(area, shown.w, generation))
         if (sent.size > MAX_SENT) sent.removeAt(0)
         val quickId = if (quick != null) ++bgId else 0L
@@ -327,13 +357,14 @@ internal class DualSession(
         if (!op.has("id")) return
         require(edit)
         val id = op.getLong("id")
-        val add: () -> Unit = if (op.has("text")) {
+        val add: () -> Unit = if (op.has("formula")) fixOp(op, id) else if (op.has("text")) {
             val at = op.getJSONArray("at")
             require(at.length() == 2)
             val x = at.getDouble(0)
             val y = at.getDouble(1)
             val text = DualSync.remoteText(op.getString("text"), x, y)
-            fun addText() = board.addDualText(text, x, y)
+            val math = op.optBoolean("math")
+            fun addText() = if (math) board.addDualFormula(text.replace('\n', ' '), x, y) else board.addDualText(text, x, y)
             ::addText
         } else strokeOp(op)
         while (!closed && !ui {
@@ -348,6 +379,15 @@ internal class DualSession(
                 }
             }
         }) Thread.sleep(16)
+    }
+
+    /** Una fórmula corregida en el PC. Aplicada o no, queda aceptada; si no, el PC recibe el motivo antes que el acuse. */
+    private fun fixOp(op: JSONObject, id: Long): () -> Unit {
+        val formula = op.getLong("formula")
+        val base = op.getLong("base")
+        val latex = DualSync.remoteText(op.getString("text"), 0.0, 0.0).replace('\n', ' ')
+        val picture = ui { board.pictureFor(formula, latex) }?.invoke()
+        return { board.fixFormula(formula, base, latex, picture)?.let { board.formulas.refuse(id, it) } }
     }
 
     /** Un trazo del PC, comprobado aquí, fuera de la UI; lo devuelve listo para añadir en ella. */
@@ -399,6 +439,9 @@ internal class DualSession(
                             sent.clear()
                             pageSent.clear()
                             sentPages = -1
+                            formulasDue = true
+                            sentFormulas = null
+                            sentRefused = null
                             bgStarted = false
                             prefetched = null
                             outgoing.clear()
@@ -412,9 +455,9 @@ internal class DualSession(
                                 painting = null
                                 runCatching { done.get() }
                             }
-                            val frames = ArrayList<String>()
+                            val frames = ArrayList(cycle.formulas)
                             cycle.ink?.let { frames.addAll(DualSync.frames(it(), edit, cycle.accepted, cycle.force)) }
-                            cycle.view?.let { v -> frames.add("""{"v":2,"view":[${v.left},${v.top},${v.right},${v.bottom}],"pdf":${cycle.pdf},"pages":${cycle.pages},"doc":"${board.kind}"}""") }
+                            cycle.view?.let { v -> frames.add("""{"v":2,"view":[${v.left},${v.top},${v.right},${v.bottom}],"pdf":${cycle.pdf},"pages":${cycle.pages},"doc":"${board.kind}","math":true}""") }
                             // El fondo, a trozos: dos por ciclo para que la tinta no espere; en ráfaga si no hay tinta.
                             // Con el lápiz o el dedo encima, o la vista moviéndose, el fondo espera: sin tirones.
                             val burst = if (!cycle.still) 0 else if (frames.isEmpty()) BURST else 2
@@ -462,6 +505,9 @@ internal class DualSession(
     private companion object {
         /** Tiempo con la vista quieta antes de pintar el fondo. */
         const val SETTLE_MS = 250L
+        /** Sin editar este rato se repinta el fondo; si no se para, al cabo de este otro. */
+        const val EDIT_PAUSE_MS = 600L
+        const val EDIT_MOST_MS = 3000L
         /** Fondo de más alrededor de lo que se ve, para que mover un poco no obligue a repintar. */
         const val MARGIN = 0.15
         const val MAX_RES = 4.0
@@ -474,6 +520,8 @@ internal class DualSession(
         const val MAX_SENT = 16
         /** Vista quieta antes de preparar la pantalla siguiente. */
         const val PREFETCH_MS = 1000L
+        /** Entre una mirada a las fórmulas y la siguiente. */
+        const val FORMULAS_MS = 200L
         /** Trozos por ciclo cuando no hay tinta que mandar. */
         const val BURST = 12
         /** Píxeles por página entera enviada. */

@@ -109,7 +109,7 @@ fun AboutPane() {
             Spacer(Modifier.height(14.dp))
             Text(
                 stringResource(R.string.atlasnotes_repository),
-                color = palette.accent.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                color = palette.accentText.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { open(REPO_URL) },
             )
             Spacer(Modifier.height(14.dp))

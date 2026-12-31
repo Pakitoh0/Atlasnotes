@@ -211,10 +211,11 @@ object ToolConversions {
 
     fun neonStrengthToIntensity(s: Double): Double = s * 100.0
 
-    /** Highlighter INTENSITY (10..100 percent opacity) -> alpha in [0.10, 1.0]. */
-    fun intensityToHighlighterAlpha(intensity: Double): Double = intensity.coerceIn(10.0, 100.0) / 100.0
+    /** Highlighter TRANSPARENCY (1 all but solid, 10 all but invisible) -> alpha in [0.14, 0.95]. */
+    fun transparencyToHighlighterAlpha(level: Int): Double = (95 - (level.coerceIn(1, 10) - 1) * 9) / 100.0
 
-    fun highlighterAlphaToIntensity(a: Double): Double = a * 100.0
+    /** The transparency nearest to [a], which older settings may hold between two levels or past either end. */
+    fun highlighterAlphaToTransparency(a: Double): Int = ((0.95 - a) / 0.09).roundToInt().coerceIn(0, 9) + 1
 
     /** OPACITY (10..100 percent, whole steps) -> ink opacity in [0.10, 1.0]. */
     fun percentToOpacity(percent: Double): Double = percent.roundToInt().coerceIn(10, 100) / 100.0

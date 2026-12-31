@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
 import com.atlasnotes.ui.icons.FocusIcons
+import com.atlasnotes.ui.theme.titleWeight
+import com.atlasnotes.ui.theme.LocalTitleFont
+import com.atlasnotes.ui.theme.controlShape
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.toComposeColor
 
@@ -44,7 +47,7 @@ import com.atlasnotes.ui.theme.toComposeColor
 internal enum class FocusSettingsPage { SETTINGS, TRASH, ABOUT }
 
 /** The icon of each of [PREF_GROUPS], in the same order. */
-private val groupIcons = listOf(FocusIcons.moon, FocusIcons.ruler, FocusIcons.note, FocusIcons.folder, FocusIcons.sliders, FocusIcons.settings)
+private val groupIcons = listOf(FocusIcons.moon, FocusIcons.addons, FocusIcons.ruler, FocusIcons.note, FocusIcons.folder, FocusIcons.sliders, FocusIcons.settings)
 
 /**
  * The Settings screen: a bar with back and the brand, a sidebar with one row per preference group, and that
@@ -63,6 +66,10 @@ internal fun FocusSettings(
 ) {
     val palette = LocalPalette.current
     var section by rememberSaveable { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(SettingsJump.to) {
+        SettingsJump.to?.let { section = PREF_GROUPS.indexOf(it).coerceAtLeast(0) }
+        SettingsJump.to = null
+    }
     Column(Modifier.fillMaxSize().background(palette.bg.toComposeColor())) {
         Row(
             Modifier.fillMaxWidth().height(68.dp)
@@ -73,14 +80,14 @@ internal fun FocusSettings(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(palette.surfaceHi.toComposeColor())
+                Modifier.size(44.dp).clip(controlShape(12)).background(palette.surfaceHi.toComposeColor())
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.focus_back_library), onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) { Icon(FocusIcons.back, stringResource(R.string.focus_back_library), tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp)) }
-            Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF3C69D8)), contentAlignment = Alignment.Center) {
-                Icon(FocusIcons.logo, null, tint = Color.White, modifier = Modifier.size(23.dp))
+            Box(Modifier.size(35.dp).clip(controlShape(11)).background(markColor()), contentAlignment = Alignment.Center) {
+                Icon(FocusIcons.logo, null, tint = markInk(), modifier = Modifier.size(23.dp))
             }
-            Text(stringResource(R.string.app_name), color = palette.text.toComposeColor(), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.035).em)
+            Text(stringResource(R.string.app_name), color = palette.text.toComposeColor(), fontSize = 20.sp, fontFamily = LocalTitleFont.current, fontWeight = titleWeight(FontWeight.ExtraBold), letterSpacing = (-0.035).em)
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
             Column(
