@@ -131,12 +131,21 @@ fn valid(points: &Value) -> bool {
             })
     })
 }
+fn clean_text(req: &Value) -> Option<&str> {
+    let text = req["text"].as_str()?.trim();
+    (!text.is_empty() && text.encode_utf16().count() <= MAX_TEXT).then_some(text)
+}
+/// New LaTeX for the formula `formula`, as it was at version `base`.
+fn fix_op(req: &Value) -> Option<Map<String, Value>> {
+    let mut op = Map::new();
+    op.insert("formula".into(), json!(req["formula"].as_u64()?));
+    op.insert("base".into(), json!(req["base"].as_u64()?));
+    op.insert("text".into(), json!(clean_text(req)?));
+    Some(op)
+}
 /// A text push: 1 to 2000 UTF-16 units once trimmed, at `[x,y]` with `|x|,|y| ≤ 1e6`.
 fn text_op(req: &Value) -> Option<Map<String, Value>> {
-    let text = req["text"]
-        .as_str()
-        .map(str::trim)
-        .filter(|t| !t.is_empty() && t.encode_utf16().count() <= MAX_TEXT)?;
+    let text = clean_text(req)?;
     let at = req["at"].as_array().filter(|a| {
         a.len() == 2 && a.iter().all(|n| n.as_f64().is_some_and(|x| x.abs() <= 1_000_000.0))
     })?;
@@ -227,7 +236,23 @@ async fn api(
                 op
             }
             Some(_) => return Err(StatusCode::BAD_REQUEST),
-            None => text_op(&req).ok_or(StatusCode::BAD_REQUEST)?,
+            None if req.get("formula").is_some() => {
+                if s.board.formulas.is_none() {
+                    return Err(StatusCode::BAD_REQUEST);
+                }
+                fix_op(&req).ok_or(StatusCode::BAD_REQUEST)?
+            }
+            None => {
+                let mut op = text_op(&req).ok_or(StatusCode::BAD_REQUEST)?;
+                if req["math"] == true {
+                    // Una tablet que no las conoce pondría el LaTeX como texto suelto.
+                    if !s.board.math {
+                        return Err(StatusCode::BAD_REQUEST);
+                    }
+                    op.insert("math".into(), json!(true));
+                }
+                op
+            }
         };
         // A full queue drops this stroke only; the session stays open.
         if s.queue.len() >= QUEUE {
@@ -787,6 +812,57 @@ mod session_tests {
         assert_eq!(q.queue[0], json!({"id":1,"text":"hola","at":[10.5,20]}));
         assert_eq!(q.queue[1]["id"], 2);
         assert_eq!(q.queue.len(), 3);
+    }
+    #[tokio::test]
+    async fn a_formula_from_the_pc_needs_a_tablet_that_knows_them() {
+        let (s, mut h) = fixture();
+        login(&s, &mut h).await;
+        let formula = json!({"text":"\\frac{a}{b}","at":[1,2],"math":true});
+        receive(&s, &json!({"v":2,"edit":true,"accepted":0,"view":[0,0,60,40]})).unwrap();
+        assert!(s.lock().unwrap().board.view().get("math").is_none(), "una APK antigua no lo dice");
+        assert_eq!(
+            api(State(s.clone()), h.clone(), Json(formula.clone())).await.unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
+        receive(&s, &json!({"v":2,"math":true})).unwrap();
+        assert_eq!(s.lock().unwrap().board.view()["math"], true);
+        assert_eq!(api(State(s.clone()), h.clone(), Json(formula)).await.unwrap().0, json!({"queued":1}));
+        assert_eq!(api(State(s.clone()), h.clone(), Json(json!({"text":"a","at":[1,2]}))).await.unwrap().0, json!({"queued":2}));
+        let mut q = s.lock().unwrap();
+        assert_eq!(q.queue[0], json!({"id":1,"text":"\\frac{a}{b}","at":[1,2],"math":true}));
+        assert!(q.queue[1].get("math").is_none());
+        q.board.disconnect();
+        assert!(q.board.math, "la misma app vuelve tras el corte: lo escrito mientras tanto espera");
+    }
+    #[tokio::test]
+    async fn a_formula_is_corrected_against_the_version_the_pc_saw() {
+        let (s, mut h) = fixture();
+        login(&s, &mut h).await;
+        let fix = json!({"formula":7,"base":2,"text":" x^3 "});
+        receive(&s, &json!({"v":2,"edit":true,"accepted":0,"math":true})).unwrap();
+        assert!(s.lock().unwrap().board.view().get("formulas").is_none(), "una APK antigua no las manda");
+        assert_eq!(api(State(s.clone()), h.clone(), Json(fix.clone())).await.unwrap_err(), StatusCode::BAD_REQUEST);
+        let good = json!([7, 2, 0, 0, 60, 20, "x^2"]);
+        receive(&s, &json!({"v":2,"formulas":[good, [8, 1, 0, 0, 0, 0, "sin sitio"], [9, 1], 4]})).unwrap();
+        assert_eq!(s.lock().unwrap().board.view()["formulas"], json!([good]));
+        receive(&s, &json!({"v":2,"edit":false})).unwrap();
+        assert_eq!(api(State(s.clone()), h.clone(), Json(fix.clone())).await.unwrap_err(), StatusCode::FORBIDDEN);
+        receive(&s, &json!({"v":2,"edit":true})).unwrap();
+        assert_eq!(api(State(s.clone()), h.clone(), Json(fix.clone())).await.unwrap().0, json!({"queued":1}));
+        for bad in [
+            json!({"formula":-1,"base":2,"text":"x"}),
+            json!({"formula":7,"text":"x"}),
+            json!({"formula":7,"base":2,"text":"  "}),
+        ] {
+            assert_eq!(api(State(s.clone()), h.clone(), Json(bad)).await.unwrap_err(), StatusCode::BAD_REQUEST);
+        }
+        assert_eq!(s.lock().unwrap().queue[0], json!({"id":1,"formula":7,"base":2,"text":"x^3"}));
+        s.lock().unwrap().board.disconnect();
+        assert_eq!(api(State(s.clone()), h.clone(), Json(fix)).await.unwrap().0, json!({"queued":2}));
+        receive(&s, &json!({"v":2,"refused":[[1,"changed",3,"y"],["x"],[2,"gone",1]],"accepted":1})).unwrap();
+        let s = s.lock().unwrap();
+        assert_eq!(s.board.view()["refused"], json!([[1, "changed", 3, "y"]]));
+        assert_eq!(s.queue.len(), 1);
     }
     #[tokio::test]
     async fn full_queue_refuses_without_ending_the_session() {

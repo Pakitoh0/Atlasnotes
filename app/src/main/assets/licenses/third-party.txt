@@ -1,7 +1,7 @@
 Third-party software in AtlasNotes
 
-Libraries and native code shipped in the app, with their licenses. Fonts, XNotes, gemoji,
-Base2Tone and Material Color Utilities carry theirs in their own files under assets/.
+Libraries and native code shipped in the app, with their licenses. Fonts, XNotes, gemoji and
+Material Color Utilities carry theirs in their own files under assets/.
 
 
 ================================================================

@@ -59,6 +59,7 @@ import com.atlasnotes.core.text.TableFrag
 import com.atlasnotes.core.text.TableSnapshot
 import com.atlasnotes.core.text.TableStyle
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -501,7 +502,7 @@ private fun Grip(
         Modifier
             .clip(shape)
             .background(palette.menuBg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), shape),
+            .edge(palette.border.toComposeColor(), shape),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tooltip(stringResource(R.string.move)) {

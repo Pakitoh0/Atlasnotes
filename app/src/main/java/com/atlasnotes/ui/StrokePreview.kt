@@ -34,6 +34,7 @@ import com.atlasnotes.core.tools.Tool
 import com.atlasnotes.core.tools.ToolConfig
 import com.atlasnotes.platform.AndroidRasterSurface
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.PI
 import kotlin.math.abs
@@ -58,10 +59,11 @@ internal fun StrokePreview(tool: Tool, config: ToolConfig, host: ToolPopupHost, 
     Box(
         modifier
             .fillMaxWidth()
-            .height(56.dp)
+            // Tall enough for the widest highlighter at its real size, so every change of width shows.
+            .height(if (tool == Tool.HIGHLIGHTER) 92.dp else 56.dp)
             .clip(shape)
             .background(paper.toComposeColor())
-            .border(1.dp, LocalPalette.current.border.toComposeColor(), shape)
+            .edge(LocalPalette.current.border.toComposeColor(), shape)
             .onSizeChanged { size = it },
     ) {
         if (size.width > 0 && size.height > 0) {
@@ -79,6 +81,7 @@ private object StrokeSample {
 
     /** The widest the stroke may come out, as a share of the preview's height. */
     private const val FIT = 0.55
+    private const val FIT_HIGHLIGHTER = 0.9
 
     /** The narrowest the stroke may come out, in px. */
     private const val FAINTEST = 1.5
@@ -95,7 +98,7 @@ private object StrokeSample {
         // fit, and one zoomed out to nothing is kept wide enough to see.
         val natural = if (config.scale && zoom.isFinite() && zoom > 0.0) zoom else 1.0
         val width = config.baseWidth.coerceAtLeast(0.1)
-        val s = min(max(natural, FAINTEST / width), FIT * h / width)
+        val s = min(max(natural, FAINTEST / width), (if (tool == Tool.HIGHLIGHTER) FIT_HIGHLIGHTER else FIT) * h / width)
         r.scale(s, s)
         val cw = w / s
         val ch = h / s

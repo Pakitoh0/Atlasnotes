@@ -58,6 +58,7 @@ import com.atlasnotes.core.search.SearchText
 import com.atlasnotes.settings.ThumbShape
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.icons.FocusIcons
+import com.atlasnotes.ui.theme.panelShape
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +113,7 @@ internal fun LinkOverlay(editor: Editor) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(if (name != null) FocusIcons.link else AtlasNotesIcons.unlink, null, tint = if (name != null) ink else dim, modifier = Modifier.size(14.dp))
-                    Text(label, color = if (name != null) ink else dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, color = if (name != null) palette.accentText.toComposeColor() else dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -299,7 +300,7 @@ private fun targets(docs: List<Indexed>, tab: LinkTab, query: String, open: Stri
 @Composable
 internal fun PlaceRow(editor: Editor, doc: Indexed, place: String, title: AnnotatedString?, selected: Boolean = false, note: String? = null, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = panelShape(12)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
             .background((if (selected) palette.selectionBackground else palette.surface).toComposeColor())

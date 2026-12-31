@@ -187,8 +187,16 @@ object MathRendering : MathTypesetter {
             layouts.evictAll()
             rasters.evictAll()
         }
+        com.atlasnotes.core.paper.Shortcuts.changed = ::forget
         installed.countDown()
         queueLock.withLock { work.signal() }
+    }
+
+    /** Every formula is set again when next asked for: one of the user's own commands may say something else now. */
+    private fun forget() = synchronized(this) {
+        settings.evictAll()
+        layouts.evictAll()
+        rasters.evictAll()
     }
 
     /** The engine, waited for a while by a caller off the main thread that would rather not go without. */
@@ -613,7 +621,7 @@ object MathRendering : MathTypesetter {
      * have written by hand and the measurement and the raster cannot disagree.
      */
     private fun source(latex: String, display: Boolean): String =
-        if (display) "\\displaystyle $latex" else latex
+        com.atlasnotes.core.paper.Reactions.setOut(com.atlasnotes.core.paper.Shortcuts.expand(latex)).let { if (display) "\\displaystyle $it" else it }
 
     /**
      * Ask for the formula in page pixels rather than screen ones: dividing the

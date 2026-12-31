@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.atlasnotes.settings.AppTheme
 import com.atlasnotes.settings.CornerStyle
 
 /**
@@ -15,8 +16,20 @@ import com.atlasnotes.settings.CornerStyle
  * block small, a mark extraSmall. extraLarge is large too, so nothing of material's own is rounder
  * than the app's surfaces. Paper, hairlines and circles keep their own corners.
  */
-fun uiShapes(style: CornerStyle): Shapes {
+fun uiShapes(style: CornerStyle, theme: AppTheme = AppTheme.PREDETERMINADO): Shapes {
     val k = style.scale
+    if (!theme.plain) {
+        // A pill's radius would eat the corners of anything taller than a button, so blocks stop at the panel's.
+        val control = theme.controlCorner.coerceAtMost(14f) * k
+        val panel = theme.panelCorner * k
+        return Shapes(
+            extraSmall = RoundedCornerShape(minOf(4 * k, control).dp),
+            small = RoundedCornerShape(control.dp),
+            medium = RoundedCornerShape(minOf(16 * k, panel).dp),
+            large = RoundedCornerShape(panel.dp),
+            extraLarge = RoundedCornerShape(panel.dp),
+        )
+    }
     return Shapes(
         extraSmall = RoundedCornerShape((4 * k).dp),
         small = RoundedCornerShape((8 * k).dp),

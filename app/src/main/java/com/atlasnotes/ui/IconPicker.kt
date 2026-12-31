@@ -34,6 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import com.atlasnotes.platform.AppIcon
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** How long a press rests, without moving, before the icon picker opens. */
@@ -80,7 +81,7 @@ internal fun IconPicker(current: AppIcon, onPick: (AppIcon) -> Unit, onDismiss: 
                 Modifier
                     .clip(shape)
                     .background(palette.menuBg.toComposeColor())
-                    .border(1.dp, palette.border.toComposeColor(), shape)
+                    .edge(palette.border.toComposeColor(), shape)
                     .padding(FRAME_PAD)
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(GAP),

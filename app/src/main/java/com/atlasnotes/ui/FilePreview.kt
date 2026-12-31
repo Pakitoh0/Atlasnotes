@@ -52,6 +52,7 @@ import com.atlasnotes.R
 import com.atlasnotes.core.model.Rgba
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** What a preview can do with the file it shows; [openBeside] is null when there's no other note to pair it with. */
@@ -162,7 +163,7 @@ private fun StripPage(img: ImageBitmap?, index: Int) {
             if (img != null) Image(img, null, contentScale = ContentScale.Fit, modifier = Modifier.height(87.dp))
             else Spacer(Modifier.size(62.dp, 87.dp))
         }
-        Text("${index + 1}", color = (if (first) palette.accent else palette.textDim).toComposeColor(), fontSize = 12.sp)
+        Text("${index + 1}", color = (if (first) palette.accentText else palette.textDim).toComposeColor(), fontSize = 12.sp)
     }
 }
 
@@ -190,7 +191,7 @@ private fun PreviewButton(icon: ImageVector, label: String, filled: Boolean, ena
             .height(44.dp)
             .clip(shape)
             .background(if (filled) palette.accent.toComposeColor() else Color.Transparent)
-            .then(if (filled) Modifier else Modifier.border(1.dp, palette.border.toComposeColor(), shape))
+            .then(if (filled) Modifier else Modifier.edge(palette.border.toComposeColor(), shape))
             .clickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -214,7 +215,7 @@ internal fun FilePreviewDialog(b: ExplorerBody, e: BrowseEntry, where: String?, 
                 .heightIn(max = 760.dp)
                 .clip(shape)
                 .background(palette.menuBg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape),
+                .edge(palette.border.toComposeColor(), shape),
         ) {
             FilePreview(b, e, where, actions)
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {

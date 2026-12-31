@@ -38,6 +38,7 @@ import com.atlasnotes.core.text.FlowMargins
 import com.atlasnotes.platform.FontCatalog
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -127,7 +128,7 @@ internal fun FaceDropdown(current: FontFace, monoOnly: Boolean = false, onPick: 
                 .height(36.dp)
                 .clip(shape)
                 .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .clickable(role = Role.DropdownList) { open = true }
                 .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

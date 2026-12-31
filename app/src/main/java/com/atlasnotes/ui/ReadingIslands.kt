@@ -93,6 +93,7 @@ import com.atlasnotes.R
 import com.atlasnotes.platform.PdfOutlineEntry
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -230,7 +231,7 @@ internal fun BoxScope.ReadingIslands(
     var trackX by remember { mutableFloatStateOf(0f) }
     var trackW by remember { mutableFloatStateOf(0f) }
     val inset = with(LocalDensity.current) { TRACK_INSET.toPx() }
-    val bar = barMetrics(LocalToolbarLook.current.size)
+    val bar = barMetrics(LocalToolbarLook.current.scale)
     CompositionLocalProvider(LocalBar provides bar) {
         Box(Modifier.fillMaxSize().onPlaced { root[0] = it }) {
             TopIslands {
@@ -595,7 +596,7 @@ private fun BoxScope.ScrubCard(editor: Editor, scrubPage: Int, marks: List<Pair<
                     .shadow(12.dp, shape)
                     .clip(shape)
                     .background(palette.panel.toComposeColor())
-                    .border(1.dp, palette.border.toComposeColor(), shape)
+                    .edge(palette.border.toComposeColor(), shape)
                     .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 11.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp),

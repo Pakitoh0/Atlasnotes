@@ -72,6 +72,7 @@ import com.atlasnotes.settings.Preferences
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.abs
 import kotlin.math.max
@@ -237,7 +238,7 @@ internal fun LimitsLink(on: Boolean, onClick: () -> Unit) {
         Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onClick).padding(start = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(if (on) R.string.limits_on else R.string.limits_off), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(if (on) R.string.limits_on else R.string.limits_off), color = LocalPalette.current.accentText.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Icon(AtlasNotesIcons.next, null, tint = accent, modifier = Modifier.size(14.dp))
     }
 }
@@ -630,7 +631,7 @@ private fun SizeField(size: PageSize?, unset: String, modifier: Modifier, onSele
                 .height(40.dp)
                 .clip(shape)
                 .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .clickable(role = Role.DropdownList) { expanded = true }
                 .padding(start = 14.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +807,7 @@ private fun EdgePicker(aspect: Float, fractions: FloatArray, selected: PageEdge,
             .height(206.dp)
             .clip(shape)
             .background(palette.bg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), shape),
+            .edge(palette.border.toComposeColor(), shape),
     ) {
         Canvas(
             Modifier
@@ -1088,7 +1089,7 @@ private fun LimitRow(label: String, enabled: Boolean, value: Int, onToggle: (Boo
     Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = color, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Row(
-            Modifier.height(36.dp).clip(shape).background(palette.bg.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape),
+            Modifier.height(36.dp).clip(shape).background(palette.bg.toComposeColor()).edge(palette.border.toComposeColor(), shape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value - 10) }, contentAlignment = Alignment.Center) {

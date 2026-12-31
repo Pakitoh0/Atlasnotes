@@ -54,6 +54,7 @@ import com.atlasnotes.core.audio.AudioPill
 import com.atlasnotes.core.audio.AudioTime
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 
 /** A play triangle, or two pause bars while [playing], filled in [color]. */
@@ -310,7 +311,7 @@ private fun PlayerPanel(session: AudioPlayback.Session, onDismiss: () -> Unit) {
                         .heightIn(min = 32.dp)
                         .widthIn(min = 60.dp)
                         .clip(MaterialTheme.shapes.small)
-                        .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
+                        .edge(palette.border.toComposeColor(), MaterialTheme.shapes.small)
                         .clickable { AudioPlayback.cycleSpeed() }
                         .semantics { contentDescription = speedLabel }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -320,7 +321,7 @@ private fun PlayerPanel(session: AudioPlayback.Session, onDismiss: () -> Unit) {
                 }
                 Text(
                     stringResource(R.string.audio_close),
-                    color = accent,
+                    color = palette.accentText.toComposeColor(),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier

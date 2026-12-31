@@ -706,6 +706,36 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         addTextNote(content, text)
     }
 
+    /** Una fórmula del PC: la imagen con su LaTeX dentro, como las demás de una pizarra; la que no se puede componer se queda como texto. */
+    internal fun addDualFormula(content: Pt, latex: String) {
+        val board = document
+        val dark = view.paperColor.luminance() < 0.5
+        kotlin.concurrent.thread(name = "atlasnotes-formula") {
+            val image = runCatching { FormulaImage.render(latex, dark) }.getOrNull()
+            mainHandler.post {
+                if (document !== board) return@post
+                val file = imageDir?.let { image?.toFile(it) }
+                if (image == null || file == null) {
+                    addTextNote(content, latex)
+                    return@post
+                }
+                val scale = FORMULA_EM_DP * devicePxPerDp / viewport.zoom / image.emPx
+                val rect = Rect(content.x, content.y, image.bitmap.width * scale, image.bitmap.height * scale)
+                commitItem(ImageItem(ImageData(file, image.bitmap.width, image.bitmap.height), rect).also { it.latex = latex })
+            }
+        }
+    }
+
+    /** Una fórmula corregida desde el PC, en un solo paso de deshacer. */
+    internal fun fixDualFormula(item: ImageItem, edit: Command) {
+        edit.redo()
+        document.itemChanged(item)
+        history.push(OnCanvas(document, edit, listOf(item)))
+        markDirty()
+        refresh()
+        publishOverlay()
+    }
+
     override fun dismissContextMenu() {
         contextMenu = null
     }
@@ -1047,21 +1077,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         formulaCancel = cancel
         formulaReading = FormulaReading.Reading
         Thread({
-            val started = android.os.SystemClock.elapsedRealtime()
-            val result: FormulaReading? = try {
-                com.atlasnotes.formula.FormulaRuntime.read(
-                    com.atlasnotes.formula.FormulaRecognizer.ModelFiles(appContext), argb, w, h,
-                ) { cancel.get() }?.let { latex ->
-                    if (latex.isBlank()) FormulaReading.Failed(R.string.formula_none)
-                    else FormulaReading.Read(latex, android.os.SystemClock.elapsedRealtime() - started)
-                        .also { android.util.Log.i("AtlasNotes", "formula read in ${it.millis} ms (${w}x$h)") }
-                }
-            } catch (e: OutOfMemoryError) {
-                FormulaReading.Failed(R.string.formula_model_no_memory)
-            } catch (e: Exception) {
-                android.util.Log.w("AtlasNotes", "formula reading failed", e)
-                FormulaReading.Failed(R.string.formula_failed)
-            }
+            val result = readFormulaPicture(appContext, argb, w, h) { cancel.get() }
             mainHandler.post { if (formulaCancel === cancel && !cancel.get()) formulaReading = result ?: FormulaReading.Failed(R.string.formula_failed) }
         }, "atlasnotes-formula").start()
     }
@@ -1072,7 +1088,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         formulaReading = null
     }
 
-    override fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String?): Boolean {
+    override fun insertFormula(png: ByteArray, width: Int, height: Int, latex: String?, replace: Boolean): Boolean {
         val ink = formulaBounds ?: return false
         val dir = imageDir ?: return false
         val rect = formulaRect(ink, viewport.visibleContentRect(), width.toDouble() / height, 12.0 * devicePxPerDp / viewport.zoom)
@@ -2041,6 +2057,38 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         startLabelEdit(card)
     }
 
+    /** Puts [item] down, selected, as something just made. */
+    private fun place(item: CanvasItem) {
+        commitText()
+        interaction.clearSelection()
+        commitItem(item)
+        armTool(Tool.SELECT)
+        selection.select(listOf(item))
+        publishOverlay()
+    }
+
+    /** See [Editor.addonDimensions]. */
+    fun addDimensions(lines: List<Triple<Pt, Pt, String>>) {
+        commitText()
+        val items = lines.map { (a, b, text) -> dimensionItem(a, b, text, toolConfig(Tool.PEN).colorOverride ?: toolbarColors[activeColorIndex.coerceIn(0, toolbarColors.lastIndex)], textMeasurer) }
+        document.addAll(items)
+        history.push(AddCanvasItems(document, items))
+        markDirty()
+        refresh()
+    }
+
+    /** Sets the picture of a formula or of code down mid-view, its letters [emDp] tall on screen; false when its picture cannot be kept. */
+    internal fun insertLatex(image: FormulaImage, latex: String, emDp: Double = FORMULA_EM_DP): Boolean {
+        val file = image.toFile(imageDir ?: return false) ?: return false
+        val visible = viewport.visibleContentRect()
+        val scale = emDp * devicePxPerDp / viewport.zoom / image.emPx
+        val w = minOf(image.bitmap.width * scale, visible.w * 0.8)
+        val h = w * image.bitmap.height / image.bitmap.width
+        val at = viewport.centerContent
+        place(ImageItem(ImageData(file, image.bitmap.width, image.bitmap.height), Rect(at.x - w / 2, at.y - h / 2, w, h)).also { it.latex = latex })
+        return true
+    }
+
     /** Set a blank three by three table down mid-view, selected. */
     fun insertTable() {
         commitText()
@@ -2682,10 +2730,18 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     private var palette: Palette? = null
 
+    /** The board's background as drawn: a grid left at its default colour takes the theme's. What is saved never changes. */
+    private fun shownBackground(): CanvasBackground {
+        val bg = document.background
+        val rule = palette?.rule?.takeIf { bg.paperColor == null && bg.patternColor == CanvasBackground.DEFAULT_PATTERN_COLOR }
+        return if (rule == null) bg else bg.copy(patternColor = rule)
+    }
+
     /** Adopt the chrome's palette, so the paper and the selection accent match the rest of the app. */
     fun applyPalette(palette: Palette) {
         this.palette = palette
         view.paperColor = document.background.paperColor ?: palette.paper
+        view.background = shownBackground()
         view.accent = palette.accent
         // The pills are meshed in the accent, so a new one means new triangles for each.
         val look = com.atlasnotes.core.model.AudioLook.current
@@ -2721,7 +2777,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         hasSelection = false
         history.clear()
         interaction.resetGestureState()
-        view.background = next.background
+        view.background = shownBackground()
         view.paperColor = next.background.paperColor ?: view.paperColor
         rebuildScene()
         appliedInitialView = false
@@ -2833,7 +2889,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
 
     fun setBackground(background: CanvasBackground) {
         document.background = background
-        view.background = background
+        view.background = shownBackground()
         view.paperColor = background.paperColor ?: view.paperColor
         markDirty()
     }
@@ -2889,6 +2945,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         internal fun canvasKeeps(item: CanvasItem): Boolean = item !is TextItem
 
         /** A new sticky's side and a new cell's sides, on screen. */
+        private const val FORMULA_EM_DP = 26.0
         private const val STICKY_DP = 180.0
         private const val PASTE_TEXT_MAX = 4000
         private const val CELL_W_DP = 130.0

@@ -3,10 +3,26 @@ package com.atlasnotes.settings
 /** How the editor toolbar is drawn; one setting for both the paged and the canvas bar. */
 data class ToolbarLook(
     val position: ToolbarPosition = ToolbarPosition.TOP,
-    val size: ToolbarSize = ToolbarSize.REGULAR,
+    /** How big the bar is, in percent of its original size; within [SCALE_MIN]..[SCALE_MAX]. */
+    val scale: Int = SCALE_DEFAULT,
     /** A rounded pill over the canvas instead of a strip along the pane's edge. */
     val floating: Boolean = false,
-)
+) {
+    companion object {
+        const val SCALE_MIN = 70
+        const val SCALE_MAX = 120
+        const val SCALE_STEP = 5
+        /** The owner's pick (26 dic 2026): a smaller bar than the original. */
+        const val SCALE_DEFAULT = 85
+
+        /** The scale a saved setting asks for; without one, the three sizes of older versions keep theirs. */
+        fun scaleFrom(saved: Int?, legacySize: String): Int = saved?.coerceIn(SCALE_MIN, SCALE_MAX) ?: when (legacySize) {
+            "compact" -> 90
+            "comfortable" -> 115
+            else -> SCALE_DEFAULT
+        }
+    }
+}
 
 /** Which edge of its pane the toolbar runs along. */
 enum class ToolbarPosition(val id: String) {
@@ -19,17 +35,6 @@ enum class ToolbarPosition(val id: String) {
 
     companion object {
         fun fromId(id: String): ToolbarPosition = entries.find { it.id == id } ?: TOP
-    }
-}
-
-/** How big the toolbar's buttons are. */
-enum class ToolbarSize(val id: String) {
-    COMPACT("compact"),
-    REGULAR("regular"),
-    COMFORTABLE("comfortable");
-
-    companion object {
-        fun fromId(id: String): ToolbarSize = entries.find { it.id == id } ?: REGULAR
     }
 }
 

@@ -1838,7 +1838,7 @@ private fun ExplorerSection(
                                 Text(stringResource(R.string.opened_on_device), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 if (!recents.isNullOrEmpty()) {
                                     Text(
-                                        stringResource(R.string.clear), color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
+                                        stringResource(R.string.clear), color = palette.accentText.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(start = 6.dp).clip(MaterialTheme.shapes.extraSmall).clickable { editor.clearRecents() }.padding(horizontal = 6.dp, vertical = 4.dp),
                                     )
                                 }

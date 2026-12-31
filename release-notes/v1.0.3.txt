@@ -1,0 +1,84 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/banner-oscuro.svg">
+  <img src="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/banner-claro.svg" width="100%" alt="AtlasNotes. Apuntes a mano, solo tuyos.">
+</picture>
+
+<br><br>
+
+<a href="https://github.com/Pakitoh0/Atlasnotes/releases/latest/download/AtlasNotes.apk"><img src="https://raw.githubusercontent.com/Pakitoh0/Atlasnotes/main/docs/brand/boton-descargar.svg" width="340" alt="Descargar AtlasNotes para Android"></a>
+
+**Pulsa el botón desde tu tablet** y abre el archivo cuando termine de descargarse.<br>
+¿Dudas al instalarla? [Guía paso a paso](https://pakitoh0.github.io/Atlasweb/#instalar) · Android 8.0 o posterior
+
+</div>
+
+## Novedades y cambios en 1.0.3
+
+Una capa de personalización: AtlasNotes se adapta a lo que estudias o haces.
+
+**Temas**
+
+- Ocho temas: Predeterminado, Focus, Nórdico, Terminal, Plano, Teorema, Estudio y Manuscrito. Cada uno cambia los colores, la forma de los botones y el sitio de la barra, en claro y en oscuro.
+- La primera vez que abras esta versión puedes elegir uno viendo cómo queda. Después se cambia en Ajustes.
+- Si ya habías movido la barra, el tema la deja donde la pusiste.
+- En Nórdico, la barra es una pastilla que se aparta mientras escribes.
+
+**Añadidos**
+
+Son 15 funciones. Cada tema trae las suyas y en Ajustes → Añadidos puedes poner o quitar cualquiera, uses el tema que uses. Al quitar una solo se va su botón: tus notas se quedan como están.
+
+- **Manuscrito**: maquetar en apuntes, artículo a dos columnas o póster; tabla de símbolos; comprobar los pasos de un desarrollo; tablas que se calculan solas; reacciones químicas; llevar el documento a LaTeX y las fórmulas a Word; atajos propios de LaTeX; buscar una fórmula escribiéndola a mano, y sacar una fórmula de un PDF.
+- **Teorema**: definiciones, teoremas, ejemplos y figuras que se renumeran solos, y fórmulas en LaTeX o leídas de tu letra.
+- **Terminal**: bloques de código con colores y conectores que siguen a las cajas.
+- **Plano**: regla a escala, para medir tu dibujo en metros.
+- **Estudio**: prueba tus bocetos de pantallas tocando sus botones.
+
+**Fórmulas**
+
+- «Fórmula a LaTeX» funciona también en las notas, no solo en la pizarra. Rodéala con el lazo y elige Más → Fórmula a LaTeX.
+- Leer fórmulas escritas a mano o de un PDF necesita el modelo de fórmulas importado en Ajustes. Se equivoca a veces: revisa el resultado.
+
+**Barra y subrayador**
+
+- El tamaño de la barra se ajusta del 70 al 120 %, con una muestra en Ajustes. De serie viene al 85 %, algo más pequeña que antes.
+- El subrayador tiene transparencia del 1 al 10 en lugar de «Intensidad».
+- Con la barra a la derecha, los paneles ya no la tapan.
+
+**Cambios y opciones retiradas**
+
+- Los temas sustituyen al color de acento, los estilos de color y el contraste. Al actualizar empiezas con el tema Predeterminado.
+- Caligrafía, Afilado y Tinta efímera salen del menú «Más». Las notas que las usan se abren y se ven igual.
+
+<details>
+<summary><strong>Todo lo que trae AtlasNotes</strong></summary>
+
+- **Escribir** con pluma de ave, estilográfica o bolígrafo, y también subrayador y goma. Cada pluma recuerda su color.
+- **Pizarra infinita** con regla, pósits, tablas, figuras y conectores. Sigue fluida con decenas de miles de trazos.
+- **Cuadernos** rayados, cuadriculados, de puntos, Cornell o pentagrama, con 16 portadas.
+- **PDF**: escribe encima y guárdalo. Tus trazos siguen siendo editables.
+- **Audio** grabado mientras escribes, con la tinta vinculada a la grabación.
+- **Figuras** a mano convertidas en figuras limpias, en la pizarra.
+- **Temas y añadidos**: ocho temas y 15 funciones que pones o quitas.
+- **Texto y fórmulas**: pasa a LaTeX una fórmula escrita a mano o, en la pizarra, a texto una línea, sin Internet. Hay que importar antes los modelos, que no vienen con la app, y solo funciona en tablets ARM de 64 bits.
+- **Exportar** a PDF, PNG o JPEG, la nota entera o un rango de páginas.
+- **Organizar** en carpetas y con etiquetas y enlaces, con favoritas, buscador, papelera y copia de seguridad.
+- Modo claro y oscuro. Interfaz en español e inglés.
+
+</details>
+
+<details>
+<summary><strong>Comprobar que el APK es el original</strong></summary>
+
+`SHA256SUMS.txt` trae la huella del APK y `release-info.json` la del certificado de firma:
+
+```
+29f50c4e5a038abe8a33fea857f7c7df56818e9c0e58d9c9870767305330c0f7
+```
+
+Esa huella del certificado será la misma en todas las versiones. Si no coincide, no instales.
+
+</details>
+
+La app no tiene permiso de Internet: tus notas no salen de la tablet. AtlasNotes parte de [XNotes](https://github.com/shardulvs/xnotes-android), de Shardul Vikram Singh. Licencia MIT.

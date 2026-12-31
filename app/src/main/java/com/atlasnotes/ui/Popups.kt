@@ -94,6 +94,7 @@ import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -129,7 +130,10 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
     var gapLen by remember(tool, picks) { mutableStateOf(base.dashGap.toFloat()) }
     var straight by remember(tool, picks) { mutableStateOf(base.straightLine) }
     var scale by remember(tool, picks) { mutableStateOf(base.scale) }
-    var intensity by remember(tool, picks) { mutableStateOf(ToolConversions.highlighterAlphaToIntensity(base.highlighterAlpha).toFloat()) }
+    var highlighterAlpha by remember(tool, picks) { mutableStateOf(base.highlighterAlpha) }
+    // The highlighter's width is that of one of the bar's three sizes, the one it sets here.
+    val sized = nibs && tool == Tool.HIGHLIGHTER
+    val slot = remember(tool, picks) { if (sized) nearestSlot(tool, base.baseWidth) else 0 }
     var faded by remember(tool, picks) { mutableStateOf(base.opacityEnabled) }
     var opacity by remember(tool, picks) { mutableStateOf(ToolConversions.opacityToPercent(base.opacity).toFloat()) }
     var colorOverride by remember(tool, picks) { mutableStateOf(base.colorOverride) }
@@ -144,7 +148,6 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
         val blur = if (tool == Tool.SPEED || tool == Tool.FOUNTAIN) ToolConversions.smoothingToBlur(smoothing.toDouble()) else base.speedSmoothing
         val top = if (tool == Tool.SPEED || tool == Tool.FOUNTAIN) ToolConversions.topSpeedToDpPerMs(topSpeed.toDouble()) else base.speedTop
         val tmf = if (tool == Tool.TAPER) taperTip.toDouble() / 100.0 else base.taperMinFactor
-        val ha = if (tool == Tool.HIGHLIGHTER) ToolConversions.intensityToHighlighterAlpha(intensity.toDouble()) else base.highlighterAlpha
         val op = if (tool != Tool.HIGHLIGHTER) ToolConversions.percentToOpacity(opacity.toDouble()) else base.opacity
         return base.copy(
             baseWidth = ToolConversions.snapWidth(tool, width.toDouble()),
@@ -161,7 +164,7 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
             dashGap = gapLen.toDouble(),
             straightLine = straight,
             scale = scale,
-            highlighterAlpha = ha,
+            highlighterAlpha = highlighterAlpha,
             highlighterInverse = false,
             colorOverride = colorOverride,
             stabilize = steady,
@@ -207,9 +210,24 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
             // The Focus bar sets width with its own presets (owner, 16 dic 2026), so its panels leave it out,
             // all but the highlighter's (owner, 23 dic 2026): a wider one was not being found.
             if (!nibs || tool == Tool.HIGHLIGHTER) add {
-                InkWidthSlider(tool, width) { width = it; emit() }
+                InkWidthSlider(tool, width) {
+                    width = it
+                    if (sized) FocusKit.slots[FocusKit.slotKey(tool, slot)] = it.toDouble()
+                    emit()
+                }
             }
-            if (tool == Tool.HIGHLIGHTER) add { MenuSlider(stringResource(R.string.caption_intensity), intensity, 10f..100f) { intensity = it; emit() } }
+            if (tool == Tool.HIGHLIGHTER) add {
+                val level = ToolConversions.highlighterAlphaToTransparency(highlighterAlpha)
+                val shown = stringResource(R.string.transparency_level, level)
+                MenuSlider(stringResource(R.string.caption_transparency), level.toFloat(), 1f..10f, readout = { shown }) {
+                    highlighterAlpha = ToolConversions.transparencyToHighlighterAlpha(it.roundToInt())
+                    emit()
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    StyleCaption(stringResource(R.string.transparency_low))
+                    StyleCaption(stringResource(R.string.transparency_high))
+                }
+            }
             if (tool == Tool.DASHED) {
                 // A dot has no length to set; only its spacing.
                 if (!dotted) add { MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f) { dashLen = it; emit() } }
@@ -256,6 +274,12 @@ private fun ToolConfigPopupContent(editor: ToolPopupHost, tool: Tool, picks: Int
             // multiplica, así el texto negro debajo sigue negro y destaca sobre el color.
             if (tool != Tool.HIGHLIGHTER) add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
         })
+        if (sized) MenuAction(stringResource(R.string.highlighter_reset), AtlasNotesIcons.restore, Modifier.fillMaxWidth()) {
+            for (i in 0..2) FocusKit.slots.remove(FocusKit.slotKey(tool, i))
+            width = slotWidth(tool, slot).toFloat()
+            highlighterAlpha = com.atlasnotes.core.tools.ToolDefaults.configFor(tool).highlighterAlpha
+            emit()
+        }
         if (onSnapToText != null) MenuAction(stringResource(R.string.snap_to_text), AtlasNotesIcons.markup, Modifier.fillMaxWidth(), onSnapToText)
       }
     }
@@ -601,7 +625,7 @@ fun ColorSwitcherPopup(host: ToolPopupHost, index: Int, onDismiss: () -> Unit) {
 internal fun PopupTitle(text: String) {
     Text(
         text,
-        color = LocalPalette.current.accent.toComposeColor(),
+        color = LocalPalette.current.accentText.toComposeColor(),
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         modifier = Modifier.padding(vertical = 4.dp),
@@ -749,7 +773,7 @@ internal fun Modifier.floatingBar(shape: Shape = MaterialTheme.shapes.large): Mo
     if (com.atlasnotes.ui.glass.glassHere()) return glass(shape, sheet = true).clip(shape)
     return shadow(6.dp, shape)
         .background(palette.menuBg.toComposeColor(), shape)
-        .border(1.dp, palette.border.toComposeColor(), shape)
+        .edge(palette.border.toComposeColor(), shape)
         .clip(shape)
 }
 

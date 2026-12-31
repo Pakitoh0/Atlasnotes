@@ -33,9 +33,9 @@ internal object DualRequest {
     var armed by mutableStateOf<InfiniteEditor?>(null)
         private set
 
-    /** Dual is a trial of the debug package: the debuggable build and the fast one share it; release has none. */
+    /** Dual is a trial of the debug package: the debuggable build and the fast one share it, and so does the lab copy; release has none. */
     fun available(context: Context): Boolean =
-        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 || context.packageName.endsWith(".debug")
+        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 || context.packageName.endsWith(".debug") || context.packageName.endsWith(".lab")
 
     /** The library is about to open the board at [uri] for Dual. */
     fun ask(uri: String) {

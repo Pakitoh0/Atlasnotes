@@ -35,9 +35,11 @@ class Seg(
     val start: Int = 0,
     val box: MathBox? = null,
     val pending: Boolean = false,
+    /** How many of the paragraph's characters it stands for; a formula with its numbers put in draws other ones. */
+    val length: Int = text.length,
 ) {
     /** The paragraph-local character just past this fragment. */
-    val end: Int get() = start + text.length
+    val end: Int get() = start + length
 }
 
 /**
@@ -115,6 +117,9 @@ class PlacedLine(
 
     /** Page-local x of the caret before character [offset] (paragraph-local), clamped. */
     fun caretX(offset: Int): Double = xs[(offset - startChar).coerceIn(0, xs.size - 1)]
+
+    /** Where the drawn formula [offset] lies inside begins, since its first character holds its whole width; else [offset]. */
+    internal fun formulaStart(offset: Int): Int = segs.firstOrNull { it.math && offset > it.start && offset < it.end }?.start ?: offset
 
     /** The paragraph-local offset whose boundary is nearest to page-local [x]. */
     fun offsetAt(x: Double): Int {
@@ -540,7 +545,7 @@ class FlowFrame(
                 val from = if (line.paraIndex == r.start.para) maxOf(line.startChar, r.start.offset) else line.startChar
                 val to = if (line.paraIndex == r.end.para) minOf(line.endChar, r.end.offset) else line.endChar
                 if (to < from) continue
-                val x0 = line.caretX(from)
+                val x0 = line.caretX(line.formulaStart(from))
                 var w = line.caretX(to) - x0
                 // Mark the paragraph break itself while the selection continues past it.
                 if (to == line.endChar && line.paraIndex < r.end.para) w += NEWLINE_TAIL

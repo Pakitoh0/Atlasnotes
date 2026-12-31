@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +23,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Image
-import androidx.compose.material3.TextButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.atlasnotes.R
@@ -53,6 +55,7 @@ internal fun FormulaDialog(host: SelectionMenuHost) {
     var editing by remember(state) { mutableStateOf(false) }
     var image by remember(latex, darkPaper) { mutableStateOf<FormulaImage?>(null) }
     var failed by remember(latex, darkPaper) { mutableStateOf(false) }
+    var replace by remember(state) { mutableStateOf(false) }
     var saveFailed by remember(latex) { mutableStateOf(false) }
     LaunchedEffect(latex, darkPaper) {
         if (latex.isBlank()) return@LaunchedEffect
@@ -75,7 +78,7 @@ internal fun FormulaDialog(host: SelectionMenuHost) {
                         host.closeFormula()
                     }
                     DialogButton(stringResource(R.string.formula_insert), ButtonKind.CONFIRM, enabled = image != null) {
-                        image?.let { saveFailed = !host.insertFormula(it.png, it.bitmap.width, it.bitmap.height, latex.trim()) }
+                        image?.let { saveFailed = !host.insertFormula(it.png, it.bitmap.width, it.bitmap.height, latex.trim(), replace) }
                     }
                 }
             }
@@ -112,6 +115,12 @@ internal fun FormulaDialog(host: SelectionMenuHost) {
                     DialogField(latex, { if (it.length <= 2048) latex = it }, label = stringResource(R.string.formula_source), lines = 3)
                 } else {
                     TextButton(onClick = { editing = true }) { Text(stringResource(R.string.formula_edit)) }
+                }
+                if (host.formulaReplaces) {
+                    Row(Modifier.heightIn(min = 48.dp).toggleable(replace, role = Role.Checkbox) { replace = it }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = replace, onCheckedChange = null)
+                        Text(stringResource(R.string.ink_replace_label), Modifier.padding(start = 8.dp), color = palette.text.toComposeColor())
+                    }
                 }
                 Text(stringResource(R.string.formula_check), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
             }

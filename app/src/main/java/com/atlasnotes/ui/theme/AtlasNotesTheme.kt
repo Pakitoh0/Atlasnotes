@@ -10,7 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.atlasnotes.core.model.Rgba
+import com.atlasnotes.settings.AppTheme
 import com.atlasnotes.settings.CornerStyle
+import androidx.compose.ui.platform.LocalContext
 
 /** Convert a core [Rgba] to a Compose [Color]. */
 fun Rgba.toComposeColor(): Color = Color(r, g, b, a)
@@ -18,10 +20,13 @@ fun Rgba.toComposeColor(): Color = Color(r, g, b, a)
 val LocalPalette = staticCompositionLocalOf { Palette.DEFAULT }
 
 @Composable
-fun AtlasNotesTheme(palette: Palette, corners: CornerStyle = CornerStyle.ROUNDED, content: @Composable () -> Unit) {
-    val shapes = remember(corners) { uiShapes(corners) }
-    CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = shapes, content = content)
+fun AtlasNotesTheme(palette: Palette, corners: CornerStyle = CornerStyle.ROUNDED, look: AppTheme = AppTheme.PREDETERMINADO, content: @Composable () -> Unit) {
+    val shapes = remember(corners, look) { uiShapes(corners, look) }
+    val assets = LocalContext.current.applicationContext.assets
+    val fonts = remember(assets) { ThemeFonts(assets) }
+    val typography = remember(fonts, look) { typographyIn(fonts.body(look)) }
+    CompositionLocalProvider(LocalPalette provides palette, LocalAppTheme provides look, LocalTitleFont provides fonts.title(look)) {
+        MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = shapes, typography = typography, content = content)
     }
 }
 

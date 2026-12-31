@@ -69,6 +69,7 @@ import com.atlasnotes.settings.ThumbShape
 import com.atlasnotes.settings.TileSize
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -198,7 +199,7 @@ private fun ColumnHead(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (align == TextAlign.End) Arrangement.End else Arrangement.Start,
     ) {
-        Text(label, color = tint, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(label, color = if (active) palette.accentText.toComposeColor() else tint, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         if (active) {
             Spacer(Modifier.width(4.dp))
             Icon(if (b.view.descending) AtlasNotesIcons.arrowDown else AtlasNotesIcons.arrowUp, null, tint = tint, modifier = Modifier.size(14.dp))
@@ -444,7 +445,7 @@ internal fun TimelineBody(
                                 .then(if (date == today) Modifier.border(1.5.dp, palette.text.toComposeColor(), shape) else Modifier)
                                 .clip(shape)
                                 .background(fill)
-                                .then(if (ahead) Modifier.border(1.dp, palette.border.toComposeColor(), shape) else Modifier)
+                                .then(if (ahead) Modifier.edge(palette.border.toComposeColor(), shape) else Modifier)
                                 .clickable(enabled = n > 0) {
                                     val index = byDay.keys.indexOf(date)
                                     if (index >= 0) scope.launch { listState.animateScrollToItem(lead + index) }

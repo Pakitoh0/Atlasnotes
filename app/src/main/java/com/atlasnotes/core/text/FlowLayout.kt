@@ -9,6 +9,7 @@ import com.atlasnotes.core.pal.MathBox
 import com.atlasnotes.core.pal.MathSize
 import com.atlasnotes.core.pal.MathTypesetter
 import com.atlasnotes.core.pal.TextMeasurer
+import com.atlasnotes.core.paper.Numbering
 
 /**
  * The concrete font a run resolves to: style overrides over the flow defaults,
@@ -74,6 +75,15 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
      */
     var revealedMath: (Paragraph) -> Int = { -1 }
 
+    /** The numbers its labels and references show: counted from the flow each pass, unless [numbersOf] gives them. */
+    private var numbers: Numbering? = null
+
+    /** The numbering of the whole a flow is a part of, for a caller that lays that part out apart. */
+    var numbersOf: Numbering? = null
+
+    // Opened up here, so a shape goes stale when one of the user's shortcuts changes.
+    private fun drawn(run: Run): String = com.atlasnotes.core.paper.Shortcuts.expand(numbers?.resolve(run.text) ?: run.text)
+
     /** What a page break's on-screen mark says, installed by the host so it can be translated. */
     var pageBreakLabel: String = "Page break"
 
@@ -101,6 +111,8 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
         val mathShow: Array<MathShow?>,
         /** Per run: the box a formula holds its line open with, its own or a guess while it is pending. */
         val mathBox: Array<MathBox?>,
+        /** Per run: the LaTeX a formula draws, its labels and references turned into numbers. */
+        val mathText: Array<String?>,
         /** The runs holding a guess, asked after again each pass until their own boxes land. */
         val pending: IntArray,
     )
@@ -143,7 +155,7 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
         val reveal = if (para.runs.any { it.style.math }) revealedMath(para) else -1
         shapes[para]?.let {
             if (it.rev == para.rev && it.defaultsKey == key && it.bold == bold && it.reveal == reveal &&
-                (it.pass == pass || stillPending(para, it.shape))
+                (it.pass == pass || sameNumbers(para, it.shape) && stillPending(para, it.shape))
             ) {
                 it.pass = pass
                 return it.shape
@@ -154,6 +166,7 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
         val atom = BooleanArray(text.length)
         val mathShow = arrayOfNulls<MathShow>(para.runs.size)
         val mathBox = arrayOfNulls<MathBox>(para.runs.size)
+        val mathText = arrayOfNulls<String>(para.runs.size)
         val pending = ArrayList<Int>()
         val runEnds = IntArray(para.runs.size)
         val runMetrics = arrayOfNulls<LineMetrics>(para.runs.size)
@@ -168,17 +181,19 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
             var box: MathBox? = null
             if (run.style.math) {
                 val ts = math
+                val latex = drawn(run)
+                mathText[i] = latex
                 mathShow[i] = when {
                     offset == reveal -> MathShow.SOURCE
                     ts == null || !ts.ready() || run.text.isEmpty() -> MathShow.SOURCE
-                    else -> when (val size = ts.size(run.text, font.pointSize, run.style.mathDisplay)) {
+                    else -> when (val size = ts.size(latex, font.pointSize, run.style.mathDisplay)) {
                         is MathBox -> {
                             box = size
                             MathShow.FORMULA
                         }
                         MathSize.Pending -> {
                             val em = measurer.metrics(proseFont(flow, para, run.style, bold)).height / LINE_PER_EM
-                            box = MathEstimate.box(run.text, em)
+                            box = MathEstimate.box(latex, em)
                             pending.add(i)
                             MathShow.PENDING
                         }
@@ -222,18 +237,23 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
             atom,
             mathShow,
             mathBox,
+            mathText,
             pending.toIntArray(),
         )
         shapes[para] = ShapeEntry(para.rev, key, bold, reveal, shape, pass)
         return shape
     }
 
+    /** Whether every formula of [shape] would still say the same: a block moved elsewhere renumbers this one. */
+    private fun sameNumbers(para: Paragraph, shape: ParaShape): Boolean =
+        para.runs.withIndex().all { (i, run) -> !run.style.math || shape.mathText[i] == drawn(run) }
+
     /** Whether [shape]'s guessed formulas are all still pending; asking keeps them queued first. */
     private fun stillPending(para: Paragraph, shape: ParaShape): Boolean {
         val ts = math ?: return true
         for (i in shape.pending) {
             val run = para.runs[i]
-            if (ts.size(run.text, shape.runFonts[i].pointSize, run.style.mathDisplay) != MathSize.Pending) return false
+            if (ts.size(shape.mathText[i]!!, shape.runFonts[i].pointSize, run.style.mathDisplay) != MathSize.Pending) return false
         }
         return true
     }
@@ -499,6 +519,7 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
         if (pageBoxes.isEmpty()) return FlowFrame(emptyList(), flow.rev, 0, defColor, codeBackground(), cells)
         pass++
         math?.beginLayout()
+        numbers = numbersOf ?: if (flow.paragraphs.any { p -> p.runs.any { it.style.math && Numbering.mentions(it.text) } }) Numbering.of(flow) else null
         pruneCaches(flow)
         val contentRects = pageBoxes.map { contentRectOf(it, flow.margins, dpi) }
         val spare = addedPage?.let { contentRectOf(it, flow.margins, dpi) } ?: contentRects.last()
@@ -870,8 +891,8 @@ class FlowLayout(private val measurer: TextMeasurer, private val math: MathTypes
                 if (show == MathShow.FORMULA || show == MathShow.PENDING) {
                     segs.add(
                         Seg(
-                            shape.text.substring(from, to), xs[from - bl.startChar], font, style,
-                            math = true, start = from, box = shape.mathBox[r], pending = show == MathShow.PENDING,
+                            shape.mathText[r]!!, xs[from - bl.startChar], font, style,
+                            math = true, start = from, length = to - from, box = shape.mathBox[r], pending = show == MathShow.PENDING,
                         ),
                     )
                     mathStarts += from

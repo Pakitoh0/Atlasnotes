@@ -1,5 +1,7 @@
 package com.atlasnotes
 
+import com.atlasnotes.ui.PdfFormulaOverlay
+import com.atlasnotes.ui.ScaleOverlay
 import com.atlasnotes.ui.glass.glassSource
 import android.content.Context
 import android.content.Intent
@@ -115,8 +117,11 @@ import com.atlasnotes.ui.ReadingIslands
 import com.atlasnotes.ui.ToolbarAround
 import com.atlasnotes.ui.ZoomPill
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.hushedBy
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.watchesWriting
 import com.atlasnotes.ui.theme.AtlasNotesTheme
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -220,7 +225,7 @@ class EditorActivity : ComponentActivity() {
                 ready = true
                 ed.prewarmBackstage() // warm recents/explorer caches so the first backstage open is instant
             }
-            AtlasNotesTheme(ed.palette, ed.cornerStyle) {
+            AtlasNotesTheme(ed.palette, ed.cornerStyle, ed.theme) {
                 CompositionLocalProvider(com.atlasnotes.ui.LocalToolbarLook provides ed.toolbarLook, com.atlasnotes.ui.glass.LocalGlassLook provides ed.glassLook) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (ready) {
@@ -232,6 +237,9 @@ class EditorActivity : ComponentActivity() {
                                 onImportConsumed = { pendingImport = null },
                             )
                             SideEffect { launched = true }
+                            // Once by itself, and whenever Settings asks for it.
+                            val firstTime = remember(ed.prefsVersion) { !ed.preferences.themesSeen }
+                            if (firstTime || ed.choosingTheme) com.atlasnotes.ui.ThemesScreen(ed, firstTime && !ed.choosingTheme) { ed.choosingTheme = false }
                         }
                         if (glitch) {
                             androidx.compose.animation.AnimatedVisibility(
@@ -1856,7 +1864,7 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
 
 /** The Focus header and tool bar of [editor]'s document, for a note or a canvas alike. */
 @Composable
-private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean, onFocus: () -> Unit) {
+private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean, hush: com.atlasnotes.ui.WritingHush, onFocus: () -> Unit) {
     val canvas = if (editor.canvasOpen) editor.infinite else null
     val more = com.atlasnotes.ui.icons.FocusIcons.more
     // Moves between the header and focus mode without leaving composition, which would close a live Dual session.
@@ -1867,7 +1875,7 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean
     }
     if (focusMode) dual(true)
     // Focus mode (owner, hotfix): the header goes and the tool bar stays; a floating bubble brings the header back.
-    if (!focusMode) com.atlasnotes.ui.FocusDocumentHeader(
+    if (!focusMode) Box(Modifier.hushedBy(hush)) { com.atlasnotes.ui.FocusDocumentHeader(
         title = editor.shownTitle,
         onBack = actions.onOpenBackstage,
         saveFailed = editor.saveFailed,
@@ -1876,11 +1884,15 @@ private fun FocusChrome(editor: Editor, actions: PaneActions, focusMode: Boolean
         // The page index lives in the side panel; only notes have one.
         onIndex = if (canvas == null) editor::toggleSidebar else null,
         indexOn = editor.sidebarVisible,
+        history = if (!com.atlasnotes.ui.theme.LocalAppTheme.current.pill) null else ({
+            com.atlasnotes.ui.HeaderIcon(com.atlasnotes.ui.icons.FocusIcons.undo, stringResource(R.string.undo), enabled = canvas?.canUndo ?: editor.canUndo) { if (canvas != null) canvas.undo() else editor.undo() }
+            com.atlasnotes.ui.HeaderIcon(com.atlasnotes.ui.icons.FocusIcons.redo, stringResource(R.string.redo), enabled = canvas?.canRedo ?: editor.canRedo) { if (canvas != null) canvas.redo() else editor.redo() }
+        }),
     ) {
         dual(false)
         if (canvas != null) com.atlasnotes.ui.CanvasSettingsButton(canvas, actions.fullscreen, actions.onToggleFullscreen, editor.tabs, icon = more) { editor.links.showingBacklinks = true }
         else com.atlasnotes.ui.NoteSettingsButton(editor, actions.fullscreen, actions.onToggleFullscreen, actions.onImportTemplate, icon = more)
-    }
+    } }
 }
 
 /** The pages to pick from in the document at [uri]; null until they are counted, and for one with nothing to pick. */
@@ -1892,8 +1904,30 @@ private fun pageChoiceFor(editor: Editor, uri: String?): com.atlasnotes.ui.PageC
     }.value
 
 @Composable
-private fun FocusInkBar(editor: Editor, actions: PaneActions) {
+private fun FocusInkBar(editor: Editor, actions: PaneActions, focusMode: Boolean, hush: com.atlasnotes.ui.WritingHush) {
     val canvas = if (editor.canvasOpen) editor.infinite else null
+    val context = LocalContext.current
+    val look = com.atlasnotes.ui.theme.LocalAppTheme.current
+    // Links need the library's folder to point into.
+    val themeTools = remember(look, editor.browseRoot) {
+        com.atlasnotes.ui.themeTools(look)
+            .filter { it != com.atlasnotes.ui.ThemeTool.LINK || editor.browseRoot != null }
+    }
+    val onSelection: (com.atlasnotes.ui.ThemeTool) -> Unit = { tool ->
+        val host: com.atlasnotes.ui.SelectionMenuHost = canvas ?: editor
+        val done = when (tool) {
+            com.atlasnotes.ui.ThemeTool.CALCULATE -> host.canCalculate().also { if (it) host.calculateSelection() }
+            else -> (host.selectionMenuRect != null).also { if (it) editor.links.picking = host }
+        }
+        if (!done && host.selectionMenuRect != null) {
+            // Asking for the lasso again would go round in circles: say what is missing.
+            editor.say(context.getString(R.string.theme_tool_cannot))
+        } else if (!done) {
+            if (canvas != null) canvas.armTool(com.atlasnotes.core.tools.Tool.LASSO) else editor.selectTool(com.atlasnotes.core.tools.Tool.LASSO)
+            editor.say(context.getString(R.string.theme_tool_select_first))
+        }
+    }
+    val addons = remember(look, editor.prefsVersion, canvas, editor.hasPdf) { com.atlasnotes.ui.addonsFor(editor.preferences, canvas != null, editor.hasPdf) }
     val tools = if (canvas != null) com.atlasnotes.ui.FocusTools(
         host = canvas, tool = canvas.tool, arm = canvas::armTool,
         colors = canvas.toolbarColors, activeColor = canvas.activeColorIndex,
@@ -1902,7 +1936,8 @@ private fun FocusInkBar(editor: Editor, actions: PaneActions) {
         armSticky = canvas::insertSticky, stickyOn = false, insertTable = canvas::insertTable, textTool = null, rulerOn = null, toggleRuler = {},
         insertImage = { actions.onInsertCanvasImage(editor, null) }, takePhoto = { actions.onTakePhoto(editor) },
         insertAudio = { actions.onInsertAudio(editor) }, recordAudio = { actions.onRecordAudio(editor) },
-        noteTools = emptyList(),
+        noteTools = emptyList(), themeTools = themeTools, onSelection = onSelection,
+        addons = addons, onAddon = editor::openAddon,
     ) else com.atlasnotes.ui.FocusTools(
         host = editor, tool = editor.tool, arm = editor::selectTool,
         colors = editor.toolbarColors, activeColor = editor.activeColorIndex,
@@ -1916,16 +1951,19 @@ private fun FocusInkBar(editor: Editor, actions: PaneActions) {
             com.atlasnotes.core.tools.Tool.TEXT, com.atlasnotes.core.tools.Tool.INSERT_SPACE,
             com.atlasnotes.core.tools.Tool.MARKUP.takeIf { editor.hasPdf },
         ),
+        themeTools = themeTools, onSelection = onSelection,
+        addons = addons, onAddon = editor::openAddon,
     )
     // The laser leaves the bar's touches to the bar, as it does the configurable one.
-    Box(Modifier.onGloballyPositioned { com.atlasnotes.ui.Laser.bar = it.boundsInWindow() }) {
+    Box(Modifier.onGloballyPositioned { com.atlasnotes.ui.Laser.bar = it.boundsInWindow() }.hushedBy(hush)) {
         com.atlasnotes.ui.FocusToolbar(
             tools,
             canUndo = canvas?.canUndo ?: editor.canUndo,
             canRedo = canvas?.canRedo ?: editor.canRedo,
             onUndo = { if (canvas != null) canvas.undo() else editor.undo() },
             onRedo = { if (canvas != null) canvas.redo() else editor.redo() },
-            onPlace = { editor.placeToolbar(it, false) },
+            onPlace = { editor.placeToolbar(it, look.pill) },
+            historyInMore = focusMode,
         )
     }
 }
@@ -1973,6 +2011,9 @@ private fun EditorPane(
     }
     // Split panes share the configurable bar. Single editors reuse its edge and insets.
     val focusChrome = !closable
+    val hush = com.atlasnotes.ui.rememberWritingHush(editor)
+    val hides = focusChrome && com.atlasnotes.ui.theme.LocalAppTheme.current.pill
+    SideEffect { if (hush.on != hides) hush.on = hides }
     // The colour a swatch drag carries rides over the whole pane, toolbar and page alike.
     Box(modifier) {
         Column(
@@ -1996,8 +2037,8 @@ private fun EditorPane(
                         .background((if (focused) palette.accent else palette.border).toComposeColor()),
                 )
             }
-            val bar: @Composable () -> Unit = if (focusChrome) ({ FocusInkBar(editor, actions) }) else ({ PaneBar(editor, actions, closable) })
-            if (focusChrome) FocusChrome(editor, actions, focusMode = focusMode, onFocus = { focusMode = true })
+            val bar: @Composable () -> Unit = if (focusChrome) ({ FocusInkBar(editor, actions, focusMode, hush) }) else ({ PaneBar(editor, actions, closable) })
+            if (focusChrome) FocusChrome(editor, actions, focusMode = focusMode, hush = hush, onFocus = { focusMode = true })
             if (editor.canvasOpen) {
                 val canvas = editor.infinite
                 // The canvas is drawn by OpenGL, which glass cannot see through, so its chrome stays solid.
@@ -2011,7 +2052,7 @@ private fun EditorPane(
                         DisposableEffect(canvas) { onDispose { canvas.view.setInteractive(false, linger = false) } }
                         AndroidView(
                             factory = { detached(canvas.surfaces) },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().watchesWriting(hush, { canvas.tool }, { editor.preferences.fingerDraws }),
                             update = { canvas.view.publish() },
                         )
                         // The GL surface is black until its first frame, which waits behind a big canvas's meshes: show paper meanwhile.
@@ -2037,6 +2078,7 @@ private fun EditorPane(
                         com.atlasnotes.ui.LongPressMenu(canvas, onInsertImageAt = { c -> actions.onInsertCanvasImage(editor, c) })
                         ZoomPill(canvas)
                         com.atlasnotes.ui.BottomPills(editor, canvas, Modifier.align(Alignment.BottomCenter))
+                        ScaleOverlay(editor)
                         com.atlasnotes.ui.CanvasDebugOverlay(canvas)
                     }
                 }
@@ -2084,7 +2126,7 @@ private fun EditorPane(
                             Box(Modifier.fillMaxSize().then(if (glassShown) Modifier.glassSource(backdrop) else Modifier)) {
                                 AndroidView(
                                     factory = { detached(editor.surfaces) },
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier.fillMaxSize().watchesWriting(hush, { editor.tool }, { editor.preferences.fingerDraws }),
                                     update = { editor.view.requestRender() }, // repaint on (re)attach so a push never flashes blank
                                 )
                             }
@@ -2118,6 +2160,8 @@ private fun EditorPane(
                             com.atlasnotes.ui.TableChrome(editor)
                             ZoomPill(editor)
                             com.atlasnotes.ui.BottomPills(editor, editor, Modifier.align(Alignment.BottomCenter))
+                            ScaleOverlay(editor)
+                            PdfFormulaOverlay(editor)
                         }
                     }
                     // The panel follows the toolbar: floating beside a floating bar, docked beside a docked one.
@@ -2143,6 +2187,7 @@ private fun EditorPane(
             }
         }
         com.atlasnotes.ui.LinkDialogs(editor)
+        com.atlasnotes.ui.AddonPanels(editor)
         com.atlasnotes.ui.ColorDropOverlay(if (editor.canvasOpen) editor.infinite else editor)
         if (focusChrome && focusMode) {
             // Back leaves focus mode too, once an open text box or caret has had it (their handlers sit in EditorScreen).
@@ -2176,7 +2221,7 @@ private fun BoxScope.FocusExitBubble(top: Dp, drag: Offset, onDrag: (Offset) -> 
                 .shadow(6.dp, shape)
                 .clip(shape)
                 .background(palette.surface.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .pointerInput(minX, maxY) { detectDragGestures { change, amount -> change.consume(); onDrag(clamp(latest + amount)) } }
                 .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = label, onClick = onExit),
             contentAlignment = Alignment.Center,

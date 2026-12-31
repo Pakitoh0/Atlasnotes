@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.atlasnotes.R
 import com.atlasnotes.core.tools.Tool
 import com.atlasnotes.core.tools.ToolbarItem
-import com.atlasnotes.settings.ToolbarSize
 import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
@@ -231,7 +230,7 @@ internal fun CanvasDocumentHeader(
     val palette = LocalPalette.current
     val entries = editor.toolbarLayout.visibleSections.flatMap { it.visibleEntries }.map { it.item }
     Column(Modifier.fillMaxWidth().background(palette.surface.toComposeColor())) {
-        CompositionLocalProvider(LocalBar provides barMetrics(ToolbarSize.COMFORTABLE)) {
+        CompositionLocalProvider(LocalBar provides barMetrics(120)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

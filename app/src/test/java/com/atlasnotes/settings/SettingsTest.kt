@@ -514,142 +514,6 @@ class SettingsTest {
         }
     }
 
-    @Test fun materialDefaultsUseSystemWithBubblegumReady() {
-        val defaults = Preferences.fromJson(JSONObject())
-        assertEquals(MaterialColourMode.SYSTEM, defaults.materialMode)
-        assertEquals(Rgba(255, 107, 154), defaults.materialAccent)
-        assertEquals(Rgba(122, 92, 255), defaults.materialSurface)
-        val keys = listOf("material_mode", "material_seed", "material_single_seed", "material_dual_seed", "material_surface_seed", "material_surface_auto")
-        for (key in keys) assertFalse(key, defaults.toJson().has(key))
-    }
-
-    @Test fun legacySingleToneLoadsAsAnAccentWithoutSurface() {
-        val loaded = Preferences.fromJson(JSONObject().put("material_seed", "#2196f3"))
-        assertEquals(MaterialColourMode.CUSTOM, loaded.materialMode)
-        assertEquals(Rgba(33, 150, 243), loaded.materialAccent)
-        assertNull(loaded.materialSurface)
-        assertEquals(loaded, Preferences.fromJson(loaded.toJson()))
-    }
-
-    @Test fun legacyDualToneLoadsBothColours() {
-        val loaded = Preferences.fromJson(JSONObject()
-            .put("material_dual_tone", true).put("material_seed", "#800000")
-            .put("material_surface_seed", "#000080"))
-        assertEquals(MaterialColourMode.CUSTOM, loaded.materialMode)
-        assertEquals(Rgba(128, 0, 0), loaded.materialAccent)
-        assertEquals(Rgba(0, 0, 128), loaded.materialSurface)
-        assertEquals(loaded, Preferences.fromJson(loaded.toJson()))
-    }
-
-    @Test fun legacyDualToneRetainsOldFallbackColours() {
-        val json = JSONObject().put("material_dual_tone", true)
-        val loaded = Preferences.fromJson(json)
-        assertEquals(Preferences.LEGACY_ACCENT, loaded.materialAccent)
-        assertEquals(Rgba(33, 150, 243), loaded.materialSurface)
-        val classicAccent = Preferences.fromJson(json.put("accent_color", "#123456"))
-        assertEquals(Rgba(18, 52, 86), classicAccent.materialAccent)
-        assertEquals(classicAccent, Preferences.fromJson(classicAccent.toJson()))
-    }
-
-    @Test fun separateToneSeedsMergeOnTheActiveModesColours() {
-        // Dual tone active, with an older single-tone accent saved beside it.
-        val dual = Preferences.fromJson(JSONObject().put("material_mode", "dual").put("material_single_seed", "#009688")
-            .put("material_seed", "#ff6b9a").put("material_dual_tone", true).put("material_surface_seed", "#7a5cff"))
-        assertEquals(MaterialColourMode.CUSTOM, dual.materialMode)
-        assertEquals(Rgba(255, 107, 154), dual.materialAccent)
-        assertEquals(Rgba(122, 92, 255), dual.materialSurface)
-        val single = Preferences.fromJson(JSONObject().put("material_mode", "single").put("material_single_seed", "#009688")
-            .put("material_dual_seed", "#800000").put("material_surface_seed", "#000080"))
-        assertEquals(Rgba(0, 150, 136), single.materialAccent)
-        assertNull(single.materialSurface)
-        assertEquals(Rgba(244, 67, 54), Preferences.fromJson(JSONObject().put("material_mode", "single")).materialAccent)
-    }
-
-    @Test fun olderVersionsStillReadTheColours() {
-        val single = Preferences(materialAccent = Rgba(4, 5, 6), materialSurface = null).toJson()
-        assertEquals("single", single.getString("material_mode"))
-        assertEquals("#040506", single.getString("material_single_seed"))
-        val dual = Preferences(materialAccent = Rgba(4, 5, 6), materialSurface = Rgba(7, 8, 9)).toJson()
-        assertEquals("dual", dual.getString("material_mode"))
-        assertEquals("#040506", dual.getString("material_dual_seed"))
-        assertEquals("#070809", dual.getString("material_surface_seed"))
-        assertTrue(dual.getBoolean("material_dual_tone"))
-    }
-
-    @Test fun untouchedMorningMovesToBubblegum() {
-        // What a two-tone install that never changed its colours saved while Morning was the default.
-        val loaded = Preferences.fromJson(JSONObject().put("material_mode", "dual")
-            .put("material_seed", "#9a7c42").put("material_dual_tone", true).put("material_surface_seed", "#3d75e6"))
-        assertEquals(MaterialColourMode.CUSTOM, loaded.materialMode)
-        assertEquals(Preferences.DEFAULT_MATERIAL_ACCENT, loaded.materialAccent)
-        assertEquals(Preferences.DEFAULT_MATERIAL_SURFACE, loaded.materialSurface)
-        assertEquals(loaded, Preferences.fromJson(loaded.toJson()))
-    }
-
-    @Test fun morningChosenSinceBubblegumStays() {
-        val morning = Preferences(materialMode = MaterialColourMode.CUSTOM,
-            materialAccent = Rgba(154, 124, 66), materialSurface = Rgba(61, 117, 230))
-        assertEquals(morning, Preferences.fromJson(morning.toJson()))
-        val ownSurface = Preferences.fromJson(JSONObject().put("material_mode", "dual")
-            .put("material_seed", "#9a7c42").put("material_dual_tone", true).put("material_surface_seed", "#000080"))
-        assertEquals(Rgba(154, 124, 66), ownSurface.materialAccent)
-        assertEquals(Rgba(0, 0, 128), ownSurface.materialSurface)
-    }
-
-    @Test fun customMaterialOptionsDefaultForgivingly() {
-        for (value in listOf<Any>(JSONObject.NULL, "unknown", "medium", "high", 123, JSONObject())) {
-            val p = Preferences.fromJson(JSONObject().put("material_style", value).put("material_contrast", value))
-            assertEquals(MaterialStyle.TONAL_SPOT, p.materialStyle)
-            assertFalse(p.toJson().has("material_contrast"))
-        }
-        val defaults = Preferences.fromJson(JSONObject())
-        assertEquals(MaterialStyle.TONAL_SPOT, defaults.materialStyle)
-        assertFalse(defaults.toJson().has("material_style"))
-        assertFalse(defaults.toJson().has("material_contrast"))
-    }
-
-    @Test fun materialOptionsDefaultForgivingly() {
-        for (value in listOf<Any>(JSONObject.NULL, "unknown", 123, JSONObject())) {
-            val loaded = Preferences.fromJson(JSONObject()
-                .put("material_mode", value).put("material_dual_tone", value)
-                .put("material_seed", value).put("material_single_seed", value)
-                .put("material_dual_seed", value).put("material_surface_seed", value))
-            assertEquals(MaterialColourMode.SYSTEM, loaded.materialMode)
-            assertEquals(Preferences.DEFAULT_MATERIAL_ACCENT, loaded.materialAccent)
-            assertEquals(Preferences.DEFAULT_MATERIAL_SURFACE, loaded.materialSurface)
-        }
-    }
-
-    @Test fun customColoursSurviveSystemColoursAndRestarts() {
-        fun reload(p: Preferences) = Preferences.fromJson(p.toJson())
-        for (surface in listOf(null, Rgba(10, 11, 12))) {
-            val custom = reload(Preferences(materialAccent = Rgba(7, 8, 9), materialSurface = surface))
-            val system = reload(custom.copy(materialMode = MaterialColourMode.SYSTEM))
-            assertFalse(system.toJson().has("material_seed"))
-            assertFalse(system.toJson().has("material_dual_tone"))
-            assertEquals(custom, reload(system.copy(materialMode = MaterialColourMode.CUSTOM)))
-        }
-    }
-
-    @Test fun materialColoursAndStylesSurviveAllModesAndAppearanceSwitches() {
-        for (style in MaterialStyle.entries) for (mode in MaterialColourMode.entries) for (surface in listOf(null, Rgba(0, 0, 128))) {
-            val p = Preferences(materialMode = mode, materialAccent = Rgba(128, 0, 0), materialSurface = surface, materialStyle = style)
-            assertEquals(p, Preferences.fromJson(p.toJson()))
-            for (appearance in listOf("light", "dark", "oled", "system")) {
-                val changed = p.copy(uiAppearance = appearance)
-                assertEquals(changed, Preferences.fromJson(changed.toJson()))
-            }
-        }
-    }
-
-    @Test fun materialContrastRoundTripsAndRejectsOutOfRange() {
-        for (level in listOf(-1.0, -0.3, 0.5, 1.0)) {
-            val p = Preferences(materialContrast = level)
-            assertEquals(p, Preferences.fromJson(p.toJson()))
-        }
-        assertEquals(0.0, Preferences.fromJson(JSONObject().put("material_contrast", 1.5)).materialContrast, 0.0)
-    }
-
     @Test fun cornerStyleRoundTripsAndDefaultsToRounded() {
         for (style in CornerStyle.entries) {
             val p = Preferences(cornerStyle = style)
@@ -659,26 +523,40 @@ class SettingsTest {
     }
 
     @Test fun toolbarLookRoundTripsAndDefaults() {
-        for (size in ToolbarSize.entries) for (position in ToolbarPosition.entries) for (floating in listOf(false, true)) {
-            val p = Preferences(toolbarLook = ToolbarLook(position, size, floating))
+        for (scale in listOf(70, 85, 100, 120)) for (position in ToolbarPosition.entries) for (floating in listOf(false, true)) {
+            val p = Preferences(toolbarLook = ToolbarLook(position, scale, floating))
             assertEquals(p, Preferences.fromJson(p.toJson()))
         }
         val junk = JSONObject().put("toolbar_size", "huge").put("toolbar_position", "middle")
         assertEquals(ToolbarLook(), Preferences.fromJson(junk).toolbarLook)
-        assertFalse(Preferences().toJson().has("toolbar_size"))
+        assertFalse(Preferences().toJson().has("toolbar_scale"))
+        fun scaleOf(key: String, value: Any) = Preferences.fromJson(JSONObject().put(key, value)).toolbarLook.scale
+        assertEquals(120, scaleOf("toolbar_scale", 900))
+        assertEquals(85, scaleOf("toolbar_scale", "big"))
+        // The sizes of older versions.
+        assertEquals(90, scaleOf("toolbar_size", "compact"))
+        assertEquals(115, scaleOf("toolbar_size", "comfortable"))
         assertFalse(Preferences().toJson().has("toolbar_position"))
         assertFalse(Preferences().toJson().has("toolbar_floating"))
     }
 
-    @Test fun aGlassSettingFromAnOlderVersionIsIgnored() {
-        assertEquals(Preferences.fromJson(JSONObject()), Preferences.fromJson(JSONObject().put("liquid_glass", true).put("glass_intensity", 80)))
+    /** Colours, contrast and style are the theme's now: what an older version stored changes nothing, and stays stored for it. */
+    @Test fun coloursPickedByHandAreKeptButNeverRead() {
+        val stored = mapOf(
+            "material_mode" to "dual", "material_dual_tone" to true, "material_seed" to "#7df4ea", "material_single_seed" to "#009688",
+            "material_dual_seed" to "#7df4ea", "material_surface_seed" to "#2fa6b3", "material_contrast" to 0.5, "material_style" to "monochrome",
+        )
+        val p = Preferences.fromJson(JSONObject(stored))
+        assertEquals(Preferences.fromJson(JSONObject()), p.copy(retired = emptyMap()))
+        val saved = Preferences.fromJson(JSONObject(p.toJson().toString())).toJson()
+        for ((key, value) in stored) assertEquals(key, value.toString(), saved.get(key).toString())
+        // Junk is dropped, and a fresh install stores none of them.
+        assertTrue(Preferences.fromJson(JSONObject().put("material_mode", JSONObject.NULL).put("material_seed", JSONObject())).retired.isEmpty())
+        assertTrue(Preferences().toJson().keys().asSequence().none { it.startsWith("material_") })
     }
 
-    @Test fun defaultPresetsRoundTripInEveryMode() {
-        for (mode in MaterialColourMode.entries) {
-            val p = Preferences(materialMode = mode)
-            assertEquals(p, Preferences.fromJson(p.toJson()))
-        }
+    @Test fun aGlassSettingFromAnOlderVersionIsIgnored() {
+        assertEquals(Preferences.fromJson(JSONObject()), Preferences.fromJson(JSONObject().put("liquid_glass", true).put("glass_intensity", 80)))
     }
 
     @Test fun startFullscreenRoundTrips() {

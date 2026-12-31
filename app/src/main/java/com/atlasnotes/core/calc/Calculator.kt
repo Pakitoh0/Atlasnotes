@@ -27,6 +27,9 @@ object Calculator {
         Result(text, write(x, comma, money != null) + (money?.let { " $it" } ?: ""))
     }.getOrNull()
 
+    /** What [source] comes to as a number, a lone one included; null when it has no answer. */
+    fun value(source: String): Double? = runCatching { Parser(plain(source)).whole() }.getOrNull()
+
     /** [source] without its LaTeX, as [Parser] reads it. */
     internal fun plain(source: String): String {
         var s = source.trim().trim('$').replace("{,}", ",").replace("\\$", "$").replace("\\%", "%")

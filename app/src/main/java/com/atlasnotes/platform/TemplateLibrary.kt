@@ -10,6 +10,8 @@ import com.atlasnotes.core.model.Document
 import com.atlasnotes.core.model.ImageData
 import com.atlasnotes.core.model.Page
 import com.atlasnotes.core.model.PageTemplates
+import com.atlasnotes.core.model.PageStyle
+import com.atlasnotes.core.model.Rgba
 import com.atlasnotes.core.model.Rooms
 import com.atlasnotes.core.model.sourceHeight
 import com.atlasnotes.core.model.sourceWidth
@@ -484,15 +486,16 @@ object TemplateLibrary {
      * Paint [page]'s template into [r] in page-local content px. [cover] is the page's whole paper,
      * margins included; [region] is the part being painted. A page showing an imported PDF gets its
      * template in the margins and the room inserted into it only, so the PDF itself is never drawn
-     * over. [minLine] is the thinnest line in content px, so a thumbnail's ruling stays visible.
+     * over. [minLine] is the thinnest line in content px, so a thumbnail's ruling stays visible. [rule] colours
+     * the ruling on screen where neither the page nor the note picked a colour for it.
      */
-    fun paint(r: Renderer, doc: Document, page: Page, cover: Rect, region: Rect, minLine: Double = 0.0) {
+    fun paint(r: Renderer, doc: Document, page: Page, cover: Rect, region: Rect, minLine: Double = 0.0, rule: Rgba? = null) {
         val key = page.resolvedTemplate(doc)
         val t = template(doc, key) ?: return
         val mm = doc.dpi / 25.4
         val papers = if (page.pdfPage == null) listOf(cover) else Rooms.paper(cover, page.rooms, page.sourceWidth, page.sourceHeight)
         val values = values(t, doc, page)
-        val ink = page.resolvedPatternColor(doc)
+        val ink = page.resolvedPatternColor(doc).let { if (rule != null && it == PageStyle.DEFAULT_PATTERN_COLOR) rule else it }
         val accent = page.resolvedAccentColor(doc)
         for (paper in papers) {
             if (!paper.intersects(region)) continue

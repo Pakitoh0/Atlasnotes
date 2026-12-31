@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), canvas=$("canvas"), ctx=canvas.getContext(
 const es=navigator.language.startsWith("es"), t=(a,b)=>es?a:b;
 if(!es){
   document.documentElement.lang="en";
-  for(const [key,value] of Object.entries({"h1":"Connect your board","#help":"Enter the Web key from the terminal. Then confirm your board on the tablet with the Tablet key.","label[for=code]":"Web key","button[type=submit]":"Connect over USB","#follow span":"Follow tablet","#pen span":"Draw","#text span":"Text","#pan span":"Pan","#fit":"Fit","#end":"Disconnect","#penopts label span":"Colour","#penopts label:last-child span":"Width","#textopts span":"Added to the document open on the tablet.","#panopts span":"Drag to move the view; the wheel zooms.","#keys":"Enter: place · Shift+Enter: new line · Esc: cancel","#cancel":"Cancel","#put":"Place on tablet"})) $(key).textContent=value;
+  for(const [key,value] of Object.entries({"h1":"Connect your board","#help":"Enter the Web key from the terminal. Then confirm your board on the tablet with the Tablet key.","label[for=code]":"Web key","button[type=submit]":"Connect over USB","#follow span":"Follow tablet","#pen span":"Draw","#text span":"Text","#pan span":"Pan","#fit":"Fit","#end":"Disconnect","#penopts label span":"Colour","#penopts label:last-child span":"Width","#math span":"Formula","#texthelp":"Added to the document open on the tablet.","#panopts span":"Drag to move the view; the wheel zooms.","#keys":"Enter: place · Shift+Enter: new line · Esc: cancel","#cancel":"Cancel","#put":"Place on tablet"})) $(key).textContent=value;
   canvas.setAttribute("aria-label","Board");
   $("#color").setAttribute("aria-label","Stroke colour");$("#width").setAttribute("aria-label","Stroke width");
   $("#note").setAttribute("aria-label","Text for the tablet. Enter places it, Shift+Enter breaks the line, Esc cancels");
@@ -13,8 +13,16 @@ let token="",seq=-1,board=null,zoom=1,x=0,y=0,mode="pan",drag=null,line=[],pendi
 // The tablet's view and the pictures of what lies under its ink (PDF, images, template), by id:
 // every area already seen stays, the newest on top.
 let follow=true;const pics=new Map();
+// Pictures the helper let go of, shown until the ones that replace them load: an edit does not blink.
+let stale=[];
 // Text sent from here, grey where it was put until a picture painted after the tablet took it.
 let ghosts=[],noteAt=null,grip=null;
+// Text goes over as words or, where the tablet knows how, as a formula in LaTeX.
+let formula=false;
+// A formula of the tablet being put right here: {id,base,rect,was}, and `clash` once the tablet refused the change.
+let fixing=null,hovered=null;
+// Corrections on their way: the tablet takes each one or says why not. They outlive a cut cable.
+let fixes=[],keep=null;
 // Once the tablet takes a text, a short "done" mark stays beside it, even after the picture repaints.
 let dones=[];
 // A note with a PDF arrives page by page: a bar counts them, once per connection, without blocking.
@@ -47,6 +55,7 @@ function render(){
     for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);
     if(points.length===2)ctx.lineTo(points[0]+.01,points[1]);ctx.stroke();
   }
+  for(const {img,rect:[l,t,r,b]} of stale)ctx.drawImage(img,l,t,r-l,b-t);
   // Whole pages first; the sharper views of the tablet's zoom on top.
   for(const bg of [...board?.pages||[],...board?.bgs||[]]){const p=pics.get(bg.id);if(p?.img){const [l,t,r,b]=bg.rect;ctx.drawImage(p.img,l,t,r-l,b-t)}}
   ctx.strokeStyle="#8886";ctx.lineWidth=1/zoom;
@@ -72,6 +81,8 @@ function render(){
     ctx.fillStyle=m.ok?"#dcefe6":"#eceeec";ctx.beginPath();ctx.roundRect(mx,my,w,22,11);ctx.fill();
     ctx.fillStyle=m.ok?"#14533f":"#4d5a55";ctx.fillText(m.label,mx+9,my+11);
   }
+  const f=!canvas.hidden&&mode==="text"&&board?.edit&&(fixing||hovered);
+  if(f){const [l,a,r,b]=f.rect;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent");ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x+l*zoom-4,y+a*zoom-4,(r-l)*zoom+8,(b-a)*zoom+8,6);ctx.stroke()}
   placeNote();
 }
 function resize(){
@@ -116,35 +127,92 @@ function setFollow(on){
   glide=null;
   if(on){followView();render()}
 }
+const settled=()=>{if(![...pics.values()].some(p=>!p.img))stale=[]};
 // Keeps the pictures the helper still lists, fetching the new ones.
 function syncPictures(){
   const list=[...board?.pages||[],...board?.bgs||[]],ids=new Set(list.map(bg=>bg.id));
-  for(const id of pics.keys())if(!ids.has(id))pics.delete(id);
+  for(const [id,p] of pics)if(!ids.has(id)){if(p.img)stale.push(p);pics.delete(id)}
   for(const bg of list)if(!pics.has(bg.id))loadPicture(bg);
+  settled();
 }
 async function loadPicture(bg){
-  pics.set(bg.id,{img:null});
+  pics.set(bg.id,{img:null,rect:bg.rect});
   try{
     const res=await api({bg:bg.id});
     const img=new Image();
     img.onload=()=>{
       const p=pics.get(bg.id);if(!p||!board)return;
-      p.img=img;showLoading();
+      p.img=img;settled();showLoading();
       ghosts=ghosts.filter(g=>g.seen===undefined||bg.id<=g.seen);render();
     };
     img.src="data:image/"+(res.t==="webp"?"webp":"jpeg")+";base64,"+res.data;
-  }catch{pics.delete(bg.id)}
+  }catch{pics.delete(bg.id);settled()}
 }
-function closeNote(){$("#box").hidden=true;noteAt=null;grip=null;$("#note").value="";$("#put").disabled=true;showHint()}
+function closeNote(){$("#box").hidden=true;noteAt=null;grip=null;fixing=null;hovered=null;$("#note").value="";$("#put").disabled=true;showKind();render()}
+// Only an automatic number («Teorema 1»), which the note writes by itself.
+const isNumber=latex=>/^\s*(\\(label|ref|eqref)\{[^{}]*\}\s*)+$/.test(latex);
+// The formula under the pointer, the smallest where they overlap; a little slack makes the short ones easy to hit.
+function formulaAt(e){
+  const u=(e.offsetX-x)/zoom,v=(e.offsetY-y)/zoom,s=5/zoom;let best=null,size=Infinity;
+  for(const [id,base,l,t,r,b,latex] of board?.formulas||[]){
+    if(isNumber(latex))continue;
+    const a=(r-l)*(b-t);
+    if(u>=l-s&&u<=r+s&&v>=t-s&&v<=b+s&&a<size){size=a;best={id,base,rect:[l,t,r,b],was:latex}}
+  }
+  return best;
+}
+function openFix(f,text){
+  fixing=f;noteAt=[f.rect[0],f.rect[3]];$("#note").value=text;$("#put").disabled=!text.trim();$("#box").hidden=false;showKind();render();$("#note").focus();
+}
+async function sendFix(){
+  const text=$("#note").value.trim().replace(/\s*\n\s*/g," "),f=fixing;
+  if(!text||f.clash&&f.clash!=="changed"&&f.clash!=="typing"&&f.clash!=="invalid")return;
+  closeNote();canvas.focus();
+  if(text===f.was)return;
+  // Its own number comes with the answer: the refused try's would bring that refusal back.
+  const fix={id:f.id,base:f.base,rect:f.rect,was:f.was,text};fixes.push(fix);render();
+  fix.op=await push({formula:f.id,base:f.base,text},t("Cola llena: corrección no enviada","Queue full: correction not sent"));
+  if(fix.op===null){fixes=fixes.filter(o=>o!==fix);if(board&&!noteAt)openFix(f,text)}
+  else if(board)settleFixes();
+}
+// What became of the corrections: done, or refused with a reason and the text kept to choose with.
+function settleFixes(){
+  const no=new Map((board.refused||[]).map(r=>[r[0],r]));
+  for(const f of fixes)if(f.op!=null&&!f.clash&&board.accepted>=f.op){
+    if(no.has(f.op)){const [,why,base,now]=no.get(f.op);f.clash=why;if(base){f.base=base;f.was=now}}
+    else{f.done=true;dones.push({at:[f.rect[0],f.rect[3]],rows:0,label:t("✓ Corregida en la tablet","✓ Corrected on tablet"),ok:true,until:Date.now()+2500});setTimeout(render,2600)}
+  }
+  fixes=fixes.filter(f=>!f.done);
+  const f=fixes.find(f=>f.clash);
+  if(!f||noteAt)return;
+  fixes=fixes.filter(o=>o!==f);
+  const now=(board.formulas||[]).find(n=>n[0]===f.id);
+  if(now)f.rect=now.slice(2,6);
+  if(mode!=="text")tool("text");
+  openFix(f,f.text);
+}
 // The box sits on the note itself: it follows the view when the tablet scrolls or zooms.
 function placeNote(){
   if(!noteAt||$("#box").hidden)return;
   const r=canvas.getBoundingClientRect(),box=$("#box");
+  if(fixing){
+    // Clear of the formula being corrected: under it, else over it, else beside it; with no room, on the wider side.
+    const g=10,w=box.offsetWidth,h=box.offsetHeight,[l,a,q,b]=fixing.rect;
+    const L=r.left+x+l*zoom,T=r.top+y+a*zoom,R=r.left+x+q*zoom,B=r.top+y+b*zoom;
+    const inX=v=>Math.max(8,Math.min(innerWidth-w-8,v)),inY=v=>Math.max(8,Math.min(innerHeight-h-8,v));
+    const under=innerHeight-8-B-g,over=T-g-8;
+    const [left,top]=under>=h?[inX(L-28),B+g]:over>=h?[inX(L-28),T-g-h]:innerWidth-8-R-g>=w?[R+g,inY(T)]:L-g-8>=w?[L-g-w,inY(T)]:[inX(L-28),inY(under>over?B+g:T-g-h)];
+    // Out of sight, the formula takes the box no further than the window's edge.
+    box.style.left=inX(left)+"px";box.style.top=inY(top)+"px";return;
+  }
   box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,r.left+x+noteAt[0]*zoom-28))+"px";
   box.style.top=Math.max(8,Math.min(innerHeight-box.offsetHeight-8,r.top+y+noteAt[1]*zoom-10))+"px";
 }
 function openNote(e){
   // A click elsewhere with text already typed moves the box there and keeps the text.
+  if(fixing)return;
+  const f=!$("#note").value.trim()&&formulaAt(e);
+  if(f)return openFix(f,f.was);
   noteAt=point(e);$("#box").hidden=false;placeNote();showHint();
   // Focused in the same click, so the first keys are not lost.
   $("#note").focus();
@@ -152,16 +220,30 @@ function openNote(e){
 function showHint(){
   const on=!!board?.edit&&mode==="text"&&!canvas.hidden;
   $("#hint").hidden=!on;if(!on)return;
-  $("#hint span").textContent=noteAt
+  $("#hint span").textContent=fixing?t("Corriges una fórmula de la tablet","You are correcting a formula on the tablet"):noteAt
     ?t("Arrastra ⠿ para moverlo · Intro o «"+$("#put").textContent+"» para ponerlo","Drag ⠿ to move it · Enter or “"+$("#put").textContent+"” to place it")
-    :t("Haz clic donde quieras poner el texto","Click where you want the text");
+    :board.formulas?.length?t("Haz clic donde quieras poner el texto, o en una fórmula para corregirla","Click where you want the text, or on a formula to correct it"):t("Haz clic donde quieras poner el texto","Click where you want the text");
 }
 // Names things after the open document: a note takes a text box, a board a sticky.
 let kind;
+const isMath=()=>!!fixing||formula&&!!board?.math;
 const named=(note,board,other)=>kind==="note"?note:kind==="board"?board:other;
 function showKind(){
-  $("#textopts span").textContent=named(t("Se crea como cuadro de texto","Creates a text box"),t("Se crea como pósit","Creates a sticky note"),t("Se añade al documento abierto en la tablet.","Added to the document open on the tablet."));
-  $("#put").textContent=named(t("Poner en la nota","Place in note"),t("Poner pósit","Place sticky"),t("Poner en la tablet","Place on tablet"));
+  const math=isMath();
+  $("#math").hidden=!board?.math;$("#math").disabled=!!fixing;$("#math").setAttribute("aria-pressed",String(math));
+  $("#note").spellcheck=!math;$("#note").placeholder=math?"\\frac{a}{b}":t("Escribe aquí…","Type here…");
+  $("#texthelp").textContent=fixing?t("Un deshacer en la tablet la deja como estaba","One undo on the tablet puts it back"):math?t("Escribe LaTeX: en la tablet queda como fórmula","Type LaTeX: it becomes a formula on the tablet"):named(t("Se crea como cuadro de texto","Creates a text box"),t("Se crea como pósit","Creates a sticky note"),t("Se añade al documento abierto en la tablet.","Added to the document open on the tablet."));
+  // A refused change says why and keeps what was typed; only one that can still land has a button to send it.
+  const why=fixing?.clash,lost=why&&!["changed","typing","invalid"].includes(why);
+  $("#was").hidden=!why;$("#put").hidden=!!lost;$("#grip").hidden=!!fixing;$("#keys").hidden=!!lost;
+  $("#keys").textContent=fixing?t("Intro: corregir · Esc: cancelar","Enter: correct · Esc: cancel"):t("Intro: poner · Mayús+Intro: línea nueva · Esc: cancelar","Enter: place · Shift+Enter: new line · Esc: cancel");
+  $("#was").textContent=!why?"":why==="changed"?t("Ha cambiado en la tablet mientras la corregías. Ahora es:\n","It changed on the tablet while you were correcting it. It is now:\n")+fixing.was
+    :why==="typing"?t("La están escribiendo en la tablet. No se ha cambiado nada.","It is being typed in on the tablet. Nothing was changed.")
+    :why==="invalid"?t("La tablet no puede componer este LaTeX. No se ha cambiado nada.","The tablet cannot set this LaTeX. Nothing was changed.")
+    :why==="locked"?t("Está bloqueada en la tablet. No se ha cambiado nada.","It is locked on the tablet. Nothing was changed.")
+    :t("Ya no está en la tablet, o está en otro párrafo. No se ha vuelto a crear; tu texto sigue aquí por si quieres copiarlo.","It is no longer on the tablet, or it moved to another paragraph. It was not created again; your text is still here to copy.");
+  $("#cancel").textContent=lost?t("Cerrar","Close"):why==="changed"?t("Dejar la de la tablet","Keep the tablet's"):t("Cancelar","Cancel");
+  $("#put").textContent=why==="changed"?t("Usar la mía","Use mine"):why==="typing"?t("Reintentar","Try again"):fixing?t("Corregir","Correct"):math?t("Poner fórmula","Place formula"):named(t("Poner en la nota","Place in note"),t("Poner pósit","Place sticky"),t("Poner en la tablet","Place on tablet"));
   showHint();
 }
 // Strokes and text share the helper's queue; a full queue drops only this one.
@@ -174,20 +256,22 @@ async function push(data,what){
   }
 }
 async function sendNote(){
-  const text=$("#note").value.trim(),at=noteAt;closeNote();
+  if(fixing)return sendFix();
+  const text=$("#note").value.trim(),at=noteAt,math=isMath();closeNote();
   if(!text||!at)return;
   const ghost={at,text};ghosts.push(ghost);render();canvas.focus();
-  ghost.id=await push({text,at},t("Cola llena: texto descartado","Queue full: text dropped"));
+  ghost.id=await push(math?{text,at,math}:{text,at},t("Cola llena: texto descartado","Queue full: text dropped"));
   if(ghost.id===null){ghosts=ghosts.filter(g=>g!==ghost);render()}
 }
 function tool(value){
   mode=value;canvas.style.cursor=value==="pen"?"crosshair":value==="text"?"text":"grab";
   if(value!=="text")closeNote();
+  hovered=null;
   for(const id of ["pan","pen","text"]){$("#"+id).setAttribute("aria-pressed",String(id===mode));$("#"+id+"opts").hidden=id!==mode}
   showHint();
 }
 function closeBoard(){
-  stopped=true;board=null;token="";line=[];drag=null;pics.clear();ghosts=[];closeNote();render();$("#loading").hidden=true;
+  stopped=true;board=null;token="";line=[];drag=null;pics.clear();stale=[];ghosts=[];fixes=[];keep=null;closeNote();render();$("#loading").hidden=true;
   canvas.hidden=true;$("nav").hidden=true;$("#end").hidden=true;showHint();statusText(t("Sesión finalizada. Vuelve a abrir Dual en la tablet.","Session ended. Open Dual on your tablet again."));
 }
 async function poll(){
@@ -196,7 +280,9 @@ async function poll(){
     const next=await api(win[0]>=64&&win[1]>=64?{seq,win}:{seq}); if(stopped)return;
     seq=next.seq;
     if(next.offline){
-      board=null;line=[];drag=null;pics.clear();ghosts=[];closeNote();render();$("#loading").hidden=true;
+      // A correction half written waits for the cable: on return the tablet says whether it still fits.
+      if(fixing&&!keep)keep={...fixing,text:$("#note").value};
+      board=null;line=[];drag=null;pics.clear();stale=[];ghosts=[];closeNote();render();$("#loading").hidden=true;
       $("#pen").disabled=true;$("#text").disabled=true;showHint();
       statusText(t("USB desconectado · reconectando…","USB disconnected · reconnecting…"));
       setTimeout(poll,120);return;
@@ -205,7 +291,7 @@ async function poll(){
       const first=!board;board=next.board;
       // Sheets lie on a plain desk; the dots are for boards. An older app sends no kind: only its PDF tells a note.
       canvas.classList.toggle("doc",board.doc?board.doc==="note":!!(board.pdf||board.pages?.length));
-      if(board.doc!==kind){kind=board.doc;showKind()}
+      if(board.doc!==kind||!!board.math===$("#math").hidden){kind=board.doc;showKind()}
       if(first){
         $("main").hidden=true;canvas.hidden=false;$("nav").hidden=false;$("#end").hidden=false;
         $("#pen").disabled=!board.edit;$("#text").disabled=!board.edit;tool(board.edit?"pen":"pan");resize();fit();
@@ -217,6 +303,8 @@ async function poll(){
         dones.push({at:g.at,rows:g.text.split("\n").length,label:named(t("✓ En la nota","✓ In note"),t("✓ En la pizarra","✓ On board"),t("✓ En la tablet","✓ On tablet")),ok:true,until:Date.now()+2500});
         setTimeout(render,2600);
       }
+      if(keep&&board.edit&&!noteAt){const k=keep;keep=null;if(mode!=="text")tool("text");openFix(k,k.text)}
+      settleFixes();
       followView();
       showLoading();
       if(board.accepted>=pending)pending=0;
@@ -234,6 +322,7 @@ $("form").onsubmit=async e=>{
   catch{statusText(t("Clave inválida o caducada","Invalid or expired key"))}
 };
 $("#fit").onclick=()=>{setFollow(false);fit()};$("#follow").onclick=()=>setFollow(!follow);$("#pan").onclick=()=>tool("pan");$("#pen").onclick=()=>tool("pen");$("#text").onclick=()=>tool("text");
+$("#math").onclick=()=>{formula=!formula;showKind();if(noteAt)$("#note").focus()};
 $("#note").oninput=()=>{$("#put").disabled=!$("#note").value.trim()};
 $("#put").onclick=sendNote;$("#cancel").onclick=()=>{closeNote();canvas.focus()};
 $("#grip").onpointerdown=e=>{if(!noteAt)return;e.preventDefault();$("#grip").setPointerCapture(e.pointerId);grip={id:e.pointerId,cx:e.clientX,cy:e.clientY,at:noteAt}};
@@ -264,6 +353,10 @@ canvas.onpointerdown=e=>{
   if(mode==="pen" && board.edit)line=[point(e)];
 };
 canvas.onpointermove=e=>{
+  if(mode==="text"&&board?.edit&&!noteAt){
+    const f=formulaAt(e);canvas.style.cursor=f?"pointer":"text";
+    if(f?.id!==hovered?.id){hovered=f;render()}
+  }
   if(drag?.pointerId!==e.pointerId)return;
   if(line.length){if(line.length<1024)line.push(point(e))}
   else{if(follow)setFollow(false);x+=e.clientX-drag.clientX;y+=e.clientY-drag.clientY}

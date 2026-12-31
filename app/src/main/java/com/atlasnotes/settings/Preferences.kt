@@ -13,15 +13,17 @@ import org.json.JSONObject
  */
 data class Preferences(
     val uiAppearance: String = "system", // "system" (follows OS dark/light) | "dark" | "light" | "oled"
-    val materialMode: MaterialColourMode = MaterialColourMode.CUSTOM,
-    val materialAccent: Rgba = DEFAULT_MATERIAL_ACCENT,
-    val materialStyle: MaterialStyle = MaterialStyle.TONAL_SPOT,
-    /** Material contrast level, -1 (reduced) .. 0 (standard) .. 1 (high). */
-    val materialContrast: Double = 0.0,
-    /** The surface seed; null takes the surfaces from the accent. */
-    val materialSurface: Rgba? = DEFAULT_MATERIAL_SURFACE,
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
     val toolbarLook: ToolbarLook = ToolbarLook(),
+    /** The bar was put where it is by hand, so a theme leaves it there. */
+    val toolbarPlaced: Boolean = false,
+    val theme: AppTheme = AppTheme.PREDETERMINADO,
+    /** The theme functions switched on or off by hand; the rest follow the theme (see [has]). */
+    val addons: Map<Addon, Boolean> = emptyMap(),
+    /** The user's own LaTeX commands. */
+    val shortcuts: List<com.atlasnotes.core.paper.Shortcut> = emptyList(),
+    /** The Themes screen has been shown, as it is once by itself. */
+    val themesSeen: Boolean = false,
     val hideWindowDecoration: Boolean = false,
     val pageColor: Rgba? = null, // null ⇒ follow theme paper
     val pageTemplatePdf: String? = null,
@@ -126,7 +128,13 @@ data class Preferences(
     val pdfHeadingBookmarks: Boolean = true,
     /** The View menu's autoscroll speed in tenths of a paper millimetre per second; autoscroll itself always starts off. */
     val autoScrollSpeed: Int = AUTOSCROLL_DEFAULT,
+    /** The [RETIRED] settings as they were stored: nothing reads them, and an older version still finds them. */
+    val retired: Map<String, Any> = emptyMap(),
 ) {
+    /** The bar as drawn: where it was put by hand, or else where the theme has it. */
+    val barLook: ToolbarLook
+        get() = if (toolbarPlaced) toolbarLook else toolbarLook.copy(position = theme.bar, floating = theme.pill)
+
     /**
      * A new note's page size in document pixels. A named size is laid out under
      * [defaultPageOrientation]; a custom one is taken as typed, since the two fields already say
@@ -174,22 +182,17 @@ data class Preferences(
         .put("tab_memory_mb", tabMemoryMb)
         .put("disable_front_buffering", disableFrontBuffering)
         .apply {
-            // Saved in the single and dual tone shape older versions read: no surface is single tone.
-            val custom = materialMode == MaterialColourMode.CUSTOM
-            if (custom) put("material_mode", if (materialSurface == null) "single" else "dual")
-            if (custom || materialAccent != DEFAULT_MATERIAL_ACCENT) {
-                put("material_single_seed", Rgba.toHex(materialAccent)).put("material_dual_seed", Rgba.toHex(materialAccent))
-            }
-            if (custom) put("material_seed", Rgba.toHex(materialAccent))
-            if (custom && materialSurface != null) put("material_dual_tone", true)
-            if (materialStyle != MaterialStyle.TONAL_SPOT) put("material_style", materialStyle.id)
-            if (materialContrast != 0.0) put("material_contrast", materialContrast)
-            if (materialSurface == null) put("material_surface_auto", true)
-            else if (custom || materialSurface != DEFAULT_MATERIAL_SURFACE) put("material_surface_seed", Rgba.toHex(materialSurface))
+            for ((key, value) in retired) put(key, value)
             if (cornerStyle != CornerStyle.ROUNDED) put("corner_style", cornerStyle.id)
             if (toolbarLook.position != ToolbarPosition.TOP) put("toolbar_position", toolbarLook.position.id)
-            if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
+            if (toolbarLook.scale != ToolbarLook.SCALE_DEFAULT) put("toolbar_scale", toolbarLook.scale)
             if (toolbarLook.floating) put("toolbar_floating", true)
+            // Said either way beside a stored place, which alone means one chosen by hand.
+            if (toolbarPlaced || toolbarLook.position != ToolbarPosition.TOP || toolbarLook.floating) put("toolbar_placed", toolbarPlaced)
+            if (theme != AppTheme.PREDETERMINADO) put("theme", theme.id)
+            if (addons.isNotEmpty()) put("addons", JSONObject().apply { for ((addon, on) in addons) put(addon.id, on) })
+            if (shortcuts.isNotEmpty()) put("shortcuts", org.json.JSONArray().apply { for (s in shortcuts) put(JSONObject().put("name", s.name).put("body", s.body)) })
+            if (themesSeen) put("themes_seen", true)
             startFullscreen?.let { put("start_fullscreen", it) }
             if (openInTabs) put("open_in_tabs", true)
             if (keepScreenOn) put("keep_screen_on", true)
@@ -218,18 +221,11 @@ data class Preferences(
         .put("autoscroll_speed", autoScrollSpeed)
 
     companion object {
-        /** The accent a two-tone setting saved without a seed of its own has always loaded as. */
-        val LEGACY_ACCENT = Rgba(0, 230, 118, 255)
-        /** Bubblegum, the default theme: the launcher icon's pink over its violet. */
-        val DEFAULT_MATERIAL_ACCENT = Rgba(255, 107, 154, 255)
-        val DEFAULT_MATERIAL_SURFACE = Rgba(122, 92, 255, 255)
-
-        /** The accent a single-tone setting saved without a seed of its own loads as. */
-        private val SINGLE_TONE_ACCENT = Rgba(244, 67, 54, 255)
-
-        /** Morning, the default two-tone theme before Bubblegum. */
-        private val MORNING_ACCENT = Rgba(154, 124, 66, 255)
-        private val MORNING_SURFACE = Rgba(61, 117, 230, 255)
+        /** The colours, contrast and style picked by hand before the themes took them over (owner, 28 dic 2026). */
+        private val RETIRED = listOf(
+            "material_mode", "material_seed", "material_single_seed", "material_dual_seed", "material_dual_tone",
+            "material_surface_seed", "material_surface_auto", "material_contrast", "material_style",
+        )
 
         /** [trashDays] for keeping deleted items until Trash is emptied by hand. */
         const val TRASH_FOREVER = -1
@@ -251,40 +247,26 @@ data class Preferences(
             val zoomLockPan = o.optString("zoom_lock_pan", "single").let { if (it == "double" || it == "none") it else "single" }
             val tapActions = setOf("none", "undo", "redo", "toggle_pan", "toggle_eraser", "toggle_lasso", "toggle_previous", "hide_tabs", "debug")
             fun tapAction(key: String, default: String = "none") = o.optString(key, default).let { if (it in tapActions) it else default }
-            val legacySeed = Rgba.fromHex(o.optString("material_seed"))
-            val legacyDual = o.optBoolean("material_dual_tone", false)
-            val savedMode = o.optString("material_mode").takeIf { it == "system" || it == "single" || it == "dual" }
-            // Single and dual tone are one custom mode now: single tone is the one without a surface colour.
-            val singleTone = savedMode == "single" || (savedMode == null && !legacyDual && legacySeed != null)
-            val materialMode = when {
-                savedMode != null -> if (savedMode == "system") MaterialColourMode.SYSTEM else MaterialColourMode.CUSTOM
-                legacyDual || legacySeed != null -> MaterialColourMode.CUSTOM
-                else -> MaterialColourMode.SYSTEM
-            }
-            val legacyDualAccent = legacySeed ?: Rgba.fromHex(o.optString("accent_color")) ?: LEGACY_ACCENT
-            var dualSeed = Rgba.fromHex(o.optString("material_dual_seed"))
-                ?: if (legacyDual) legacyDualAccent else DEFAULT_MATERIAL_ACCENT
-            var surfaceSeed = Rgba.fromHex(o.optString("material_surface_seed"))
-                ?: if (legacyDual && !o.has("material_mode")) Rgba(33, 150, 243, 255) else DEFAULT_MATERIAL_SURFACE
-            // Settings that kept Morning while it was the default never wrote its accent; they move to Bubblegum.
-            if (!o.has("material_dual_seed") && dualSeed == MORNING_ACCENT && surfaceSeed == MORNING_SURFACE) {
-                dualSeed = DEFAULT_MATERIAL_ACCENT
-                surfaceSeed = DEFAULT_MATERIAL_SURFACE
-            }
             return Preferences(
                 uiAppearance = appearance,
-                materialMode = materialMode,
-                materialAccent = if (!singleTone) dualSeed
-                else Rgba.fromHex(o.optString("material_single_seed")) ?: legacySeed ?: SINGLE_TONE_ACCENT,
-                materialStyle = MaterialStyle.fromId(o.optString("material_style")),
-                materialContrast = o.optDouble("material_contrast", 0.0).takeIf { it in -1.0..1.0 } ?: 0.0,
-                materialSurface = surfaceSeed.takeUnless { singleTone || o.optBoolean("material_surface_auto", false) },
+                retired = RETIRED.mapNotNull { key -> o.opt(key)?.takeIf { it is String || it is Number || it is Boolean }?.let { key to it } }.toMap(),
                 cornerStyle = CornerStyle.fromId(o.optString("corner_style")),
                 toolbarLook = ToolbarLook(
                     position = ToolbarPosition.fromId(o.optString("toolbar_position")),
-                    size = ToolbarSize.fromId(o.optString("toolbar_size")),
+                    scale = ToolbarLook.scaleFrom((o.opt("toolbar_scale") as? Number)?.toInt(), o.optString("toolbar_size")),
                     floating = o.optBoolean("toolbar_floating", false),
                 ),
+                // Before themes only a bar moved by hand left a place in the settings.
+                toolbarPlaced = o.optBoolean("toolbar_placed", o.has("toolbar_position") || o.has("toolbar_floating")),
+                theme = AppTheme.fromId(o.optString("theme")),
+                addons = o.optJSONObject("addons")?.let { a ->
+                    a.keys().asSequence().mapNotNull { id -> Addon.fromId(id)?.let { addon -> (a.opt(id) as? Boolean)?.let { addon to it } } }.toMap()
+                }.orEmpty(),
+                shortcuts = o.optJSONArray("shortcuts")?.let { a ->
+                    (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { com.atlasnotes.core.paper.Shortcut(it.optString("name"), it.optString("body")) } }
+                        .filter { com.atlasnotes.core.paper.Shortcut.NAME.matches(it.name) && it.body.isNotBlank() }.distinctBy { it.name }
+                }.orEmpty(),
+                themesSeen = o.optBoolean("themes_seen", false),
                 hideWindowDecoration = o.optBoolean("hide_window_decoration", false),
                 pageColor = if (o.isNull("page_color")) null else Rgba.fromHex(o.optString("page_color")),
                 pageTemplatePdf = if (o.isNull("page_template_pdf")) null else o.optString("page_template_pdf").ifEmpty { null },

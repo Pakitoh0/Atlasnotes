@@ -50,6 +50,7 @@ import com.atlasnotes.core.model.PageStyle
 import com.atlasnotes.settings.SwatchRole
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -296,7 +297,7 @@ private fun WaypointsPage(editor: InfiniteEditor, onJumped: () -> Unit, onBack: 
                 .height(40.dp)
                 .clip(shape)
                 .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
+                .edge(palette.border.toComposeColor(), shape)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {

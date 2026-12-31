@@ -72,6 +72,7 @@ import com.atlasnotes.core.model.Rgba
 import com.atlasnotes.ui.icons.AtlasNotesIcons
 import com.atlasnotes.ui.theme.ColorMath
 import com.atlasnotes.ui.theme.LocalPalette
+import com.atlasnotes.ui.theme.edge
 import com.atlasnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -236,7 +237,7 @@ private fun RecentDot(color: Rgba, selected: Boolean, onClick: () -> Unit) {
     val base = Modifier.size(RECENT_SIZE).clip(CircleShape).clickable(onClick = onClick)
     Box(
         if (selected) base.border(2.dp, palette.text.toComposeColor(), CircleShape).padding(5.dp).background(color.toComposeColor(), CircleShape)
-        else base.background(color.toComposeColor()).border(1.dp, palette.border.toComposeColor(), CircleShape),
+        else base.background(color.toComposeColor()).edge(palette.border.toComposeColor(), CircleShape),
     )
 }
 
@@ -436,7 +437,7 @@ private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
 @Composable
 private fun WasNow(was: Rgba?, current: Rgba, onRevert: () -> Unit) {
     val shape = MaterialTheme.shapes.small
-    Row(Modifier.size(52.dp, 36.dp).clip(shape).border(1.dp, LocalPalette.current.border.toComposeColor(), shape)) {
+    Row(Modifier.size(52.dp, 36.dp).clip(shape).edge(LocalPalette.current.border.toComposeColor(), shape)) {
         if (was != null) {
             Tooltip(stringResource(R.string.previous_colour), Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.fillMaxSize().background(was.toComposeColor()).clickable(role = Role.Button, onClick = onRevert))
@@ -473,7 +474,7 @@ private fun LabelledField(label: String, modifier: Modifier = Modifier, field: @
                 .height(36.dp)
                 .clip(shape)
                 .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape),
+                .edge(palette.border.toComposeColor(), shape),
             contentAlignment = Alignment.Center,
         ) { field() }
     }
@@ -584,7 +585,7 @@ internal fun FieldFrame(modifier: Modifier = Modifier, content: @Composable RowS
         modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .background(palette.surface.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.extraSmall)
+            .edge(palette.border.toComposeColor(), MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { content() }

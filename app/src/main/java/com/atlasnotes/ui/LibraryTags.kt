@@ -47,6 +47,7 @@ import com.atlasnotes.core.tags.TagBook
 import com.atlasnotes.core.tags.TagIcon
 import com.atlasnotes.ui.icons.FocusIcons
 import com.atlasnotes.ui.icons.AtlasNotesIcons
+import com.atlasnotes.ui.theme.controlShape
 import com.atlasnotes.ui.theme.LocalPalette
 import com.atlasnotes.ui.theme.toComposeColor
 import org.json.JSONObject
@@ -97,7 +98,7 @@ internal fun inkOver(fill: Color): Color = if (fill.luminance() > 0.35f) Color.B
 @Composable
 internal fun TagBadge(tag: Tag, modifier: Modifier = Modifier) {
     val fill = tag.color.toComposeColor()
-    Box(modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(fill), contentAlignment = Alignment.Center) {
+    Box(modifier.size(24.dp).clip(controlShape(8)).background(fill), contentAlignment = Alignment.Center) {
         Icon(tagIcon(tag.icon), null, tint = inkOver(fill), modifier = Modifier.size(15.dp))
     }
 }
@@ -119,7 +120,7 @@ internal fun TagSideRow(tag: Tag, count: Int, active: Boolean, onEdit: () -> Uni
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 44.dp).clip(controlShape(12))
                 .focusSelection(active)
                 .combinedClickable(role = Role.Button, onLongClick = { menu = true }, onClick = onClick)
                 .semantics { selected = active }
@@ -128,7 +129,7 @@ internal fun TagSideRow(tag: Tag, count: Int, active: Boolean, onEdit: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TagBadge(tag)
-            Text(tag.name, color = (if (active) palette.accent else palette.text).toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(tag.name, color = (if (active) palette.accentText else palette.text).toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(count.toString(), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
         }
         TagMenu(menu, { menu = false }, onEdit, onDelete)
@@ -160,7 +161,7 @@ internal fun TagFilterRow(tags: List<Tag>, active: Tag?, counts: (Tag) -> Int, t
 @Composable
 private fun TagChip(text: String, dot: Color?, on: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = controlShape(12)
     val fill = if (on) dot ?: palette.accent.toComposeColor() else palette.surface.toComposeColor()
     val fg = when { !on -> palette.text.toComposeColor(); dot != null -> inkOver(dot); else -> palette.onAccent.toComposeColor() }
     Row(
@@ -273,7 +274,7 @@ private const val MAX_NAME = 40
 @Composable
 private fun TagChoice(label: String, on: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = controlShape(12)
     Box(
         Modifier.size(48.dp).clip(shape)
             .then(if (on) Modifier.border(2.dp, palette.accent.toComposeColor(), shape) else Modifier)

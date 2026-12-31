@@ -626,7 +626,7 @@ private fun PageThumb(
                 }
             }
         }
-        val captionColor = (if (current || selected) palette.accent else palette.textDim).toComposeColor()
+        val captionColor = (if (current || selected) palette.accentText else palette.textDim).toComposeColor()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("%02d".format(index + 1), color = captionColor, fontSize = 10.sp)
             if (page.cover) Text(stringResource(R.string.cover), color = captionColor, fontSize = 10.sp)
@@ -1220,7 +1220,7 @@ private fun AnnotationRow(mark: com.atlasnotes.core.model.TextMarkup, page: Int,
         }
         Text(
             "${page + 1}",
-            color = if (here) accent else palette.textDim.toComposeColor(),
+            color = if (here) palette.accentText.toComposeColor() else palette.textDim.toComposeColor(),
             fontSize = 12.sp,
             style = tabular(),
             modifier = Modifier.padding(start = 8.dp),
@@ -1241,7 +1241,7 @@ private fun BookmarkRow(editor: Editor, mark: com.atlasnotes.core.model.Bookmark
         Spacer(Modifier.width(12.dp))
         Text(
             mark.label,
-            color = if (here) accent else palette.text.toComposeColor(),
+            color = if (here) palette.accentText.toComposeColor() else palette.text.toComposeColor(),
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1249,7 +1249,7 @@ private fun BookmarkRow(editor: Editor, mark: com.atlasnotes.core.model.Bookmark
         )
         Text(
             "${mark.page + 1}",
-            color = if (here) accent else palette.textDim.toComposeColor(),
+            color = if (here) palette.accentText.toComposeColor() else palette.textDim.toComposeColor(),
             fontSize = 12.sp,
             style = tabular(),
             modifier = Modifier.padding(start = 8.dp),

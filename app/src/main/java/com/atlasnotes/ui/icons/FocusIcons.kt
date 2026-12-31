@@ -58,6 +58,15 @@ object FocusIcons {
     val chip: ImageVector by lazy { icon("M6 6h12v12H6zM9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4") }
     val file: ImageVector by lazy { icon("M5 3h9l5 5v13H5zM14 3v6h5") }
     val minus: ImageVector by lazy { icon("M5 12h14") }
+    // The theme functions' own, from the approved preview (docs/previas-anadidos).
+    val addons: ImageVector by lazy { icon("M4 4h6v6H4zM4 14h6v6H4zM14 14h6v6h-6zM17 3v8M13 7h8") }
+    val block: ImageVector by lazy { icon("M4 4h16v16H4zM8 8h5M8 12h8M8 16h8") }
+    val code: ImageVector by lazy { icon("m8 7-5 5 5 5M16 7l5 5-5 5") }
+    val braces: ImageVector by lazy { icon("M8 3H7a2 2 0 0 0-2 2v5l-2 2 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5l2 2-2 2v5a2 2 0 0 1-2 2h-1M10 8l4 8") }
+    val flask: ImageVector by lazy { icon("M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.500 2h13a1.500 1.500 0 0 0 1.500-2L14 9V3M7 15h10") }
+    val phone: ImageVector by lazy { icon("M7 2h10v20H7zM11 18h2") }
+    val up: ImageVector by lazy { icon("M12 20V5M6 11l6-6 6 6") }
+    val down: ImageVector by lazy { icon("M12 4v15M6 13l6 6 6-6") }
     val chevron: ImageVector by lazy { icon("m9 6 6 6-6 6") }
     val trash: ImageVector by lazy { icon("M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15") }
     val copy: ImageVector by lazy { icon("M8 8h13v13H8zM16 8V3H3v13h5") }

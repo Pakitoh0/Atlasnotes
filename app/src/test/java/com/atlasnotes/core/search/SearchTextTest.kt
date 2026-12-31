@@ -250,4 +250,16 @@ class SearchTextTest {
         assertEquals(2, t.sourceIndex(0))
         assertEquals(4, t.sourceIndex(2))
     }
+
+    @Test fun aFormulaIsFoundWhateverItsSpacesAndBraces() {
+        fun hits(text: String, latex: String) = SearchText.of(text).find(SearchQuery(latex, matchCase = true, formula = true)).size / 2
+        assertEquals(1, hits("so \\int_0^1 x^2\\,dx = \\frac13", "\\int _ { 0 } ^ { 1 } x ^ { 2 } d x"))
+        assertEquals(1, hits("v = \\frac{V_m S}{K_m + S}", "\\frac{V_{m}S}{K_{m}+S}"))
+        assertEquals(2, hits("\\left( a+b \\right)^2 = (a + b)(a+b)", "(a+b)^2") + hits("(a + b)", "\\left(a+b\\right)"))
+        assertEquals(0, hits("v^2", "V^2"))
+        assertEquals(0, hits("\\leftarrow x", "arrow y"))
+        assertTrue(SearchQuery("{ }", formula = true).isEmpty)
+        // An ordinary search still minds its spaces.
+        assertEquals(0, SearchText.of("a+b").find(SearchQuery("a + b")).size)
+    }
 }

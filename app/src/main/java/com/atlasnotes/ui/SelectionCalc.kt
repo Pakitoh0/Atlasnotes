@@ -79,26 +79,27 @@ internal class SelectionCalc(private val context: Context, private val say: (Str
         else -> null
     }?.takeIf { it.length <= MAX_TYPED }
 
-    private fun inkPixels(strokes: List<Stroke>, paper: Rgba, dark: Boolean): Triple<IntArray, Int, Int>? {
-        val area = strokes.map { it.paintBounds() }.reduce { a, b -> a.union(b) }
-        if (area.w <= 0.0 || area.h <= 0.0) return null
-        val scale = minOf(2.0, MAX_SIDE / area.w, MAX_SIDE / area.h)
-        val w = ceil(area.w * scale).toInt().coerceIn(1, MAX_SIDE.toInt())
-        val h = ceil(area.h * scale).toInt().coerceIn(1, MAX_SIDE.toInt())
-        val surface = com.atlasnotes.platform.AndroidRasterSurface.create(w, h)
-        surface.fill(paper)
-        val r = surface.renderer()
-        r.scale(scale, scale)
-        r.translate(-area.left, -area.top)
-        for (s in strokes) s.paint(r)
-        val argb = IntArray(w * h).also { surface.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
-        surface.bitmap.recycle()
-        // The model knows dark ink on light paper.
-        if (dark) for (i in argb.indices) argb[i] = argb[i] xor 0x00FFFFFF
-        return Triple(argb, w, h)
-    }
-
     companion object {
+        /** [strokes] alone on [paper], as the formula model wants them: dark on light. */
+        internal fun inkPixels(strokes: List<Stroke>, paper: Rgba, dark: Boolean): Triple<IntArray, Int, Int>? {
+            val area = strokes.map { it.paintBounds() }.reduce { a, b -> a.union(b) }
+            if (area.w <= 0.0 || area.h <= 0.0) return null
+            val scale = minOf(2.0, MAX_SIDE / area.w, MAX_SIDE / area.h)
+            val w = ceil(area.w * scale).toInt().coerceIn(1, MAX_SIDE.toInt())
+            val h = ceil(area.h * scale).toInt().coerceIn(1, MAX_SIDE.toInt())
+            val surface = com.atlasnotes.platform.AndroidRasterSurface.create(w, h)
+            surface.fill(paper)
+            val r = surface.renderer()
+            r.scale(scale, scale)
+            r.translate(-area.left, -area.top)
+            for (s in strokes) s.paint(r)
+            val argb = IntArray(w * h).also { surface.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            surface.bitmap.recycle()
+            // The model knows dark ink on light paper.
+            if (dark) for (i in argb.indices) argb[i] = argb[i] xor 0x00FFFFFF
+            return Triple(argb, w, h)
+        }
+
         private val BLUE = Rgba(0x3C, 0x69, 0xD8)
         private val BLUE_ON_DARK = Rgba(0x9D, 0xB8, 0xFF)
         private const val MAX_SIDE = 1536.0
